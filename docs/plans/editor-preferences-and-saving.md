@@ -61,70 +61,120 @@ UiScale = 1.0              # ImGui font + style scale
 Theme = "Dark"             # Dark | Light | Classic (ImGui built-ins)
 AutosaveSeconds = 30       # session/prefs autosave interval
 Toolchain = ""             # replaces toolchain.txt
+
+[Keybindings]              # "Mod+Mod+Key", key part is SDL_GetKeyName text
+SaveScene = "Ctrl+S"
+SaveProject = "Ctrl+P"
+Compile = "F7"
+Run = "Ctrl+F5"
+CompileAndRun = "F5"
+
+[Recent]
+Projects = ["C:/.../Game.asgeproject", ...]   # most recent first, max 10
 ```
 
 User-facing preferences are only what is cheap and clearly useful now: UI
 scale (high-DPI screens), the ImGui built-in theme, the autosave interval, and
-moving the toolchain choice in so `toolchain.txt` can go. Add more when
-someone asks for one.
+moving the toolchain choice in so `toolchain.txt` can go, rebindable
+shortcuts and a recent-projects list. Add more when someone asks for one.
+
+### Keybindings
+- Only the actions that already have a shortcut are rebindable: Save Scene,
+  Save Project, Compile, Run, Compile and Run. `Esc` (cancel a viewport
+  mode) stays fixed.
+- A binding is one `SDL_Keycode` plus a Ctrl/Shift/Alt mask, stored as text
+  (`"Ctrl+Shift+S"`) so the file stays hand-editable. Key names go through
+  `SDL_GetKeyName`/`SDL_GetKeyFromName`; an unparsable string keeps the
+  default.
+- Matching is exact on modifiers, so `F5` and `Ctrl+F5` stay distinct.
+  Key repeats never fire an action.
+- Menu items show the live binding as their shortcut hint.
+
+### Recent projects
+- A most-recent-first list of `.asgeproject` paths, capped at 10, stored in
+  prefs (project-agnostic, so it belongs here and not in a project).
+- A project is pushed to the front when it is created, opened, or resumed
+  from `asge.session`.
+- `File > Open Recent` lists them; picking one goes through the same code
+  path as `File > Open...`. A path that no longer exists is shown disabled,
+  and `Clear Recent` empties the list.
 
 ## Steps
 
 ### 1. `EditorPrefs` I/O
-- [ ] `editor/EditorPrefs.hpp/.cpp`: the struct with defaults as in the TOML
+- [x] `editor/EditorPrefs.hpp/.cpp`: the struct with defaults as in the TOML
       above, plus `LoadEditorPrefs`/`SaveEditorPrefs`. Add both files to
       `editor/CMakeLists.txt`.
-- [ ] Clamp on load: sizes ≥ the existing minimums (`kMinHeight`,
+- [x] Clamp on load: sizes ≥ the existing minimums (`kMinHeight`,
       `kMinColumnWidth`), `UiScale` in [0.5, 3], `AutosaveSeconds` ≥ 5,
       unknown `Theme` → `Dark`.
 
 ### 2. Startup and shutdown in `main.cpp`
-- [ ] Compute `prefsFilePath = sessionFilePath.parent_path() / "asge.prefs"`
+- [x] Compute `prefsFilePath = sessionFilePath.parent_path() / "asge.prefs"`
       next to `sessionFilePath`.
-- [ ] Load prefs **before** `videoSys.Initialize` so the window opens at the
+- [x] Load prefs **before** `videoSys.Initialize` so the window opens at the
       saved size. Apply position/maximized right after with
       `SDL_SetWindowPosition` / `SDL_MaximizeWindow`. If the saved position is
       off every display (monitor unplugged), center the window instead
       (`SDL_GetDisplayForRect` returns 0).
-- [ ] Every save (autosave tick + exit + Preferences apply): read the live
+- [x] Every save (autosave tick + exit + Preferences apply): read the live
       window state (`SDL_GetWindowSize/Position`, `SDL_GetWindowFlags` &
       `SDL_WINDOW_MAXIMIZED`; skip size/pos while maximized so un-maximizing
       restores the old size) plus the layout values, then `SaveEditorPrefs`.
-- [ ] `kSessionAutosaveInterval` → `prefs.m_AutosaveSeconds`.
+- [x] `kSessionAutosaveInterval` → `prefs.m_AutosaveSeconds`.
 
 ### 3. Layout state comes out of the panels
-- [ ] `BottomPanel`: replace the four `g_*` globals with a
-      `BottomPanelLayout` struct passed by reference into `DrawBottomPanel`
-      (main owns it inside `EditorPrefs`). `g_ForceHeight` stays internal.
-- [ ] Docked panel widths: do [#12](editor-docked-entities-inspector.md)
+- [x] `BottomPanel`: group the four `g_*` globals into one
+      `BottomPanelLayout` (declared in `EditorPrefs.hpp`), read/written by
+      main through `GetBottomPanelLayout`/`SetBottomPanelLayout`. Not passed
+      by reference: `BottomPanelHeight()` is also called from the docked
+      panels in `Inspector.cpp`, which have no access to main's state.
+      `SetBottomPanelLayout` forces the height once (`g_ForceHeight`).
+- [x] Docked panel widths: do [#12](editor-docked-entities-inspector.md)
       first. It replaces `kEditorPanelWidth` with a runtime `DockLayout`
       that already writes back user-dragged widths, so here it only needs to
       live inside `EditorPrefs` and be saved/loaded.
 
 ### 4. Toolchain migration
-- [ ] Read `Toolchain` from prefs. If empty and `toolchain.txt` exists, use
+- [x] Read `Toolchain` from prefs. If empty and `toolchain.txt` exists, use
       that file's line once (the next save writes it to prefs), then delete
       `toolchain.txt`.
-- [ ] Every place that writes `toolchain.txt` now sets
+- [x] Every place that writes `toolchain.txt` now sets
       `prefs.m_Toolchain` and saves prefs.
 
 ### 5. Preferences window
-- [ ] `Edit > Preferences...` (or `File` if there is no Edit menu) opens a
+- [x] `Edit > Preferences...` (or `File` if there is no Edit menu) opens a
       modal: UI scale slider, Theme combo, Autosave seconds, a read-only
       Toolchain line pointing at the existing Switch Toolchain action, and a
       `Reset Layout` button (restores the layout defaults now).
       `Apply`/`Cancel` use draft copies, the same way as the existing
       Grid/Game Window Settings modals (`main.cpp:~1657`).
-- [ ] Apply theme with `ImGui::StyleColorsDark/Light/Classic` and scale with
+- [x] Apply theme with `ImGui::StyleColorsDark/Light/Classic` and scale with
       `ImGuiStyle::ScaleAllSizes` + `io.FontGlobalScale` on a style rebuilt
       from defaults (scaling the current style again would compound).
 
-### 6. Docs
-- [ ] `docs/level_editor_roadmap/roadmap.md`: new `## Phase 21 — Preferences
+### 6. Keybindings
+- [x] `EditorAction` enum + `KeyBinding` in `EditorPrefs.hpp`, with
+      `FormatKeyBinding`/`ParseKeyBinding`/`MatchesKeyBinding`.
+- [x] The Ctrl+S/Ctrl+P/F7/F5/Ctrl+F5 checks in the event loop become one
+      loop over the bindings; menu hints use `FormatKeyBinding`.
+- [x] Preferences window: a `Keybindings` section, one row per action with
+      a `Rebind` button. While waiting, the next non-modifier key down is
+      captured into the draft (`Esc` cancels) and is not dispatched as an
+      action. Two actions sharing a binding are flagged in red.
+
+### 7. Recent projects
+- [x] `PushRecentProject(prefs, path)`: dedupe, move to front, cap at 10.
+- [x] Call it after create, open and session resume.
+- [x] `File > Open Recent` submenu feeding `openProjectDialogResult`, so
+      the existing open path (save current, load, switch to scene 0) runs.
+
+### 8. Docs
+- [x] `docs/level_editor_roadmap/roadmap.md`: new `## Phase 22 — Preferences
       and Layout Persistence`, written as the goal, not as a list of fixes.
-- [ ] Doxygen on every new declaration as `CLAUDE.md` requires; short `//`
+- [x] Doxygen on every new declaration as `CLAUDE.md` requires; short `//`
       comments on struct fields.
-- [ ] `graphify update .`
+- [x] `graphify update .`
 
 ## Testing
 Editor-only change: no engine ctest run needed. Manual check after
@@ -139,8 +189,13 @@ implementation (launch the editor, then hand over for the user's own test):
 5. Corrupt `asge.prefs` (junk text) → editor starts with defaults and logs a
    warning.
 6. Saved position on a monitor that no longer exists → window centered.
+7. Rebind Save Scene to `Ctrl+Shift+S` → old chord does nothing, new one
+   saves, menu hint updated, binding still there after relaunch.
+8. Open two projects → both in `File > Open Recent`, newest first; picking
+   one opens it; rename one on disk → shown disabled.
 
 ## Out of scope
 - Re-enabling `imgui.ini` / saving every ImGui window's position.
 - Per-project preferences (project data stays in `.asgeproject`).
-- Keybinding customization, recent-projects list. Separate tasks if wanted.
+- Rebinding every ImGui/viewport interaction (mouse buttons, `Esc`, Delete).
+- Recent scenes (a project already remembers its active scene).
