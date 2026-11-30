@@ -691,11 +691,21 @@ only, drawn as overlays on top of the full-window scene. The
 floating Scene panel moves into a `View > Scene` submenu. Plan:
 [`docs/plans/editor-docked-entities-inspector.md`](../plans/editor-docked-entities-inspector.md).
 
-- [ ] Entities docked left, Inspector docked right: no move or collapse, width
-      only, never narrow enough to truncate a label or squeeze the viewport.
-- [ ] The panels are overlays on the full-window scene, so resizing them never
-      moves it; the top HUD row is centered between them.
-- [ ] `View > Scene` holds the entity count, Rename, Set Main and Delete.
+- [x] Entities docked left, Inspector docked right: no move or collapse, width
+      only, never narrow enough to truncate a label or squeeze the space
+      between them. Widths live in a `DockLayout` owned by `main`; the
+      Inspector keeps a fixed label column sized to its longest label, so a
+      narrow panel shrinks widgets instead of hiding labels, and stays open
+      with "No entity selected". Fields that forced a full-row width
+      (Crop's Source XY/WH, Blend, multiline text) had to drop it, or their
+      labels were pushed past the panel edge.
+- [x] The panels are overlays on the full-window scene, so resizing them never
+      moves it; the top HUD row is centered between them. A first attempt
+      shrank the render viewport to the central rect, which made the scene
+      shift whenever a panel was resized.
+- [x] `View > Scene` holds the entity count, Rename, Set Main and Delete.
+      Rename and Delete open top-level modals from flags set in the menu, as
+      an `InputText` inside a menu loses its commit when the menu closes.
 
 ## Explicitly deferred — do not build until a concrete need forces it
 
