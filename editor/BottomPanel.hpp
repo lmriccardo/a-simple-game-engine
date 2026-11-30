@@ -25,3 +25,12 @@ AssetBrowserResult DrawBottomPanel(
     asge::ecs::Registry& inRegistry, asge::filesystem::VirtualFileSystem& inVfs,
     asge::game::asset::AssetManager& inAssets, asge::video::IRenderer& inRenderer,
     SDL_Window* inWindow, bool inHasProject, AssetPick const& inSelectedAsset ) noexcept;
+
+/**
+ * @brief The bottom panel's current height: its header row while minimized,
+ *        else the user-dragged height.
+ *
+ * Last frame's value while the panel is being dragged, since it is drawn
+ * after the docked side panels that stop at its top edge.
+ */
+float BottomPanelHeight() noexcept;

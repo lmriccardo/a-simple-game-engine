@@ -11,12 +11,13 @@
 // Editor-only inspector UI -- lives here, not in src/ASGE/Game/Components/,
 // since it depends on ImGui and the engine library itself must not.
 
-// Shared right-side panel layout constants, so Scene (main.cpp)/Entities/
-// Inspector stack vertically along the same right-aligned column instead of
-// ImGui's default cascade-on-top-of-each-other for windows with no
-// explicit position.
-constexpr float kEditorPanelWidth = 300.0f;
-constexpr float kEditorPanelRightMargin = 10.0f;
+// Widths of the two docked side panels, owned by main.cpp; the draw functions
+// write back whatever the user dragged them to.
+struct DockLayout
+{
+    float m_LeftWidth  = 300.0f; // Entities panel width
+    float m_RightWidth = 320.0f; // Inspector panel width
+};
 
 /**
  * @brief Phase 13: which hierarchy-editing action (if any) a right-click on
@@ -94,10 +95,12 @@ struct EntityListResult
  *         SceneManager this Registry belongs to, unlike this file) performs
  *         the actual Registry::CreateEntity()/AttachChild/DetachChild/
  *         DestroyEntityGraph calls -- this file only reports what was asked.
+ * @param ioDock The panel is docked to the left edge, between the menu bar and the
+ *        bottom panel; only its width can be dragged, written back to m_LeftWidth.
  */
 EntityListResult DrawEntityListPanel(
     asge::ecs::Registry& inRegistry, asge::ecs::Entity& ioSelected, bool inHasProject,
-    EntityGroupList& ioGroups ) noexcept;
+    EntityGroupList& ioGroups, DockLayout& ioDock ) noexcept;
 
 /**
  * @brief Which entity-lifecycle action (if any) DrawInspectorPanel's buttons
@@ -175,7 +178,8 @@ struct ColliderDrawState
  *        inSelected actually has, each editing the live Registry component
  *        directly (no intermediate copy) -- a fixed, explicit list of known
  *        types (Registry::HasComponent<T> per type), not a generic
- *        reflection system. A no-op if inSelected is Entity::Null().
+ *        reflection system. With inSelected Entity::Null() the docked panel
+ *        shows "No entity selected"; the embedded one draws nothing.
  *
  * @param inKnownTextures Every texture virtual path the editor currently
  *        knows about (see editor/AssetBrowser.hpp's KnownTexturePaths) --
@@ -188,9 +192,10 @@ struct ColliderDrawState
  *        KnownFontPaths, Phase 16).
  * @param ioWaypointEdit See WaypointEditState's own doc comment.
  * @param ioColliderDraw See ColliderDrawState's own doc comment.
- * @param inEmbedded True to draw into the current window or child instead of
- *        opening the docked "Inspector" window, and to hide the Duplicate and
- *        Save as Prefab buttons (the prefab editor modal uses it).
+ * @param ioDock Non-null: open the "Inspector" window docked to the right edge,
+ *        width-only resizable, written back to m_RightWidth. Null: draw into
+ *        the current window or child and hide the Duplicate and Save as
+ *        Prefab buttons (the prefab editor modal uses it).
  * @return See InspectorResult's own doc comment.
  */
 InspectorResult DrawInspectorPanel(
@@ -199,7 +204,7 @@ InspectorResult DrawInspectorPanel(
     std::vector<std::string> const& inKnownAudio,
     std::vector<std::string> const& inKnownFonts,
     WaypointEditState& ioWaypointEdit,
-    ColliderDrawState& ioColliderDraw, bool inEmbedded = false ) noexcept;
+    ColliderDrawState& ioColliderDraw, DockLayout* ioDock ) noexcept;
 
 /**
  * @brief Restarts the "Entity #N" fallback numbering (see GetEntityLabel)
