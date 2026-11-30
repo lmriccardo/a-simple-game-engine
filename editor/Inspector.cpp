@@ -122,7 +122,7 @@ bool DrawTextField( char const* inLabel, std::string& ioValue ) noexcept
 // Enter inserts a newline.
 bool DrawMultilineTextField( char const* inLabel, std::string& ioValue ) noexcept
 {
-    return ImGui::InputTextMultiline( inLabel, &ioValue, ImVec2( -FLT_MIN, ImGui::GetTextLineHeight() * 4.0f ) );
+    return ImGui::InputTextMultiline( inLabel, &ioValue, ImVec2( 0.0f, ImGui::GetTextLineHeight() * 4.0f ) );
 }
 
 // Phase 11: every DrawInspector now returns bool (true if it changed
@@ -360,9 +360,7 @@ bool DrawInspector( Sprite& inSprite, std::vector<std::string> const& inKnownTex
     if ( inSprite.m_SourceRect )
     {
         auto& r = *inSprite.m_SourceRect;
-        ImGui::SetNextItemWidth( -FLT_MIN );
         outRectChanged |= ImGui::DragFloat2( "Source XY", &r.m_X, 1.0f, 0.0f, 0.0f, "%.0f" );
-        ImGui::SetNextItemWidth( -FLT_MIN );
         outRectChanged |= ImGui::DragFloat2( "Source WH", &r.m_Width, 1.0f, 0.0f, 0.0f, "%.0f" );
     }
     ImGui::EndDisabled();
@@ -372,7 +370,6 @@ bool DrawInspector( Sprite& inSprite, std::vector<std::string> const& inKnownTex
 
     static char const* const kBlendNames[]{ "None", "Alpha", "Additive (glow)", "Modulate" };
     int blendIndex = static_cast<int>( inSprite.m_BlendMode );
-    ImGui::SetNextItemWidth( -FLT_MIN );
     if ( ImGui::Combo( "Blend", &blendIndex, kBlendNames, 4 ) )
     {
         inSprite.m_BlendMode = static_cast<asge::video::BlendMode>( blendIndex );
