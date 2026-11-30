@@ -28,7 +28,15 @@ struct BottomPanelLayout
 enum class EditorTheme { Dark, Light, Classic };
 
 // Every action with a rebindable keyboard shortcut.
-enum class EditorAction { SaveScene, SaveProject, Compile, Run, CompileAndRun, Count };
+enum class EditorAction
+{
+    SaveScene, SaveProject, Compile, Run, CompileAndRun,
+    NewScene, NewProject, OpenProject, OpenScene, SaveProjectAs, Preferences,
+    CreateEntity, NewChild, CreateUIElement, CreatePath, CreateGroup,
+    DeleteEntity, DuplicateEntity, DetachEntity, SaveAsPrefab, CollapseAll, Deselect,
+    ResetView, ZoomIn, ZoomOut, FrameSelected, ToggleBuildOutput, ToggleBottomPanel,
+    Count
+};
 
 constexpr std::size_t kEditorActionCount = static_cast<std::size_t>( EditorAction::Count );
 
@@ -62,6 +70,29 @@ struct EditorPrefs
         KeyBinding{ SDLK_F7, SDL_KMOD_NONE }, // Compile
         KeyBinding{ SDLK_F5, SDL_KMOD_CTRL }, // Run
         KeyBinding{ SDLK_F5, SDL_KMOD_NONE }, // CompileAndRun
+        KeyBinding{ SDLK_N, SDL_KMOD_CTRL },                   // NewScene
+        KeyBinding{ SDLK_N, SDL_KMOD_CTRL | SDL_KMOD_SHIFT },  // NewProject
+        KeyBinding{ SDLK_O, SDL_KMOD_CTRL },                   // OpenProject
+        KeyBinding{ SDLK_O, SDL_KMOD_CTRL | SDL_KMOD_SHIFT },  // OpenScene
+        KeyBinding{ SDLK_S, SDL_KMOD_CTRL | SDL_KMOD_SHIFT },  // SaveProjectAs
+        KeyBinding{ SDLK_COMMA, SDL_KMOD_CTRL },               // Preferences
+        KeyBinding{ SDLK_E, SDL_KMOD_CTRL },                   // CreateEntity
+        KeyBinding{ SDLK_E, SDL_KMOD_CTRL | SDL_KMOD_SHIFT },  // NewChild
+        KeyBinding{ SDLK_U, SDL_KMOD_CTRL },                   // CreateUIElement
+        KeyBinding{ SDLK_L, SDL_KMOD_CTRL },                   // CreatePath
+        KeyBinding{ SDLK_G, SDL_KMOD_CTRL },                   // CreateGroup
+        KeyBinding{ SDLK_DELETE, SDL_KMOD_NONE },              // DeleteEntity
+        KeyBinding{ SDLK_D, SDL_KMOD_CTRL },                   // DuplicateEntity
+        KeyBinding{},                                          // DetachEntity
+        KeyBinding{},                                          // SaveAsPrefab
+        KeyBinding{},                                          // CollapseAll
+        KeyBinding{ SDLK_ESCAPE, SDL_KMOD_NONE },              // Deselect
+        KeyBinding{ SDLK_HOME, SDL_KMOD_NONE },                // ResetView
+        KeyBinding{ SDLK_EQUALS, SDL_KMOD_CTRL },              // ZoomIn
+        KeyBinding{ SDLK_MINUS, SDL_KMOD_CTRL },               // ZoomOut
+        KeyBinding{ SDLK_F, SDL_KMOD_NONE },                   // FrameSelected
+        KeyBinding{ SDLK_B, SDL_KMOD_CTRL | SDL_KMOD_SHIFT },  // ToggleBuildOutput
+        KeyBinding{ SDLK_J, SDL_KMOD_CTRL },                   // ToggleBottomPanel
     };
 
     std::vector<std::filesystem::path> m_RecentProjects; // most recent first

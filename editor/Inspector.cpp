@@ -1441,7 +1441,7 @@ void ResetEntityDisplayIds() noexcept
 
 EntityListResult DrawEntityListPanel(
     asge::ecs::Registry& inRegistry, asge::ecs::Entity& ioSelected, bool inHasProject,
-    EntityGroupList& ioGroups, DockLayout& ioDock ) noexcept
+    EntityGroupList& ioGroups, DockLayout& ioDock, bool inCreateGroup, bool inCollapseAll ) noexcept
 {
     // Which group operation the open Group Name modal will apply once it gets a name.
     static GroupOp s_NameOp;
@@ -1463,11 +1463,11 @@ EntityListResult DrawEntityListPanel(
     result.m_CreateUIElementClicked = ImGui::Button( "Create UI Element" );
     result.m_CreatePathClicked = ImGui::Button( "Create Path" );
     ImGui::SameLine();
-    bool const createGroupClicked = ImGui::Button( "Create Group" );
+    bool const createGroupClicked = ImGui::Button( "Create Group" ) || ( inCreateGroup && inHasProject );
     if ( !inHasProject ) ImGui::EndDisabled();
 
     // Closes every group folder and every expanded entity row, including ones hidden inside a closed parent.
-    if ( ImGui::Button( "Collapse All" ) )
+    if ( ImGui::Button( "Collapse All" ) || inCollapseAll )
     {
         g_ExpandedEntityNodes.clear();
         for ( auto& group : ioGroups ) group.m_Open = false;
