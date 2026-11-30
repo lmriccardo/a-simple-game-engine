@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AssetBrowser.hpp"
+#include "EditorPrefs.hpp"
 
 #include <ASGE/Core/ECS/Registry.hpp>
 #include <ASGE/Core/Filesystem/VirtualFileSystem.hpp>
@@ -34,3 +35,16 @@ AssetBrowserResult DrawBottomPanel(
  * after the docked side panels that stop at its top edge.
  */
 float BottomPanelHeight() noexcept;
+
+/**
+ * @brief The panel's current height, minimized state and column widths.
+ */
+BottomPanelLayout const& GetBottomPanelLayout() noexcept;
+
+/**
+ * @brief Replaces the panel's layout, e.g. from asge.prefs or Reset Layout.
+ *
+ * The new height is applied on the next DrawBottomPanel even though the
+ * window already has a size of its own.
+ */
+void SetBottomPanelLayout( BottomPanelLayout const& inLayout ) noexcept;

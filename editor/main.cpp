@@ -18,6 +18,7 @@
 #include "CppBuild.hpp"
 #include "CppProject.hpp"
 #include "Toolchain.hpp"
+#include "EditorPrefs.hpp"
 #include <ASGE/Game/Components/Transform.hpp>
 #include <ASGE/Game/Components/Name.hpp>
 #include <ASGE/Game/Components/Path.hpp>
@@ -589,6 +590,25 @@ int main(int, char**)
 {
     LOG_INSTANCE().SetLogLevel(asge::logger::LogLevel::Debug);
 
+    namespace fs = std::filesystem;
+
+    // asge.session and asge.prefs live in the per-user preferences directory
+    // (SDL_GetPrefPath: %APPDATA%\ASGE\Editor on Windows, created on demand)
+    // rather than next to the executable, which an installed editor (Program
+    // Files) can't write to, or the CWD.
+    fs::path const sessionFilePath = [] {
+        char* const pref = SDL_GetPrefPath( "ASGE", "Editor" );
+        if ( !pref ) return fs::path( "asge.session" );
+        fs::path path = fs::path( pref ) / "asge.session";
+        SDL_free( pref );
+        return path;
+    }();
+    // How the editor looks and behaves (window, panel layout, preferences,
+    // keybindings, recent projects); separate from asge.session, which is what is open.
+    fs::path const prefsFilePath = sessionFilePath.parent_path() / "asge.prefs";
+    EditorPrefs prefs;
+    LoadEditorPrefs( prefsFilePath, prefs ); // before the window exists, so it opens at the saved size
+
     asge::video::VideoSystem videoSys;
     // Resizable, unlike every other VideoSystem consumer (see Initialize's
     // own doc comment) -- a level can be bigger than any fixed editor window,
@@ -602,7 +622,7 @@ int main(int, char**)
     // IWindow::Size() every frame instead means the viewport is always
     // whatever's live at draw time.
     auto const initResult = videoSys.Initialize(
-        "ASGE Editor", 1280, 720, asge::video::GraphicsBackend::SDL, /*inResizable=*/true);
+        "ASGE Editor", prefs.m_WindowWidth, prefs.m_WindowHeight, asge::video::GraphicsBackend::SDL, /*inResizable=*/true);
     if (!initResult)
     {
         initResult.LogError();
@@ -624,11 +644,28 @@ int main(int, char**)
     // resumes (see below, right before the main loop) -- the editor
     // otherwise opens with nothing active, no mount, no scene, until the
     // user creates or opens a project.
-    namespace fs = std::filesystem;
 
     auto* window   = static_cast<SDL_Window*>(videoSys.GetWindow().NativeHandle());
     auto* renderer = static_cast<SDL_Renderer*>(videoSys.GetRenderer().NativeHandle());
     SetWindowIcon(window);
+    if ( prefs.m_WindowX != -1 || prefs.m_WindowY != -1 )
+    {
+        // Only restore a position whose title bar lands on a connected display (a monitor may have been unplugged).
+        SDL_Point const grip{ prefs.m_WindowX + 40, prefs.m_WindowY + 10 };
+        bool onScreen = false;
+        int displayCount = 0;
+        if ( SDL_DisplayID* const displays = SDL_GetDisplays( &displayCount ) )
+        {
+            for ( int i = 0; i < displayCount; ++i )
+            {
+                SDL_Rect bounds;
+                if ( SDL_GetDisplayBounds( displays[i], &bounds ) && SDL_PointInRect( &grip, &bounds ) ) onScreen = true;
+            }
+            SDL_free( displays );
+        }
+        if ( onScreen ) SDL_SetWindowPosition( window, prefs.m_WindowX, prefs.m_WindowY );
+    }
+    if ( prefs.m_WindowMaximized ) SDL_MaximizeWindow( window );
 
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
@@ -646,6 +683,8 @@ int main(int, char**)
     ImGui::GetIO().MouseDrawCursor = true;
     ImGui_ImplSDL3_InitForSDLRenderer(window, renderer);
     ImGui_ImplSDLRenderer3_Init(renderer);
+    ApplyEditorStyle( prefs );
+    SetBottomPanelLayout( prefs.m_Bottom );
 
     InitConsolePanel(); // connects to Logger's OnLog signal -- there's no terminal to read LOG_* output from otherwise
 
@@ -746,7 +785,7 @@ int main(int, char**)
     float hudGroupWidth = 0.0f;
 
     // Widths of the docked Entities (left) and Inspector (right) panels; the scene viewport is the space between.
-    DockLayout dockLayout;
+    DockLayout& dockLayout = prefs.m_Dock;
 
     // Phase 11: what used to be Save Session/Open Session is now a Project
     // (.asgeproject, explicitly saved) plus this -- nullopt until Create a
@@ -771,31 +810,40 @@ int main(int, char**)
     FileDialogResult savePrefabDialogResult;
     asge::ecs::Entity pendingPrefabRoot = asge::ecs::Entity::Null(); // entity the open "Save as Prefab" dialog will write
 
-    // asge.session -- the ambient "what does the editor currently look
-    // like" state (active project + active scene), distinct from a Project
-    // itself and auto-saved/loaded rather than explicitly, in the per-user
-    // preferences directory (SDL_GetPrefPath: %APPDATA%\ASGE\Editor on
-    // Windows, created on demand) rather than next to the executable, which
-    // an installed editor (Program Files) can't write to, or the CWD.
-    fs::path const sessionFilePath = [] {
-        char* const pref = SDL_GetPrefPath( "ASGE", "Editor" );
-        if ( !pref ) return fs::path( "asge.session" );
-        fs::path path = fs::path( pref ) / "asge.session";
-        SDL_free( pref );
-        return path;
-    }();
+    // Reads the live window state and bottom panel layout into prefs, then writes asge.prefs.
+    // Size/position are skipped while maximized/minimized, so un-maximizing next launch restores the old size.
+    auto const saveEditorPrefsNow = [&]() noexcept
+    {
+        SDL_WindowFlags const flags = SDL_GetWindowFlags( window );
+        prefs.m_WindowMaximized = ( flags & SDL_WINDOW_MAXIMIZED ) != 0;
+        if ( !( flags & ( SDL_WINDOW_MAXIMIZED | SDL_WINDOW_MINIMIZED | SDL_WINDOW_FULLSCREEN ) ) )
+        {
+            SDL_GetWindowSize( window, &prefs.m_WindowWidth, &prefs.m_WindowHeight );
+            SDL_GetWindowPosition( window, &prefs.m_WindowX, &prefs.m_WindowY );
+        }
+        prefs.m_Bottom = GetBottomPanelLayout();
+        SaveEditorPrefs( prefs, prefsFilePath );
+    };
+
     // Which build toolchain C++ Project > Compile uses. Scanned once in the
     // background (it runs vswhere/cmake/compilers), chosen per machine rather
-    // than per project, and remembered in a small file next to asge.session.
-    fs::path const toolchainPrefPath = sessionFilePath.parent_path() / "toolchain.txt";
+    // than per project, and remembered in asge.prefs. Older editors kept it in
+    // toolchain.txt: migrate it once, then delete that file.
+    if ( fs::path const legacyToolchainPath = sessionFilePath.parent_path() / "toolchain.txt";
+         fs::exists( legacyToolchainPath ) )
+    {
+        if ( prefs.m_Toolchain.empty() )
+        {
+            std::ifstream in( legacyToolchainPath );
+            std::getline( in, prefs.m_Toolchain );
+        }
+        SaveEditorPrefs( prefs, prefsFilePath );
+        std::error_code removeError;
+        fs::remove( legacyToolchainPath, removeError );
+    }
     std::future<std::vector<Toolchain>> toolchainScan = std::async( std::launch::async, ScanToolchains );
     std::vector<Toolchain> toolchains;
-    std::string cppToolchainId = [&] {
-        std::string id;
-        std::ifstream in( toolchainPrefPath );
-        std::getline( in, id );
-        return id;
-    }();
+    std::string& cppToolchainId = prefs.m_Toolchain;
     std::optional<std::string> pendingToolchainId; // set while the "Switch Toolchain" modal asks to confirm
     bool openToolchainModal = false;
     std::string toolchainSwitchError; // shown in the modal when deleting code/build fails
@@ -811,10 +859,24 @@ int main(int, char**)
     auto const setToolchain = [&]( std::string const& inId )
     {
         cppToolchainId = inId;
-        std::ofstream( toolchainPrefPath, std::ios::trunc ) << inId << "\n";
+        saveEditorPrefsNow();
     };
     float sessionAutosaveTimer = 0.0f;
-    constexpr float kSessionAutosaveInterval = 30.0f;
+
+    // Preferences modal: a draft edited until Apply, and which action (if any) is waiting for its new key.
+    EditorPrefs draftPrefs;
+    int rebindAction = -1;
+    // Menu shortcut hint for an action's current binding.
+    auto const keyHint = [&]( EditorAction inAction ) { return FormatKeyBinding( prefs.m_Keys[static_cast<std::size_t>( inAction )] ); };
+    // The action bound to this key press, -1 if none.
+    auto const boundAction = [&]( SDL_KeyboardEvent const& inKey ) -> int
+    {
+        for ( std::size_t i = 0; i < kEditorActionCount; ++i )
+        {
+            if ( MatchesKeyBinding( prefs.m_Keys[i], inKey ) ) return static_cast<int>( i );
+        }
+        return -1;
+    };
 
     auto const saveEditorSessionNow = [&]() noexcept
     {
@@ -876,6 +938,7 @@ int main(int, char**)
             else
             {
                 currentProject = std::move( loaded );
+                PushRecentProject( prefs, currentProject->m_FilePath );
                 UpdateWindowTitle( window, &*currentProject );
 
                 int resumeIndex = -1;
@@ -970,6 +1033,19 @@ int main(int, char**)
             {
                 running = false;
             }
+            else if (event.type == SDL_EVENT_KEY_DOWN && rebindAction >= 0)
+            {
+                // Preferences > Rebind: the next non-modifier key becomes the binding, Esc cancels.
+                SDL_Keycode const key = event.key.key;
+                bool const isModifier = key == SDLK_LCTRL || key == SDLK_RCTRL || key == SDLK_LSHIFT || key == SDLK_RSHIFT
+                    || key == SDLK_LALT || key == SDLK_RALT || key == SDLK_LGUI || key == SDLK_RGUI;
+                if (key == SDLK_ESCAPE) rebindAction = -1;
+                else if (!isModifier)
+                {
+                    draftPrefs.m_Keys[static_cast<std::size_t>(rebindAction)] = KeyBinding{ key, NormalizeKeyMods(event.key.mod) };
+                    rebindAction = -1;
+                }
+            }
             else if (event.type == SDL_EVENT_KEY_DOWN
                    && event.key.key == SDLK_ESCAPE
                    && waypointEdit.m_Active)
@@ -997,25 +1073,17 @@ int main(int, char**)
                 colliderDraw = ColliderDrawState{};
                 colliderDragging = false;
             }
-            else if (event.type == SDL_EVENT_KEY_DOWN
-                   && (event.key.mod & SDL_KMOD_CTRL)
-                   && event.key.key == SDLK_S)
+            else if (int const action = event.type == SDL_EVENT_KEY_DOWN ? boundAction(event.key) : -1; action >= 0)
             {
-                saveActiveSceneNow();
-            }
-            else if (event.type == SDL_EVENT_KEY_DOWN
-                   && (event.key.mod & SDL_KMOD_CTRL)
-                   && event.key.key == SDLK_P)
-            {
-                saveProjectNow();
-            }
-            else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && event.key.key == SDLK_F7)
-            {
-                pendingCppAction = CppAction::Compile;
-            }
-            else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat && event.key.key == SDLK_F5)
-            {
-                pendingCppAction = (event.key.mod & SDL_KMOD_CTRL) ? CppAction::Run : CppAction::CompileAndRun;
+                switch (static_cast<EditorAction>(action))
+                {
+                    case EditorAction::SaveScene:     saveActiveSceneNow(); break;
+                    case EditorAction::SaveProject:   saveProjectNow(); break;
+                    case EditorAction::Compile:       pendingCppAction = CppAction::Compile; break;
+                    case EditorAction::Run:           pendingCppAction = CppAction::Run; break;
+                    case EditorAction::CompileAndRun: pendingCppAction = CppAction::CompileAndRun; break;
+                    default: break;
+                }
             }
             else if (event.type == SDL_EVENT_MOUSE_WHEEL && !ImGui::GetIO().WantCaptureMouse)
             {
@@ -1416,6 +1484,8 @@ int main(int, char**)
                         selectedEntity = asge::ecs::Entity::Null();
                         ResetEntityDisplayIds();
                         LOG_INFO("Project loaded from ", path.string());
+                        PushRecentProject(prefs, path);
+                        saveEditorPrefsNow();
                         UpdateWindowTitle(window, &*currentProject);
                         if (!currentProject->m_Scenes.empty())
                         {
@@ -1473,6 +1543,8 @@ int main(int, char**)
             toolchains = toolchainScan.get();
         }
         bool openGameWindowModal = false;
+        bool openPrefsModal = false;
+        fs::path openRecentPath; // set by File > Open Recent, opened through openProjectDialogResult below
         bool openCppProjectModal = false;
         bool openDeleteCppModal = false;
         bool openCppAsgeFolderDialog = false;
@@ -1495,20 +1567,34 @@ int main(int, char**)
                 // A project always has a real m_FilePath the moment it
                 // exists (Create a Project auto-saves it immediately), so
                 // unlike Scene's Save this never needs a Save-As fallback.
-                if (ImGui::MenuItem("Save", "Ctrl+P")) saveProjectNow();
+                if (ImGui::MenuItem("Save", keyHint(EditorAction::SaveProject).c_str())) saveProjectNow();
                 if (ImGui::MenuItem("Save As...")) openSaveProjectAsDialog = true;
                 if (!hasProject) ImGui::EndDisabled();
 
                 ImGui::Separator();
                 if (!hasActiveScene) ImGui::BeginDisabled();
-                if (ImGui::MenuItem("Save Scene", "Ctrl+S")) saveActiveSceneNow();
+                if (ImGui::MenuItem("Save Scene", keyHint(EditorAction::SaveScene).c_str())) saveActiveSceneNow();
                 if (!hasActiveScene) ImGui::EndDisabled();
 
                 ImGui::Separator();
                 if (ImGui::MenuItem("Open...")) openOpenProjectDialog = true;
+                if (ImGui::BeginMenu("Open Recent", !prefs.m_RecentProjects.empty()))
+                {
+                    for (auto const& recent : prefs.m_RecentProjects)
+                    {
+                        std::error_code existsError;
+                        if (ImGui::MenuItem(recent.string().c_str(), nullptr, false, fs::exists(recent, existsError))) openRecentPath = recent;
+                    }
+                    ImGui::Separator();
+                    if (ImGui::MenuItem("Clear Recent")) prefs.m_RecentProjects.clear();
+                    ImGui::EndMenu();
+                }
                 if (!hasProject) ImGui::BeginDisabled();
                 if (ImGui::MenuItem("Open Scene...")) openOpenSceneDialog = true;
                 if (!hasProject) ImGui::EndDisabled();
+
+                ImGui::Separator();
+                if (ImGui::MenuItem("Preferences...")) openPrefsModal = true;
 
                 ImGui::EndMenu();
             }
@@ -1589,9 +1675,9 @@ int main(int, char**)
                 if (ImGui::MenuItem("Build Output", nullptr, showBuildOutput)) showBuildOutput = !showBuildOutput;
                 auto const cppState = cppBuild.GetState();
                 if (cppState != CppBuild::State::Idle) ImGui::BeginDisabled();
-                if (ImGui::MenuItem("Compile", "F7")) pendingCppAction = CppAction::Compile;
-                if (ImGui::MenuItem("Run", "Ctrl+F5")) pendingCppAction = CppAction::Run;
-                if (ImGui::MenuItem("Compile and Run", "F5")) pendingCppAction = CppAction::CompileAndRun;
+                if (ImGui::MenuItem("Compile", keyHint(EditorAction::Compile).c_str())) pendingCppAction = CppAction::Compile;
+                if (ImGui::MenuItem("Run", keyHint(EditorAction::Run).c_str())) pendingCppAction = CppAction::Run;
+                if (ImGui::MenuItem("Compile and Run", keyHint(EditorAction::CompileAndRun).c_str())) pendingCppAction = CppAction::CompileAndRun;
                 if (cppState != CppBuild::State::Idle) ImGui::EndDisabled();
                 if (cppState != CppBuild::State::Idle)
                 {
@@ -1601,6 +1687,15 @@ int main(int, char**)
                 ImGui::EndMenu();
             }
             ImGui::EndMainMenuBar();
+        }
+
+        if (!openRecentPath.empty())
+        {
+            // Same path as File > Open...: handled when the result is drained next frame.
+            std::lock_guard const lock(openProjectDialogResult.m_Mutex);
+            openProjectDialogResult.m_Ready = true;
+            openProjectDialogResult.m_Accepted = true;
+            openProjectDialogResult.m_Path = openRecentPath.string();
         }
 
         if (pendingCppAction != CppAction::None)
@@ -1641,6 +1736,12 @@ int main(int, char**)
             ImGui::OpenPopup("Game Window Settings");
         }
         if (openCppProjectModal) ImGui::OpenPopup("New C++ Project");
+        if (openPrefsModal)
+        {
+            draftPrefs = prefs;
+            rebindAction = -1;
+            ImGui::OpenPopup("Preferences");
+        }
         if (openDeleteCppModal && cppBuild.GetState() == CppBuild::State::Idle)
         {
             deleteCppError.clear();
@@ -1768,6 +1869,8 @@ int main(int, char**)
                     vfs, sceneManager.GetRegistry(), *currentProject, gridSpacing, targetGameWidth, targetGameHeight, targetGameFps);
                 if (!saveResult) saveResult.LogError();
                 else LOG_INFO("Project created at ", currentProject->m_FilePath.string());
+                PushRecentProject(prefs, currentProject->m_FilePath);
+                saveEditorPrefsNow();
                 UpdateWindowTitle(window, &*currentProject);
 
                 ImGui::CloseCurrentPopup();
@@ -1840,6 +1943,79 @@ int main(int, char**)
             if (ImGui::Button("Cancel"))
             {
                 pendingToolchainId.reset();
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::EndPopup();
+        }
+        if (ImGui::BeginPopupModal("Preferences", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
+        {
+            ImGui::SeparatorText("Appearance");
+            ImGui::SliderFloat("UI Scale", &draftPrefs.m_UiScale, 0.5f, 3.0f, "%.2f");
+            int theme = static_cast<int>(draftPrefs.m_Theme);
+            if (ImGui::Combo("Theme", &theme, "Dark\0Light\0Classic\0")) draftPrefs.m_Theme = static_cast<EditorTheme>(theme);
+
+            ImGui::SeparatorText("Editor");
+            ImGui::InputInt("Autosave (seconds)", &draftPrefs.m_AutosaveSeconds);
+            draftPrefs.m_AutosaveSeconds = std::max(5, draftPrefs.m_AutosaveSeconds);
+            ImGui::Text("Toolchain: %s", prefs.m_Toolchain.empty() ? "Default (CMake decides)" : prefs.m_Toolchain.c_str());
+            ImGui::TextDisabled("Change it from C++ Project > Toolchain.");
+
+            ImGui::SeparatorText("Keybindings");
+            if (ImGui::BeginTable("##keys", 2, ImGuiTableFlags_SizingFixedFit))
+            {
+                for (std::size_t i = 0; i < kEditorActionCount; ++i)
+                {
+                    ImGui::PushID(static_cast<int>(i));
+                    ImGui::TableNextRow();
+                    ImGui::TableNextColumn();
+                    ImGui::TextUnformatted(EditorActionName(static_cast<EditorAction>(i)));
+                    ImGui::TableNextColumn();
+                    auto const& binding = draftPrefs.m_Keys[i];
+                    std::string const label = rebindAction == static_cast<int>(i) ? std::string("Press a key (Esc cancels)...")
+                        : binding.m_Key == SDLK_UNKNOWN ? std::string("Unbound") : FormatKeyBinding(binding);
+                    if (ImGui::Button((label + "###bind").c_str(), ImVec2(220.0f * prefs.m_UiScale, 0.0f))) rebindAction = static_cast<int>(i);
+                    ImGui::SameLine();
+                    if (ImGui::SmallButton("Clear")) draftPrefs.m_Keys[i] = KeyBinding{};
+                    for (std::size_t j = 0; j < kEditorActionCount; ++j)
+                    {
+                        if (j != i && binding.m_Key != SDLK_UNKNOWN && draftPrefs.m_Keys[j].m_Key == binding.m_Key
+                            && draftPrefs.m_Keys[j].m_Mods == binding.m_Mods)
+                        {
+                            ImGui::SameLine();
+                            ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f), "same as %s", EditorActionName(static_cast<EditorAction>(j)));
+                            break;
+                        }
+                    }
+                    ImGui::PopID();
+                }
+                ImGui::EndTable();
+            }
+            if (ImGui::Button("Default Keybindings")) draftPrefs.m_Keys = EditorPrefs{}.m_Keys;
+
+            ImGui::SeparatorText("Layout");
+            if (ImGui::Button("Reset Layout"))
+            {
+                // Applied right away, not on Apply: it's an action, not a setting.
+                prefs.m_Dock = DockLayout{};
+                SetBottomPanelLayout(BottomPanelLayout{});
+            }
+
+            ImGui::Separator();
+            if (ImGui::Button("Apply"))
+            {
+                prefs.m_UiScale = draftPrefs.m_UiScale;
+                prefs.m_Theme = draftPrefs.m_Theme;
+                prefs.m_AutosaveSeconds = draftPrefs.m_AutosaveSeconds;
+                prefs.m_Keys = draftPrefs.m_Keys;
+                ApplyEditorStyle(prefs);
+                saveEditorPrefsNow();
+                rebindAction = -1;
+                ImGui::CloseCurrentPopup();
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Cancel"))
+            {
+                rebindAction = -1;
                 ImGui::CloseCurrentPopup();
             }
             ImGui::EndPopup();
@@ -2899,14 +3075,16 @@ int main(int, char**)
         videoSys.GetRenderer().Present();
 
         sessionAutosaveTimer += asge::time::DeltaTime();
-        if (sessionAutosaveTimer >= kSessionAutosaveInterval)
+        if (sessionAutosaveTimer >= static_cast<float>(prefs.m_AutosaveSeconds))
         {
             sessionAutosaveTimer = 0.0f;
             saveEditorSessionNow();
+            saveEditorPrefsNow();
         }
     }
 
     saveEditorSessionNow(); // one last save on a clean exit, not just periodic
+    saveEditorPrefsNow();
 
     ImGui_ImplSDLRenderer3_Shutdown();
     ImGui_ImplSDL3_Shutdown();
