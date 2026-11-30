@@ -1279,20 +1279,16 @@ int main(int, char**)
             }
         }
 
-        // Keeps the viewport matching the space between the docked panels,
-        // under the menu bar and above the bottom panel, every frame -- see the
-        // resizable-window comment above for why this replaced an
-        // SDL_EVENT_WINDOW_RESIZED handler. Uses last frame's panel sizes,
-        // since it runs before NewFrame. Cheap to call unconditionally:
-        // SetViewport is just a struct assignment plus one SDL_SetRenderViewport call.
+        // Keeps the viewport exactly matching the live window size every
+        // frame, origin pinned at (0,0) -- see the resizable-window comment
+        // above for why this replaced an SDL_EVENT_WINDOW_RESIZED handler.
+        // The docked panels are overlays on top of it, so resizing them never
+        // moves the scene. Cheap to call unconditionally: SetViewport is just
+        // a struct assignment plus one SDL_SetRenderViewport call.
         {
             auto const winSize = videoSys.GetWindow().Size();
-            float const top = ImGui::GetFrameHeight(); // menu bar
-            float const bottom = static_cast<float>( winSize.y() ) - BottomPanelHeight();
             videoSys.GetRenderer().SetViewport( asge::video::Viewport{
-                dockLayout.m_LeftWidth, top,
-                std::max( 1.0f, static_cast<float>( winSize.x() ) - dockLayout.m_LeftWidth - dockLayout.m_RightWidth ),
-                std::max( 1.0f, bottom - top ) } );
+                0.0f, 0.0f, static_cast<float>( winSize.x() ), static_cast<float>( winSize.y() ) } );
         }
 
         GET_TIMESYSTEM.Tick();
@@ -2843,13 +2839,6 @@ int main(int, char**)
         // directly off the scene instead of only through the inspector.
         // GetBackgroundDrawList() renders behind every ImGui window/panel,
         // in front of the sprites RenderPipeline draws below.
-        // Clipped to the scene viewport so nothing shows through the docked panels.
-        {
-            auto const& viewport = videoSys.GetRenderer().GetViewport();
-            ImGui::GetBackgroundDrawList()->PushClipRect(
-                ImVec2(viewport.m_X, viewport.m_Y),
-                ImVec2(viewport.m_X + viewport.m_Width, viewport.m_Y + viewport.m_Height));
-        }
         DrawWorldGrid(videoSys.GetRenderer(), ImGui::GetBackgroundDrawList(), gridSpacing);
         DrawColliderOverlays(videoSys.GetRenderer(), sceneManager.GetRegistry(), ImGui::GetBackgroundDrawList());
         DrawTranslateGizmo(
@@ -2885,7 +2874,6 @@ int main(int, char**)
                 videoSys.GetRenderer(), ImGui::GetBackgroundDrawList(), sceneManager.GetRegistry(), selectedEntity,
                 waypointEdit.m_PreviewProgress);
         }
-        ImGui::GetBackgroundDrawList()->PopClipRect();
 
         ImGui::Render();
 
