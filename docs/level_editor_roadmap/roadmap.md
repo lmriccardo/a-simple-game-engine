@@ -683,6 +683,19 @@ prefabs (`ScenePrefab`, `SceneSerializer::SavePrefab` / `Instantiate`).
       are copies and keep their old data. The Inspector draws into the modal
       through an `inEmbedded` flag instead of its docked window.
 
+## Phase 21 - Docked Entities and Inspector Panels
+
+**Goal**: Dock the Entities panel to the left edge and the Inspector to the
+right, both stopping at the top of the bottom panel and resizable in width
+only, with the scene viewport filling exactly the space between them. The
+floating Scene panel moves into a `View > Scene` submenu. Plan:
+[`docs/plans/editor-docked-entities-inspector.md`](../plans/editor-docked-entities-inspector.md).
+
+- [ ] Entities docked left, Inspector docked right: no move or collapse, width
+      only, never narrow enough to truncate a label or squeeze the viewport.
+- [ ] The scene viewport and the top HUD row cover only the central rect.
+- [ ] `View > Scene` holds the entity count, Rename, Set Main and Delete.
+
 ## Explicitly deferred — do not build until a concrete need forces it
 
 Consistent with "no speculative abstraction, no second consumer, no
