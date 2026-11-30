@@ -90,10 +90,12 @@ struct EntityListResult
  *         DestroyEntityGraph calls -- this file only reports what was asked.
  * @param ioDock The panel is docked to the left edge, between the menu bar and the
  *        bottom panel; only its width can be dragged, written back to m_LeftWidth.
+ * @param inCreateGroup, inCollapseAll Act as if "Create Group" / "Collapse All" was
+ *        clicked this frame (their keyboard shortcuts).
  */
 EntityListResult DrawEntityListPanel(
     asge::ecs::Registry& inRegistry, asge::ecs::Entity& ioSelected, bool inHasProject,
-    EntityGroupList& ioGroups, DockLayout& ioDock ) noexcept;
+    EntityGroupList& ioGroups, DockLayout& ioDock, bool inCreateGroup = false, bool inCollapseAll = false ) noexcept;
 
 /**
  * @brief Which entity-lifecycle action (if any) DrawInspectorPanel's buttons

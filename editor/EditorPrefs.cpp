@@ -31,6 +31,29 @@ char const* EditorActionName( EditorAction inAction ) noexcept
         case EditorAction::Compile:       return "Compile";
         case EditorAction::Run:           return "Run";
         case EditorAction::CompileAndRun: return "CompileAndRun";
+        case EditorAction::NewScene: return "NewScene";
+        case EditorAction::NewProject: return "NewProject";
+        case EditorAction::OpenProject: return "OpenProject";
+        case EditorAction::OpenScene: return "OpenScene";
+        case EditorAction::SaveProjectAs: return "SaveProjectAs";
+        case EditorAction::Preferences: return "Preferences";
+        case EditorAction::CreateEntity: return "CreateEntity";
+        case EditorAction::NewChild: return "NewChild";
+        case EditorAction::CreateUIElement: return "CreateUIElement";
+        case EditorAction::CreatePath: return "CreatePath";
+        case EditorAction::CreateGroup: return "CreateGroup";
+        case EditorAction::DeleteEntity: return "DeleteEntity";
+        case EditorAction::DuplicateEntity: return "DuplicateEntity";
+        case EditorAction::DetachEntity: return "DetachEntity";
+        case EditorAction::SaveAsPrefab: return "SaveAsPrefab";
+        case EditorAction::CollapseAll: return "CollapseAll";
+        case EditorAction::Deselect: return "Deselect";
+        case EditorAction::ResetView: return "ResetView";
+        case EditorAction::ZoomIn: return "ZoomIn";
+        case EditorAction::ZoomOut: return "ZoomOut";
+        case EditorAction::FrameSelected: return "FrameSelected";
+        case EditorAction::ToggleBuildOutput: return "ToggleBuildOutput";
+        case EditorAction::ToggleBottomPanel: return "ToggleBottomPanel";
         default:                          return "?";
     }
 }

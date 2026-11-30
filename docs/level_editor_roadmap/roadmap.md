@@ -743,6 +743,26 @@ recent-projects list. Plan:
       resumed) and opens them through the same path as `File > Open...`;
       projects missing on disk are disabled.
 
+## Phase 23 - More Keybindings
+
+**Goal**: Keyboard shortcuts for the most used editor actions beyond saving
+and building: file commands, entity and group creation and editing, the
+viewport camera and panel toggles, all rebindable from Preferences. Plan:
+[`docs/plans/editor-keybindings.md`](../plans/editor-keybindings.md).
+
+- [x] 23 new `EditorAction`s with defaults (`Ctrl+N/O`, `Ctrl+E/U/L/G`,
+      `Ctrl+D`, `Delete`, `Esc`, `Home`, `F`, `Ctrl+=/-`, `Ctrl+J`,
+      `Ctrl+Shift+B`, ...); Detach, Save as Prefab and Collapse All ship
+      unbound. Older `asge.prefs` files pick up the defaults.
+- [x] No shortcut fires while a popup or menu is open; bare keys (no
+      Ctrl/Alt) also stay out of text fields, so `Delete` in a name field
+      never deletes the entity.
+- [x] Entity and group shortcuts are folded into the panels' own results, so
+      they run the same code as the buttons and context menu. `Delete` goes
+      through the tree's Remove, which takes the whole subtree.
+- [x] View menu gains Reset View, Frame Selected, Zoom In/Out and a Bottom
+      Panel toggle; File menu items and Build Output show their bindings.
+
 ## Explicitly deferred — do not build until a concrete need forces it
 
 Consistent with "no speculative abstraction, no second consumer, no

@@ -877,6 +877,13 @@ int main(int, char**)
         }
         return -1;
     };
+    // No shortcut fires under an open popup or menu; bare keys (no Ctrl/Alt) also not while typing.
+    auto const shortcutAllowed = []( KeyBinding const& inBinding ) noexcept
+    {
+        if ( ImGui::IsPopupOpen( "", ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel ) ) return false;
+        bool const bare = !( inBinding.m_Mods & ( SDL_KMOD_CTRL | SDL_KMOD_ALT ) );
+        return !bare || !ImGui::GetIO().WantTextInput;
+    };
 
     auto const saveEditorSessionNow = [&]() noexcept
     {
@@ -1006,6 +1013,37 @@ int main(int, char**)
         return {};
     };
 
+    constexpr float kZoomStep = 1.1f; // per wheel notch or Zoom In/Out press
+    // Zooms the editor camera by inFactor, keeping the world point under inScreenPos fixed.
+    auto const zoomCameraAt = [&]( float inFactor, asge::math::Float2 inScreenPos ) noexcept
+    {
+        auto& videoRenderer = videoSys.GetRenderer();
+        auto camera = videoRenderer.GetCamera();
+        auto const& viewport = videoRenderer.GetViewport();
+        auto const worldBefore = asge::video::ScreenToWorld( camera, viewport, inScreenPos );
+        camera.m_Zoom = std::clamp( camera.m_Zoom * inFactor, 0.1f, 10.0f );
+        camera.m_X = worldBefore.x() - ( inScreenPos.x() - viewport.m_X ) / camera.m_Zoom;
+        camera.m_Y = worldBefore.y() - ( inScreenPos.y() - viewport.m_Y ) / camera.m_Zoom;
+        videoRenderer.SetCamera( camera );
+    };
+    auto const viewportCenter = [&]() noexcept -> asge::math::Float2
+    {
+        auto const& viewport = videoSys.GetRenderer().GetViewport();
+        return { viewport.m_X + viewport.m_Width * 0.5f, viewport.m_Y + viewport.m_Height * 0.5f };
+    };
+    // Pans the camera so the selected entity's origin sits at the viewport center.
+    auto const frameSelected = [&]() noexcept
+    {
+        if ( selectedEntity == asge::ecs::Entity::Null() ) return;
+        auto& videoRenderer = videoSys.GetRenderer();
+        auto camera = videoRenderer.GetCamera();
+        auto const& viewport = videoRenderer.GetViewport();
+        auto const origin = entityOrigin( selectedEntity );
+        camera.m_X = origin.x() - viewport.m_Width * 0.5f / camera.m_Zoom;
+        camera.m_Y = origin.y() - viewport.m_Height * 0.5f / camera.m_Zoom;
+        videoRenderer.SetCamera( camera );
+    };
+
     bool running = true;
     while (running)
     {
@@ -1024,6 +1062,9 @@ int main(int, char**)
             colliderDraw = ColliderDrawState{};
             colliderDragging = false;
         }
+
+        // A shortcut whose menu or panel code runs later this frame; applied there.
+        std::optional<EditorAction> keyAction;
 
         SDL_Event event;
         while (SDL_PollEvent(&event))
@@ -1073,41 +1114,38 @@ int main(int, char**)
                 colliderDraw = ColliderDrawState{};
                 colliderDragging = false;
             }
-            else if (int const action = event.type == SDL_EVENT_KEY_DOWN ? boundAction(event.key) : -1; action >= 0)
+            else if (int const action = event.type == SDL_EVENT_KEY_DOWN ? boundAction(event.key) : -1;
+                     action >= 0 && shortcutAllowed(prefs.m_Keys[static_cast<std::size_t>(action)]))
             {
                 switch (static_cast<EditorAction>(action))
                 {
-                    case EditorAction::SaveScene:     saveActiveSceneNow(); break;
-                    case EditorAction::SaveProject:   saveProjectNow(); break;
-                    case EditorAction::Compile:       pendingCppAction = CppAction::Compile; break;
-                    case EditorAction::Run:           pendingCppAction = CppAction::Run; break;
-                    case EditorAction::CompileAndRun: pendingCppAction = CppAction::CompileAndRun; break;
-                    default: break;
+                    case EditorAction::SaveScene:         saveActiveSceneNow(); break;
+                    case EditorAction::SaveProject:       saveProjectNow(); break;
+                    case EditorAction::Compile:           pendingCppAction = CppAction::Compile; break;
+                    case EditorAction::Run:               pendingCppAction = CppAction::Run; break;
+                    case EditorAction::CompileAndRun:     pendingCppAction = CppAction::CompileAndRun; break;
+                    case EditorAction::Deselect:          selectedEntity = asge::ecs::Entity::Null(); break;
+                    case EditorAction::ResetView:         videoSys.GetRenderer().SetCamera(asge::video::Camera{}); break;
+                    case EditorAction::ZoomIn:            zoomCameraAt(kZoomStep, viewportCenter()); break;
+                    case EditorAction::ZoomOut:           zoomCameraAt(1.0f / kZoomStep, viewportCenter()); break;
+                    case EditorAction::FrameSelected:     frameSelected(); break;
+                    case EditorAction::ToggleBuildOutput: showBuildOutput = !showBuildOutput; break;
+                    case EditorAction::ToggleBottomPanel:
+                    {
+                        auto layout = GetBottomPanelLayout();
+                        layout.m_Minimized = !layout.m_Minimized;
+                        SetBottomPanelLayout(layout);
+                        break;
+                    }
+                    default: keyAction = static_cast<EditorAction>(action); break;
                 }
             }
             else if (event.type == SDL_EVENT_MOUSE_WHEEL && !ImGui::GetIO().WantCaptureMouse)
             {
-                auto& videoRenderer = videoSys.GetRenderer();
-                auto camera = videoRenderer.GetCamera();
-                asge::math::Float2 const screenPos{ event.wheel.mouse_x, event.wheel.mouse_y };
-
-                // World point under the cursor before zooming, so it's still
-                // under the cursor after -- anchoring on the viewport's
-                // origin instead (i.e. just changing m_Zoom) would make
-                // scrolling near an edge fight the pan above rather than
-                // complementing it.
-                auto const worldBefore = asge::video::ScreenToWorld( camera, videoRenderer.GetViewport(), screenPos );
-
-                constexpr float kZoomStep = 1.1f;
-                camera.m_Zoom *= event.wheel.y > 0.0f ? kZoomStep : 1.0f / kZoomStep;
-                camera.m_Zoom = std::clamp( camera.m_Zoom, 0.1f, 10.0f );
-
-                asge::math::Float2 const local{
-                    screenPos.x() - videoRenderer.GetViewport().m_X, screenPos.y() - videoRenderer.GetViewport().m_Y };
-                camera.m_X = worldBefore.x() - local.x() / camera.m_Zoom;
-                camera.m_Y = worldBefore.y() - local.y() / camera.m_Zoom;
-
-                videoRenderer.SetCamera( camera );
+                // Anchored on the cursor, so scrolling near an edge complements
+                // the middle-drag pan instead of fighting it.
+                zoomCameraAt( event.wheel.y > 0.0f ? kZoomStep : 1.0f / kZoomStep,
+                              { event.wheel.mouse_x, event.wheel.mouse_y } );
             }
             else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN
                    && event.button.button == SDL_BUTTON_MIDDLE
@@ -1549,15 +1587,25 @@ int main(int, char**)
         bool openDeleteCppModal = false;
         bool openCppAsgeFolderDialog = false;
         bool const cppLinked = hasProject && IsCppProjectLinked(currentProject->m_FilePath);
+        switch (keyAction.value_or(EditorAction::Count))
+        {
+            case EditorAction::NewScene:      openCreateSceneModal = hasProject; break;
+            case EditorAction::NewProject:    openCreateProjectModal = true; break;
+            case EditorAction::OpenProject:   openOpenProjectDialog = true; break;
+            case EditorAction::OpenScene:     openOpenSceneDialog = hasProject; break;
+            case EditorAction::SaveProjectAs: openSaveProjectAsDialog = hasProject; break;
+            case EditorAction::Preferences:   openPrefsModal = true; break;
+            default: break;
+        }
         if (ImGui::BeginMainMenuBar())
         {
             if (ImGui::BeginMenu("File"))
             {
                 if (ImGui::BeginMenu("New"))
                 {
-                    if (ImGui::MenuItem("Create a Project...")) openCreateProjectModal = true;
+                    if (ImGui::MenuItem("Create a Project...", keyHint(EditorAction::NewProject).c_str())) openCreateProjectModal = true;
                     if (!hasProject) ImGui::BeginDisabled();
-                    if (ImGui::MenuItem("Create a Scene...")) openCreateSceneModal = true;
+                    if (ImGui::MenuItem("Create a Scene...", keyHint(EditorAction::NewScene).c_str())) openCreateSceneModal = true;
                     if (!hasProject) ImGui::EndDisabled();
                     ImGui::EndMenu();
                 }
@@ -1568,7 +1616,7 @@ int main(int, char**)
                 // exists (Create a Project auto-saves it immediately), so
                 // unlike Scene's Save this never needs a Save-As fallback.
                 if (ImGui::MenuItem("Save", keyHint(EditorAction::SaveProject).c_str())) saveProjectNow();
-                if (ImGui::MenuItem("Save As...")) openSaveProjectAsDialog = true;
+                if (ImGui::MenuItem("Save As...", keyHint(EditorAction::SaveProjectAs).c_str())) openSaveProjectAsDialog = true;
                 if (!hasProject) ImGui::EndDisabled();
 
                 ImGui::Separator();
@@ -1577,7 +1625,7 @@ int main(int, char**)
                 if (!hasActiveScene) ImGui::EndDisabled();
 
                 ImGui::Separator();
-                if (ImGui::MenuItem("Open...")) openOpenProjectDialog = true;
+                if (ImGui::MenuItem("Open...", keyHint(EditorAction::OpenProject).c_str())) openOpenProjectDialog = true;
                 if (ImGui::BeginMenu("Open Recent", !prefs.m_RecentProjects.empty()))
                 {
                     for (auto const& recent : prefs.m_RecentProjects)
@@ -1590,11 +1638,11 @@ int main(int, char**)
                     ImGui::EndMenu();
                 }
                 if (!hasProject) ImGui::BeginDisabled();
-                if (ImGui::MenuItem("Open Scene...")) openOpenSceneDialog = true;
+                if (ImGui::MenuItem("Open Scene...", keyHint(EditorAction::OpenScene).c_str())) openOpenSceneDialog = true;
                 if (!hasProject) ImGui::EndDisabled();
 
                 ImGui::Separator();
-                if (ImGui::MenuItem("Preferences...")) openPrefsModal = true;
+                if (ImGui::MenuItem("Preferences...", keyHint(EditorAction::Preferences).c_str())) openPrefsModal = true;
 
                 ImGui::EndMenu();
             }
@@ -1607,6 +1655,17 @@ int main(int, char**)
                 if (ImGui::MenuItem("Grid")) openGridModal = true;
                 if (ImGui::MenuItem("Game Window")) openGameWindowModal = true;
                 if (!hasProject) ImGui::EndDisabled();
+                ImGui::Separator();
+                if (ImGui::MenuItem("Reset View", keyHint(EditorAction::ResetView).c_str())) videoSys.GetRenderer().SetCamera(asge::video::Camera{});
+                if (ImGui::MenuItem("Frame Selected", keyHint(EditorAction::FrameSelected).c_str(), false, selectedEntity != asge::ecs::Entity::Null())) frameSelected();
+                if (ImGui::MenuItem("Zoom In", keyHint(EditorAction::ZoomIn).c_str())) zoomCameraAt(kZoomStep, viewportCenter());
+                if (ImGui::MenuItem("Zoom Out", keyHint(EditorAction::ZoomOut).c_str())) zoomCameraAt(1.0f / kZoomStep, viewportCenter());
+                if (ImGui::MenuItem("Bottom Panel", keyHint(EditorAction::ToggleBottomPanel).c_str(), !GetBottomPanelLayout().m_Minimized))
+                {
+                    auto layout = GetBottomPanelLayout();
+                    layout.m_Minimized = !layout.m_Minimized;
+                    SetBottomPanelLayout(layout);
+                }
                 ImGui::Separator();
                 // Rename/Delete only raise flags: their modals are opened and drawn at top level below.
                 if (ImGui::BeginMenu("Scene", hasActiveScene))
@@ -1672,7 +1731,7 @@ int main(int, char**)
                     ImGui::EndMenu();
                 }
                 ImGui::Separator();
-                if (ImGui::MenuItem("Build Output", nullptr, showBuildOutput)) showBuildOutput = !showBuildOutput;
+                if (ImGui::MenuItem("Build Output", keyHint(EditorAction::ToggleBuildOutput).c_str(), showBuildOutput)) showBuildOutput = !showBuildOutput;
                 auto const cppState = cppBuild.GetState();
                 if (cppState != CppBuild::State::Idle) ImGui::BeginDisabled();
                 if (ImGui::MenuItem("Compile", keyHint(EditorAction::Compile).c_str())) pendingCppAction = CppAction::Compile;
@@ -2381,9 +2440,28 @@ int main(int, char**)
 
         // Phase 3: entity list panel drives the same selection state as
         // viewport picking (Phase 2) -- one selection state, two input paths.
-        auto const entityListResult = DrawEntityListPanel(
+        auto entityListResult = DrawEntityListPanel(
             sceneManager.GetRegistry(), selectedEntity, freshHasProject,
-            GroupsFor(sceneManager.CurrentScenePath().value_or(std::string{})), dockLayout);
+            GroupsFor(sceneManager.CurrentScenePath().value_or(std::string{})), dockLayout,
+            keyAction == EditorAction::CreateGroup, keyAction == EditorAction::CollapseAll);
+        // Entity shortcuts become the same result the panel's buttons and context menu report.
+        bool const hasSelection = selectedEntity != asge::ecs::Entity::Null();
+        auto const keyHierarchyAction = [&]( HierarchyAction inAction )
+        {
+            if (!hasSelection || entityListResult.m_Action != HierarchyAction::None) return;
+            entityListResult.m_Action = inAction;
+            entityListResult.m_Target = selectedEntity;
+        };
+        switch (keyAction.value_or(EditorAction::Count))
+        {
+            case EditorAction::CreateEntity:    entityListResult.m_CreateClicked |= freshHasProject; break;
+            case EditorAction::CreateUIElement: entityListResult.m_CreateUIElementClicked |= freshHasProject; break;
+            case EditorAction::CreatePath:      entityListResult.m_CreatePathClicked |= freshHasProject; break;
+            case EditorAction::NewChild:        keyHierarchyAction(HierarchyAction::NewChild); break;
+            case EditorAction::DeleteEntity:    keyHierarchyAction(HierarchyAction::Remove); break;
+            case EditorAction::DetachEntity:    keyHierarchyAction(HierarchyAction::Detach); break;
+            default: break;
+        }
         if (entityListResult.m_GroupsChanged) MarkActiveSceneDirty(currentProject);
         if (entityListResult.m_CreateClicked)
         {
@@ -2818,7 +2896,7 @@ int main(int, char**)
             break;
         }
 
-        auto const inspectorResult = DrawInspectorPanel(
+        auto inspectorResult = DrawInspectorPanel(
             sceneManager.GetRegistry(), selectedEntity,
             KnownTexturePaths(sceneManager.GetRegistry()),
             KnownAudioPaths(sceneManager.GetRegistry()),
@@ -2826,6 +2904,11 @@ int main(int, char**)
             waypointEdit, colliderDraw, &dockLayout);
 
         if (inspectorResult.m_FieldChanged) MarkActiveSceneDirty(currentProject);
+        if (inspectorResult.m_Action == EntityAction::None && selectedEntity != asge::ecs::Entity::Null())
+        {
+            if (keyAction == EditorAction::DuplicateEntity) inspectorResult.m_Action = EntityAction::Duplicate;
+            else if (keyAction == EditorAction::SaveAsPrefab) inspectorResult.m_Action = EntityAction::SaveAsPrefab;
+        }
 
         switch (inspectorResult.m_Action)
         {
