@@ -137,7 +137,7 @@ void DrawPrefabEditor(
     auto const inspected = DrawInspectorPanel(
         registry, g_State.m_Selected,
         KnownTexturePaths( registry ), KnownAudioPaths( registry ), KnownFontPaths( registry ),
-        g_State.m_Waypoints, g_State.m_Collider, true );
+        g_State.m_Waypoints, g_State.m_Collider, nullptr );
     if ( g_State.m_Selected == asge::ecs::Entity::Null() ) ImGui::TextDisabled( "Select an entity in the tree." );
     ImGui::EndChild();
 

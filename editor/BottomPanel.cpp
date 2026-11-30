@@ -41,6 +41,11 @@ void Splitter( char const* inId, float& ioWidth, float inHeight, float inMaxWidt
 }
 }
 
+float BottomPanelHeight() noexcept
+{
+    return g_Minimized ? ImGui::GetFrameHeight() + ImGui::GetStyle().WindowPadding.y * 2.0f : g_Height;
+}
+
 AssetBrowserResult DrawBottomPanel(
     asge::ecs::Registry& inRegistry, asge::filesystem::VirtualFileSystem& inVfs,
     asge::game::asset::AssetManager& inAssets, asge::video::IRenderer& inRenderer,
@@ -53,7 +58,7 @@ AssetBrowserResult DrawBottomPanel(
     // Minimized: just the header row. Otherwise g_Height, which the user can
     // drag (the width stays locked to the window's, so only the top edge moves).
     float const minimizedHeight = ImGui::GetFrameHeight() + style.WindowPadding.y * 2.0f;
-    float const height = g_Minimized ? minimizedHeight : g_Height;
+    float const height = BottomPanelHeight();
 
     ImGui::SetNextWindowPos( ImVec2( 0.0f, io.DisplaySize.y - height ), ImGuiCond_Always );
     if ( g_Minimized )

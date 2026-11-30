@@ -1,5 +1,6 @@
 #include "Inspector.hpp"
 #include "AssetBrowser.hpp"
+#include "BottomPanel.hpp"
 
 #include <ASGE/Game/Components/Transform.hpp>
 #include <ASGE/Game/Components/Velocity.hpp>
@@ -31,6 +32,7 @@
 #include <cstdio>
 #include <cstdint>
 #include <cstring>
+#include <initializer_list>
 #include <string>
 #include <type_traits>
 #include <unordered_map>
@@ -66,36 +68,38 @@ std::uint32_t GetOrAssignDisplayId( asge::ecs::Entity inEntity ) noexcept
     return it->second;
 }
 
-/**
- * @brief ImGuiCond_Always exactly on the frame DisplaySize actually
- *        changed (a live resize), ImGuiCond_FirstUseEver every other frame
- *        -- lets a right-edge-anchored panel re-snap to the edge on resize
- *        while staying freely user-draggable the rest of the time. Forcing
- *        Always unconditionally (the first attempt at this anchoring)
- *        re-fought the user's own drag every single frame, making the
- *        panel effectively immovable.
- *
- * Guarded by GetFrameCount() rather than recomputing on every call, since
- * both DrawEntityListPanel and DrawInspectorPanel call this in the same
- * frame -- without the guard, the second call would compare DisplaySize
- * against what the first call just stored (this same frame, unchanged),
- * always reporting "not resized" regardless of whether it actually was.
- */
-ImGuiCond AnchorCondOnResize() noexcept
-{
-    static ImVec2 s_LastDisplaySize{ 0.0f, 0.0f };
-    static int s_LastCheckedFrame = -1;
-    static bool s_ResizedThisFrame = false;
+constexpr float kMinViewportWidth = 200.0f; // scene space the docked panels always leave between them
+constexpr float kMinWidgetWidth   = 120.0f; // narrowest a labelled Inspector widget may get
 
-    int const frame = ImGui::GetFrameCount();
-    if ( frame != s_LastCheckedFrame )
-    {
-        ImVec2 const displaySize = ImGui::GetIO().DisplaySize;
-        s_ResizedThisFrame = displaySize.x != s_LastDisplaySize.x || displaySize.y != s_LastDisplaySize.y;
-        s_LastDisplaySize = displaySize;
-        s_LastCheckedFrame = frame;
-    }
-    return s_ResizedThisFrame ? ImGuiCond_Always : ImGuiCond_FirstUseEver;
+// Width of one row of buttons with these labels, window padding included.
+float ButtonRowWidth( std::initializer_list<char const*> inLabels ) noexcept
+{
+    ImGuiStyle const& style = ImGui::GetStyle();
+    float width = style.WindowPadding.x * 2.0f + style.ItemSpacing.x * static_cast<float>( inLabels.size() - 1 );
+    for ( char const* label : inLabels ) width += ImGui::CalcTextSize( label ).x + style.FramePadding.x * 2.0f;
+    return width;
+}
+
+// Opens a window docked to the left or right edge, from under the menu bar to
+// the top of the bottom panel. Only its width can be dragged (written back to
+// ioWidth), never below inMinWidth nor so wide the scene viewport gets narrower
+// than kMinViewportWidth next to the other panel's inOtherWidth. Always pair
+// with ImGui::End().
+void BeginDocked( char const* inName, float& ioWidth, float inOtherWidth, float inMinWidth, bool inRight,
+                  ImGuiWindowFlags inExtraFlags = 0 ) noexcept
+{
+    ImVec2 const display = ImGui::GetIO().DisplaySize;
+    float const top = ImGui::GetFrameHeight();
+    float const height = std::max( 1.0f, display.y - BottomPanelHeight() - top );
+    float const maxWidth = std::max( inMinWidth, display.x - inOtherWidth - kMinViewportWidth );
+    ioWidth = std::clamp( ioWidth, inMinWidth, maxWidth );
+
+    ImGui::SetNextWindowPos( ImVec2( inRight ? display.x - ioWidth : 0.0f, top ), ImGuiCond_Always );
+    ImGui::SetNextWindowSize( ImVec2( ioWidth, height ), ImGuiCond_Always );
+    ImGui::SetNextWindowSizeConstraints( ImVec2( inMinWidth, height ), ImVec2( maxWidth, height ) );
+    ImGui::Begin( inName, nullptr,
+        ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoBringToFrontOnFocus | inExtraFlags );
+    ioWidth = ImGui::GetWindowWidth(); // this frame's drag, for next frame's anchor
 }
 
 // Edits a std::string field through a scratch fixed-size buffer, re-synced
@@ -118,7 +122,7 @@ bool DrawTextField( char const* inLabel, std::string& ioValue ) noexcept
 // Enter inserts a newline.
 bool DrawMultilineTextField( char const* inLabel, std::string& ioValue ) noexcept
 {
-    return ImGui::InputTextMultiline( inLabel, &ioValue, ImVec2( -FLT_MIN, ImGui::GetTextLineHeight() * 4.0f ) );
+    return ImGui::InputTextMultiline( inLabel, &ioValue, ImVec2( 0.0f, ImGui::GetTextLineHeight() * 4.0f ) );
 }
 
 // Phase 11: every DrawInspector now returns bool (true if it changed
@@ -356,9 +360,7 @@ bool DrawInspector( Sprite& inSprite, std::vector<std::string> const& inKnownTex
     if ( inSprite.m_SourceRect )
     {
         auto& r = *inSprite.m_SourceRect;
-        ImGui::SetNextItemWidth( -FLT_MIN );
         outRectChanged |= ImGui::DragFloat2( "Source XY", &r.m_X, 1.0f, 0.0f, 0.0f, "%.0f" );
-        ImGui::SetNextItemWidth( -FLT_MIN );
         outRectChanged |= ImGui::DragFloat2( "Source WH", &r.m_Width, 1.0f, 0.0f, 0.0f, "%.0f" );
     }
     ImGui::EndDisabled();
@@ -368,7 +370,6 @@ bool DrawInspector( Sprite& inSprite, std::vector<std::string> const& inKnownTex
 
     static char const* const kBlendNames[]{ "None", "Alpha", "Additive (glow)", "Modulate" };
     int blendIndex = static_cast<int>( inSprite.m_BlendMode );
-    ImGui::SetNextItemWidth( -FLT_MIN );
     if ( ImGui::Combo( "Blend", &blendIndex, kBlendNames, 4 ) )
     {
         inSprite.m_BlendMode = static_cast<asge::video::BlendMode>( blendIndex );
@@ -1440,21 +1441,18 @@ void ResetEntityDisplayIds() noexcept
 
 EntityListResult DrawEntityListPanel(
     asge::ecs::Registry& inRegistry, asge::ecs::Entity& ioSelected, bool inHasProject,
-    EntityGroupList& ioGroups ) noexcept
+    EntityGroupList& ioGroups, DockLayout& ioDock ) noexcept
 {
     // Which group operation the open Group Name modal will apply once it gets a name.
     static GroupOp s_NameOp;
     static char    s_NameBuffer[64] = "";
 
-    // Anchored flush to the right edge, re-snapping only on an actual
-    // resize -- see AnchorCondOnResize's own doc comment.
-    float const rightX = ImGui::GetIO().DisplaySize.x - kEditorPanelWidth - kEditorPanelRightMargin;
-    ImGui::SetNextWindowPos( ImVec2( rightX, 95.0f ), AnchorCondOnResize() );
-    ImGui::SetNextWindowSize( ImVec2( kEditorPanelWidth, 160.0f ), ImGuiCond_FirstUseEver );
-
     EntityListResult result;
 
-    ImGui::Begin( "Entities" );
+    // Wide enough for the widest toolbar row; long entity names scroll instead of clipping.
+    float const minWidth = ButtonRowWidth( { "Create Entity", "Create UI Element" } );
+    BeginDocked( "Entities", ioDock.m_LeftWidth, ioDock.m_RightWidth, minWidth, false,
+                 ImGuiWindowFlags_HorizontalScrollbar );
     if ( !inHasProject ) ImGui::BeginDisabled();
     result.m_CreateClicked = ImGui::Button( "Create Entity" );
     ImGui::SameLine();
@@ -1615,23 +1613,31 @@ InspectorResult DrawInspectorPanel(
     std::vector<std::string> const& inKnownAudio,
     std::vector<std::string> const& inKnownFonts,
     WaypointEditState& ioWaypointEdit,
-    ColliderDrawState& ioColliderDraw, bool inEmbedded ) noexcept
+    ColliderDrawState& ioColliderDraw, DockLayout* ioDock ) noexcept
 {
-    if ( inSelected == asge::ecs::Entity::Null() ) return {};
+    bool const inEmbedded = ioDock == nullptr;
+    if ( inEmbedded && inSelected == asge::ecs::Entity::Null() ) return {};
 
-    // Anchored flush to the right edge, re-snapping only on an actual
-    // resize -- see AnchorCondOnResize's own doc comment.
-    float const rightX = ImGui::GetIO().DisplaySize.x - kEditorPanelWidth - kEditorPanelRightMargin;
-    float const remainingHeight = ImGui::GetIO().DisplaySize.y - 265.0f - 20.0f; // fills down to a bottom margin
+    // Fixed label column sized to the longest widget label drawn here, so a
+    // narrow panel shrinks the widgets instead of truncating labels.
+    float const labelColumn = ImGui::CalcTextSize( "Thumb Pressed Color" ).x + ImGui::GetStyle().ItemInnerSpacing.x;
     if ( !inEmbedded )
     {
-        ImGui::SetNextWindowPos( ImVec2( rightX, 265.0f ), AnchorCondOnResize() );
-        ImGui::SetNextWindowSize( ImVec2( kEditorPanelWidth, remainingHeight ), ImGuiCond_FirstUseEver );
+        float const minWidth = std::max(
+            labelColumn + kMinWidgetWidth + ImGui::GetStyle().WindowPadding.x * 2.0f,
+            ButtonRowWidth( { "Duplicate", "Save as Prefab", "Delete" } ) );
+        BeginDocked( "Inspector", ioDock->m_RightWidth, ioDock->m_LeftWidth, minWidth, true );
+        // Drawn even with nothing selected, so the viewport keeps its width across selection changes.
+        if ( inSelected == asge::ecs::Entity::Null() )
+        {
+            ImGui::TextDisabled( "No entity selected" );
+            ImGui::End();
+            return {};
+        }
+        ImGui::PushItemWidth( -labelColumn );
     }
 
     EntityAction action = EntityAction::None;
-
-    if ( !inEmbedded ) ImGui::Begin( "Inspector" );
 
     // Two independent accumulators (bitwise-OR, not ||, so every section
     // still draws even once one reports a change -- short-circuiting would
@@ -1745,7 +1751,11 @@ InspectorResult DrawInspectorPanel(
     bool const addComponentClicked = DrawAddComponentControl( inRegistry, inSelected, inKnownTextures );
     componentsChanged |= addComponentClicked; fieldChanged |= addComponentClicked;
 
-    if ( !inEmbedded ) ImGui::End();
+    if ( !inEmbedded )
+    {
+        ImGui::PopItemWidth();
+        ImGui::End();
+    }
 
     if ( action == EntityAction::None && componentsChanged ) action = EntityAction::ComponentsChanged;
     return { action, fieldChanged || action != EntityAction::None };

@@ -732,13 +732,8 @@ int main(int, char**)
     // Phase 17: "Panel Parent" section -- Null means no parent.
     asge::ecs::Entity uiCreateParent = asge::ecs::Entity::Null();
 
-    // Scene panel's own rename field -- resynced from the active scene's
-    // current name only when the active scene itself changes (tracked via
-    // sceneNameBufSyncedIndex, -2 meaning "never synced"; -1 is a real,
-    // valid "no active scene" state), not every frame, which would fight
-    // in-progress typing.
+    // View > Scene > Rename Scene... modal's field, seeded from the active scene's name when it opens.
     char sceneNameBuf[128] = "";
-    int sceneNameBufSyncedIndex = -2;
 
     // The three (now four, see below) top-center HUD panels' combined
     // width, from last frame -- ImGui can't report a window's AutoResize
@@ -750,13 +745,8 @@ int main(int, char**)
     // starts slightly off-center and self-corrects on frame two.
     float hudGroupWidth = 0.0f;
 
-    // Tracks whether DisplaySize changed since last frame, for the Scene
-    // panel's own right-edge anchoring below -- re-snap to the edge only on
-    // an actual resize, ImGuiCond_FirstUseEver otherwise, so the panel
-    // stays freely user-draggable the rest of the time (forcing
-    // ImGuiCond_Always unconditionally re-fights the user's own drag every
-    // single frame, making the panel effectively immovable).
-    ImVec2 lastDisplaySize{ 0.0f, 0.0f };
+    // Widths of the docked Entities (left) and Inspector (right) panels; the scene viewport is the space between.
+    DockLayout dockLayout;
 
     // Phase 11: what used to be Save Session/Open Session is now a Project
     // (.asgeproject, explicitly saved) plus this -- nullopt until Create a
@@ -1292,8 +1282,9 @@ int main(int, char**)
         // Keeps the viewport exactly matching the live window size every
         // frame, origin pinned at (0,0) -- see the resizable-window comment
         // above for why this replaced an SDL_EVENT_WINDOW_RESIZED handler.
-        // Cheap to call unconditionally: SetViewport is just a struct
-        // assignment plus one SDL_SetRenderViewport call.
+        // The docked panels are overlays on top of it, so resizing them never
+        // moves the scene. Cheap to call unconditionally: SetViewport is just
+        // a struct assignment plus one SDL_SetRenderViewport call.
         {
             auto const winSize = videoSys.GetWindow().Size();
             videoSys.GetRenderer().SetViewport( asge::video::Viewport{
@@ -1475,6 +1466,8 @@ int main(int, char**)
         bool openOpenProjectDialog = false;
         bool openOpenSceneDialog = false;
         bool openGridModal = false;
+        bool openRenameSceneModal = false;
+        bool openDeleteSceneModal = false;
         if ( toolchainScan.valid() && toolchainScan.wait_for( std::chrono::seconds( 0 ) ) == std::future_status::ready )
         {
             toolchains = toolchainScan.get();
@@ -1528,6 +1521,21 @@ int main(int, char**)
                 if (ImGui::MenuItem("Grid")) openGridModal = true;
                 if (ImGui::MenuItem("Game Window")) openGameWindowModal = true;
                 if (!hasProject) ImGui::EndDisabled();
+                ImGui::Separator();
+                // Rename/Delete only raise flags: their modals are opened and drawn at top level below.
+                if (ImGui::BeginMenu("Scene", hasActiveScene))
+                {
+                    auto& activeScene = currentProject->m_Scenes[currentProject->m_ActiveSceneIndex];
+                    ImGui::TextDisabled("%zu entities", sceneManager.GetRegistry().AllEntities().size());
+                    if (ImGui::MenuItem("Rename Scene...")) openRenameSceneModal = true;
+                    if (ImGui::MenuItem("Set Main Scene", nullptr, activeScene.m_IsMain, !activeScene.m_IsMain))
+                    {
+                        for (auto& scene : currentProject->m_Scenes) scene.m_IsMain = false;
+                        activeScene.m_IsMain = true;
+                    }
+                    if (ImGui::MenuItem("Delete Scene...")) openDeleteSceneModal = true;
+                    ImGui::EndMenu();
+                }
                 ImGui::EndMenu();
             }
             if (ImGui::BeginMenu("C++ Project"))
@@ -1613,6 +1621,13 @@ int main(int, char**)
         // -- calling it from inside BeginMenu/EndMenu hashes to a different
         // ID and the popup silently never opens, same gotcha the native
         // dialogs below avoid via their own openXDialog bools.
+        if (openRenameSceneModal)
+        {
+            std::snprintf(sceneNameBuf, sizeof(sceneNameBuf), "%s",
+                currentProject->m_Scenes[currentProject->m_ActiveSceneIndex].m_Name.c_str());
+            ImGui::OpenPopup("Rename Scene");
+        }
+        if (openDeleteSceneModal) ImGui::OpenPopup("Delete Scene?");
         if (openGridModal)
         {
             draftGridSpacing = gridSpacing;
@@ -1902,29 +1917,12 @@ int main(int, char**)
                 kSceneFileFilters, 1, defaultLocation.empty() ? nullptr : defaultLocation.c_str(), false);
         }
 
-        // Right-aligned, stacked above Entities/Inspector (see Inspector.hpp's
-        // kEditorPanelWidth/kEditorPanelRightMargin) instead of ImGui's
-        // default cascade, which left all three overlapping near the corner.
-        // Re-snaps to the edge only on an actual resize (lastDisplaySize
-        // changing), ImGuiCond_FirstUseEver otherwise -- see
-        // lastDisplaySize's own doc comment for why. Size alone stays
-        // user-draggable regardless.
-        ImVec2 const displaySize = ImGui::GetIO().DisplaySize;
-        ImGuiCond const rightPanelAnchorCond =
-            ( displaySize.x != lastDisplaySize.x || displaySize.y != lastDisplaySize.y )
-            ? ImGuiCond_Always : ImGuiCond_FirstUseEver;
-        lastDisplaySize = displaySize;
-
-        float const rightX = displaySize.x - kEditorPanelWidth - kEditorPanelRightMargin;
-        ImGui::SetNextWindowPos(ImVec2(rightX, 30.0f), rightPanelAnchorCond);
-        ImGui::SetNextWindowSize(ImVec2(kEditorPanelWidth, 55.0f), ImGuiCond_FirstUseEver);
-
         // Recomputed fresh here (not reusing the frame-start hasProject/
         // hasActiveScene above) -- Create a Project's own "Create" button
         // (and Open.../Open Scene's drain blocks) can replace currentProject
         // entirely earlier in this same frame, and the frame-start flags
         // would then be stale (computed against the OLD project) for
-        // everything drawn after that point, this panel included. Reusing a
+        // everything drawn after that point, the scene modals included. Reusing a
         // stale one here once indexed m_Scenes with a leftover valid-
         // looking index into a NEW, still-empty project -- a real vector-
         // subscript-out-of-range crash this same fix already went in for
@@ -1936,84 +1934,72 @@ int main(int, char**)
             && currentProject->m_ActiveSceneIndex >= 0
             && currentProject->m_ActiveSceneIndex < static_cast<int>( currentProject->m_Scenes.size() );
 
-        // Resync the rename field from the active scene's current name only
-        // when the active scene itself just changed -- not every frame,
-        // which would overwrite whatever's mid-edit.
-        if ( freshHasActiveScene && currentProject->m_ActiveSceneIndex != sceneNameBufSyncedIndex )
+        // View > Scene's Rename and Delete modals. Opened from flags set in the
+        // menu: an InputText inside a menu loses its commit when the menu
+        // closes, and a popup opened from inside one closes with it.
+        if ( ImGui::BeginPopupModal( "Rename Scene", nullptr, ImGuiWindowFlags_AlwaysAutoResize ) )
         {
-            std::snprintf( sceneNameBuf, sizeof( sceneNameBuf ), "%s",
-                currentProject->m_Scenes[currentProject->m_ActiveSceneIndex].m_Name.c_str() );
-            sceneNameBufSyncedIndex = currentProject->m_ActiveSceneIndex;
-        }
-        else if ( !freshHasActiveScene )
-        {
-            sceneNameBufSyncedIndex = -2; // force a resync once a scene next becomes active
-        }
-
-        ImGui::Begin("Scene");
-        ImGui::Text("Scene loaded: %zu entities", sceneManager.GetRegistry().AllEntities().size());
-        if ( freshHasActiveScene )
-        {
-            ImGui::InputText( "Scene Name", sceneNameBuf, sizeof( sceneNameBuf ) );
-            // Committed once editing actually finishes (Enter/Tab/click-
-            // away), not per keystroke -- renaming the on-disk file is a
-            // real filesystem move, not something to redo on every typed
-            // character.
-            if ( ImGui::IsItemDeactivatedAfterEdit() )
+            if ( !freshHasActiveScene )
+            {
+                ImGui::CloseCurrentPopup();
+            }
+            else
             {
                 auto& active = currentProject->m_Scenes[currentProject->m_ActiveSceneIndex];
-                std::string const newName = sceneNameBuf[0] != '\0' ? std::string( sceneNameBuf ) : active.m_Name;
+                if ( ImGui::IsWindowAppearing() ) ImGui::SetKeyboardFocusHere();
+                bool const submitted = ImGui::InputText(
+                    "Scene Name", sceneNameBuf, sizeof( sceneNameBuf ), ImGuiInputTextFlags_EnterReturnsTrue );
+                if ( ImGui::Button( "Cancel" ) ) ImGui::CloseCurrentPopup();
+                ImGui::SameLine();
+                if ( ImGui::Button( "Rename" ) || submitted )
+                {
+                    std::string const newName = sceneNameBuf[0] != '\0' ? std::string( sceneNameBuf ) : active.m_Name;
+                    bool const nameTaken = std::any_of(
+                        currentProject->m_Scenes.begin(), currentProject->m_Scenes.end(),
+                        [&]( ProjectScene const& inScene ) { return &inScene != &active && inScene.m_Name == newName; } );
 
-                bool const nameTaken = std::any_of(
-                    currentProject->m_Scenes.begin(), currentProject->m_Scenes.end(),
-                    [&]( ProjectScene const& inScene ) { return &inScene != &active && inScene.m_Name == newName; } );
-
-                if ( newName == active.m_Name )
-                {
-                    // No-op edit (typed back to the same name, or cleared
-                    // and fell back to it) -- nothing to rename.
-                }
-                else if ( nameTaken )
-                {
-                    LOG_ERROR( "\"", newName, "\" is already a scene in this project -- not renamed" );
-                    std::snprintf( sceneNameBuf, sizeof( sceneNameBuf ), "%s", active.m_Name.c_str() );
-                }
-                else
-                {
-                    fs::path const newPath = active.m_Path.parent_path() / ( newName + ".asgescene" );
-                    std::error_code ec;
-                    fs::rename( active.m_Path, newPath, ec ); // an actual move, not FileIO::Copy -- no leftover old file
-                    if ( ec )
+                    if ( newName == active.m_Name )
                     {
-                        LOG_ERROR( "Failed to rename scene file to \"", newPath.string(), "\": ", ec.message() );
-                        std::snprintf( sceneNameBuf, sizeof( sceneNameBuf ), "%s", active.m_Name.c_str() );
+                        ImGui::CloseCurrentPopup(); // nothing to rename
+                    }
+                    else if ( nameTaken )
+                    {
+                        LOG_ERROR( "\"", newName, "\" is already a scene in this project -- not renamed" ); // stays open to pick another
                     }
                     else
                     {
-                        std::error_code groupsEc;
-                        fs::rename( GroupsFilePath( active.m_Path ), GroupsFilePath( newPath ), groupsEc ); // none yet is fine
-                        active.m_Name = newName;
-                        active.m_Path = newPath;
-                        RenameActiveSceneWithGroups( sceneManager, newPath.string() ); // keep SceneManager's own identity in sync
-                        LOG_INFO( "Scene renamed to ", newPath.string() );
+                        fs::path const newPath = active.m_Path.parent_path() / ( newName + ".asgescene" );
+                        std::error_code ec;
+                        fs::rename( active.m_Path, newPath, ec ); // an actual move, not FileIO::Copy -- no leftover old file
+                        if ( ec )
+                        {
+                            LOG_ERROR( "Failed to rename scene file to \"", newPath.string(), "\": ", ec.message() );
+                        }
+                        else
+                        {
+                            std::error_code groupsEc;
+                            fs::rename( GroupsFilePath( active.m_Path ), GroupsFilePath( newPath ), groupsEc ); // none yet is fine
+                            active.m_Name = newName;
+                            active.m_Path = newPath;
+                            RenameActiveSceneWithGroups( sceneManager, newPath.string() ); // keep SceneManager's own identity in sync
+                            LOG_INFO( "Scene renamed to ", newPath.string() );
+                            ImGui::CloseCurrentPopup();
+                        }
                     }
                 }
             }
+            ImGui::EndPopup();
+        }
 
-            auto& activeScene = currentProject->m_Scenes[currentProject->m_ActiveSceneIndex];
-            ImGui::BeginDisabled( activeScene.m_IsMain );
-            if ( ImGui::Button( "Set Main Scene" ) )
+        if ( ImGui::BeginPopupModal( "Delete Scene?", nullptr, ImGuiWindowFlags_AlwaysAutoResize ) )
+        {
+            if ( !freshHasActiveScene )
             {
-                for ( auto& scene : currentProject->m_Scenes ) scene.m_IsMain = false;
-                activeScene.m_IsMain = true;
+                ImGui::CloseCurrentPopup();
             }
-            ImGui::EndDisabled();
-            if ( activeScene.m_IsMain ) { ImGui::SameLine(); ImGui::TextUnformatted( "Main scene" ); }
-
-            // OpenPopup and BeginPopupModal sit in this same window, so they hash to the same ID.
-            if ( ImGui::Button( "Delete Scene" ) ) ImGui::OpenPopup( "Delete Scene?" );
-            if ( ImGui::BeginPopupModal( "Delete Scene?", nullptr, ImGuiWindowFlags_AlwaysAutoResize ) )
+            else
             {
+                auto& activeScene = currentProject->m_Scenes[currentProject->m_ActiveSceneIndex];
                 ImGui::Text( "Delete \"%s\"?", activeScene.m_Name.c_str() );
                 ImGui::TextUnformatted( "Its .asgescene file (and entity groups) are removed from disk. This cannot be undone." );
                 if ( ImGui::Button( "Cancel" ) ) ImGui::CloseCurrentPopup();
@@ -2038,7 +2024,6 @@ int main(int, char**)
                         int const deletedIndex = currentProject->m_ActiveSceneIndex;
                         currentProject->m_Scenes.erase( currentProject->m_Scenes.begin() + deletedIndex );
                         currentProject->m_ActiveSceneIndex = -1; // SwitchToScene must not try to save the deleted scene
-                        sceneNameBufSyncedIndex = -2;            // the next active scene may reuse this index; resync the rename field
                         selectedEntity = asge::ecs::Entity::Null();
                         ResetEntityDisplayIds();
 
@@ -2057,21 +2042,22 @@ int main(int, char**)
                     }
                     ImGui::CloseCurrentPopup();
                 }
-                ImGui::EndPopup();
             }
+            ImGui::EndPopup();
         }
-        ImGui::End();
 
         // Four fixed HUDs, not regular panels -- no title bar/move/
         // collapse/close, repositioned every frame (ImGuiCond_Always, not
         // FirstUseEver) so none can be dragged away, hidden behind another
         // window, or lost the way a field inside a closable/collapsible
-        // panel like Scene could be. Each is placed flush against the
+        // panel could be. Each is placed flush against the
         // previous one's own right edge (GetWindowPos/GetWindowSize read
         // right before each End()), and the whole row is anchored off
-        // hudGroupWidth so the group as a whole sits centered rather than
-        // the first panel alone.
-        float const hudGroupStartX = ImGui::GetIO().DisplaySize.x * 0.5f - hudGroupWidth * 0.5f;
+        // hudGroupWidth so the group as a whole sits centered over the
+        // scene viewport (between the docked panels) rather than the first panel alone.
+        float const hudGroupStartX = dockLayout.m_LeftWidth
+            + ( ImGui::GetIO().DisplaySize.x - dockLayout.m_LeftWidth - dockLayout.m_RightWidth ) * 0.5f
+            - hudGroupWidth * 0.5f;
         constexpr float kHudGap = 8.0f;
 
         // Project/Scene HUD -- prepended ahead of the mouse-position HUD.
@@ -2221,7 +2207,7 @@ int main(int, char**)
         // viewport picking (Phase 2) -- one selection state, two input paths.
         auto const entityListResult = DrawEntityListPanel(
             sceneManager.GetRegistry(), selectedEntity, freshHasProject,
-            GroupsFor(sceneManager.CurrentScenePath().value_or(std::string{})));
+            GroupsFor(sceneManager.CurrentScenePath().value_or(std::string{})), dockLayout);
         if (entityListResult.m_GroupsChanged) MarkActiveSceneDirty(currentProject);
         if (entityListResult.m_CreateClicked)
         {
@@ -2661,7 +2647,7 @@ int main(int, char**)
             KnownTexturePaths(sceneManager.GetRegistry()),
             KnownAudioPaths(sceneManager.GetRegistry()),
             KnownFontPaths(sceneManager.GetRegistry()),
-            waypointEdit, colliderDraw);
+            waypointEdit, colliderDraw, &dockLayout);
 
         if (inspectorResult.m_FieldChanged) MarkActiveSceneDirty(currentProject);
 
