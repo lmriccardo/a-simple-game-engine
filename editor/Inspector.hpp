@@ -1,5 +1,6 @@
 #pragma once
 
+#include "EditorPrefs.hpp"
 #include "EntityGroups.hpp"
 #include <ASGE/Core/ECS/Registry.hpp>
 #include <ASGE/Core/Math/LinearAlgebra/Vector2.hpp>
@@ -10,14 +11,6 @@
 
 // Editor-only inspector UI -- lives here, not in src/ASGE/Game/Components/,
 // since it depends on ImGui and the engine library itself must not.
-
-// Widths of the two docked side panels, owned by main.cpp; the draw functions
-// write back whatever the user dragged them to.
-struct DockLayout
-{
-    float m_LeftWidth  = 300.0f; // Entities panel width
-    float m_RightWidth = 320.0f; // Inspector panel width
-};
 
 /**
  * @brief Phase 13: which hierarchy-editing action (if any) a right-click on

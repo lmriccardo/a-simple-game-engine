@@ -707,6 +707,42 @@ floating Scene panel moves into a `View > Scene` submenu. Plan:
       Rename and Delete open top-level modals from flags set in the menu, as
       an `InputText` inside a menu loses its commit when the menu closes.
 
+## Phase 22 - Preferences and Layout Persistence
+
+**Goal**: The editor remembers how it looks and behaves across launches,
+independently of any project, and exposes the few preferences worth
+changing: UI scale, theme, autosave interval, keyboard shortcuts, and a
+recent-projects list. Plan:
+[`docs/plans/editor-preferences-and-saving.md`](../plans/editor-preferences-and-saving.md).
+
+- [x] `asge.prefs` (TOML) next to `asge.session`, read/written by
+      `LoadEditorPrefs`/`SaveEditorPrefs` in `editor/EditorPrefs.{hpp,cpp}`.
+      Kept separate from the session so deleting one never resets the
+      other. Missing keys keep their default, values are clamped, and a
+      broken file only logs a warning. `imgui.ini` stays off.
+- [x] Main window size, position and maximized state restored on launch; a
+      position no longer on any connected display is dropped so SDL centers
+      the window. Size and position are not captured while maximized, so
+      un-maximizing restores the previous size.
+- [x] Docked panel widths and the bottom panel's height, minimized state and
+      column widths are saved. The bottom panel keeps its layout internally
+      behind `Get/SetBottomPanelLayout`, since the docked panels in
+      `Inspector.cpp` also read its height.
+- [x] Saved on the session autosave timer (now `AutosaveSeconds`), on exit,
+      and right after Preferences > Apply, a toolchain switch, or opening a
+      project. The toolchain choice moved in from `toolchain.txt`, which is
+      migrated once and deleted.
+- [x] `File > Preferences...`: UI scale and theme (style rebuilt from
+      defaults so scaling never compounds), autosave interval, read-only
+      toolchain, and Reset Layout, which applies immediately.
+- [x] Rebindable shortcuts for Save Scene, Save Project, Compile, Run and
+      Compile and Run, stored as text (`"Ctrl+Shift+S"`). Modifiers match
+      exactly so `F5` and `Ctrl+F5` stay distinct; menu hints show the live
+      binding and duplicate bindings are flagged in the dialog.
+- [x] `File > Open Recent` lists the last 10 projects (created, opened or
+      resumed) and opens them through the same path as `File > Open...`;
+      projects missing on disk are disabled.
+
 ## Explicitly deferred — do not build until a concrete need forces it
 
 Consistent with "no speculative abstraction, no second consumer, no
