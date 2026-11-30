@@ -687,13 +687,14 @@ prefabs (`ScenePrefab`, `SceneSerializer::SavePrefab` / `Instantiate`).
 
 **Goal**: Dock the Entities panel to the left edge and the Inspector to the
 right, both stopping at the top of the bottom panel and resizable in width
-only, with the scene viewport filling exactly the space between them. The
+only, drawn as overlays on top of the full-window scene. The
 floating Scene panel moves into a `View > Scene` submenu. Plan:
 [`docs/plans/editor-docked-entities-inspector.md`](../plans/editor-docked-entities-inspector.md).
 
 - [ ] Entities docked left, Inspector docked right: no move or collapse, width
       only, never narrow enough to truncate a label or squeeze the viewport.
-- [ ] The scene viewport and the top HUD row cover only the central rect.
+- [ ] The panels are overlays on the full-window scene, so resizing them never
+      moves it; the top HUD row is centered between them.
 - [ ] `View > Scene` holds the entity count, Rename, Set Main and Delete.
 
 ## Explicitly deferred — do not build until a concrete need forces it
