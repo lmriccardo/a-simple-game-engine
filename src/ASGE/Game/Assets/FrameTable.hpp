@@ -32,6 +32,7 @@ struct GridSpec
     std::size_t m_Count{0};      // Number of frames in the clip
     float       m_Spacing{0.0f}; // Gap between adjacent cells, in pixels
     GridOrder   m_Order{GridOrder::RowMajor}; // Direction the frame indices walk the grid
+    bool        m_Reverse{false}; // Play the range last-to-first
 };
 
 /**
@@ -46,8 +47,9 @@ struct GridSpec
  * (see GridSpec): "x"/"y"/"w"/"h" for the first cell, "columns"/"rows" for
  * the grid size, "first"/"count" for which cells (indexed in "order", either
  * "row" (default) or "column") are frames, and "spacing" for the pixel gap
- * between cells. Every key but x/y/w/h/columns/count is optional, so older
- * files still load; "rows" = 0 means unknown. Load() fails on an unknown
+ * between cells, and a "reverse" bool to play that range backwards. Every key
+ * but x/y/w/h/columns/count is optional, so older files still load; "rows" = 0
+ * means unknown. Load() fails on an unknown
  * "order" or on a clip that runs past the end of a known-size grid. See
  * MakeGridFrames, which does the actual grid math.
  *
@@ -63,7 +65,9 @@ struct GridSpec
  * m_OriginAsset as reason to reject a file as not one of its own clips.
  *
  * An optional "frame_durations" float array gives each frame its own display
- * time in seconds (m_FrameDurations); see FrameDuration for the fallback.
+ * time in seconds (m_FrameDurations); see FrameDuration for the fallback. The
+ * array is indexed in playback order, so a reversed clip's durations are
+ * already reversed -- they are never flipped on load.
  */
 struct FrameTable
 {
@@ -121,8 +125,8 @@ struct FrameTable
  *
  * The rects are in texture pixels, for use as FrameTable::m_Frames. Indices run
  * from m_First; RowMajor puts index i at column (i % m_Columns), ColumnMajor at
- * row (i % m_Rows). Cells are m_Spacing pixels apart. Empty if m_Count or the
- * wrap length is 0.
+ * row (i % m_Rows). Cells are m_Spacing pixels apart. With m_Reverse the same
+ * rects come back last-to-first. Empty if m_Count or the wrap length is 0.
  */
 std::vector<math::Rect> MakeGridFrames( GridSpec const& inSpec ) noexcept;
     

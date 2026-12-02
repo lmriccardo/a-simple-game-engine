@@ -58,6 +58,7 @@ struct CreateClipDraft
     int                      m_First{0};   // current selection, in grid order
     int                      m_Count{1};
     int                      m_Anchor{-1}; // cell a drag/shift-click extends from
+    bool                     m_Reverse{false}; // queue new clips played backwards
     std::string              m_Name{};
     std::vector<PendingClip> m_Clips{};
     float                    m_Fps{8.0f};  // preview speed
@@ -403,6 +404,7 @@ void DrawAssetInspectorPanel(
             ImGui::Text( "count: %d", count );
             ImGui::Text( "spacing: %.1f", table.Get( "spacing", 0.0f ) );
             ImGui::Text( "order: %s", table.Get( "order", std::string( "row" ) ).c_str() );
+            ImGui::Text( "reverse: %s", table.Get( "reverse", false ) ? "yes" : "no" );
 
             ImGui::Separator();
 
@@ -657,7 +659,7 @@ void DrawAssetInspectorPanel(
             d.m_First = std::clamp( d.m_First, 0, gridCells - 1 );
             d.m_Count = std::clamp( d.m_Count, 1, gridCells - d.m_First );
 
-            auto const makeSpec = [&]( int inFirst, int inCount ) {
+            auto const makeSpec = [&]( int inFirst, int inCount, bool inReverse = false ) {
                 return GridSpec{
                     .m_Cell    = { g.m_MarginX, g.m_MarginY, cellW, cellH },
                     .m_Columns = static_cast<std::size_t>( g.m_Columns ),
@@ -666,9 +668,10 @@ void DrawAssetInspectorPanel(
                     .m_Count   = static_cast<std::size_t>( inCount ),
                     .m_Spacing = g.m_Spacing,
                     .m_Order   = rowMajor ? GridOrder::RowMajor : GridOrder::ColumnMajor,
+                    .m_Reverse = inReverse,
                 };
             };
-            GridSpec const spec = makeSpec( d.m_First, d.m_Count );
+            GridSpec const spec = makeSpec( d.m_First, d.m_Count, d.m_Reverse );
 
             std::vector<asge::math::Rect> cells; // every cell, in frame-index order
             if ( valid ) cells = asge::game::asset::MakeGridFrames( makeSpec( 0, gridCells ) );
@@ -888,13 +891,14 @@ void DrawAssetInspectorPanel(
             ImGui::TextDisabled( "Click / drag cells, shift-click to extend, click a header for a line" );
             if ( ImGui::InputInt( "First frame", &d.m_First ) ) d.m_Anchor = d.m_First;
             ImGui::InputInt( "Frame count", &d.m_Count );
+            ImGui::Checkbox( "Reverse", &d.m_Reverse );
             d.m_First = std::clamp( d.m_First, 0, gridCells - 1 );
             d.m_Count = std::clamp( d.m_Count, 1, gridCells - d.m_First );
 
             // Looping preview of the selected frames.
             if ( valid )
             {
-                auto const frames = asge::game::asset::MakeGridFrames( makeSpec( d.m_First, d.m_Count ) );
+                auto const frames = asge::game::asset::MakeGridFrames( spec );
                 if ( !frames.empty() )
                 {
                     ImGui::InputFloat( "Preview FPS", &d.m_Fps, 1.0f, 4.0f, "%.0f" );
@@ -946,7 +950,7 @@ void DrawAssetInspectorPanel(
                 {
                     std::string const name = prefix + "_" + std::to_string( line );
                     if ( *nameProblem( name, -1 ) != '\0' ) continue;
-                    d.m_Clips.push_back( PendingClip{ name, makeSpec( line * wrap, wrap ) } );
+                    d.m_Clips.push_back( PendingClip{ name, makeSpec( line * wrap, wrap, d.m_Reverse ) } );
                 }
                 d.m_Name.clear();
             }
@@ -958,6 +962,7 @@ void DrawAssetInspectorPanel(
             d.m_HoveredClip = -1;
             bool listOk = true;
             int removeAt = -1;
+            int copyReversedAt = -1;
             int moveFrom = -1;
             int moveBy = 0;
             for ( int i = 0; i < static_cast<int>( d.m_Clips.size() ); ++i )
@@ -974,7 +979,10 @@ void DrawAssetInspectorPanel(
                 ImGui::SameLine();
                 if ( ImGui::SmallButton( "x" ) ) removeAt = i;
                 ImGui::SameLine();
-                ImGui::TextDisabled( "%d frames", static_cast<int>( clip.m_Spec.m_Count ) );
+                if ( ImGui::SmallButton( "rev" ) ) copyReversedAt = i;
+                if ( ImGui::IsItemHovered() ) ImGui::SetTooltip( "Queue a copy of this clip played backwards" );
+                ImGui::SameLine();
+                ImGui::TextDisabled( "%d frames%s", static_cast<int>( clip.m_Spec.m_Count ), clip.m_Spec.m_Reverse ? " (reversed)" : "" );
                 char const* const problem = nameProblem( clip.m_Name, i );
                 if ( *problem != '\0' )
                 {
@@ -986,6 +994,13 @@ void DrawAssetInspectorPanel(
                 ImGui::PopID();
             }
             if ( removeAt >= 0 ) d.m_Clips.erase( d.m_Clips.begin() + removeAt );
+            if ( copyReversedAt >= 0 )
+            {
+                PendingClip copy = d.m_Clips[static_cast<std::size_t>( copyReversedAt )];
+                copy.m_Name += "_reverse";
+                copy.m_Spec.m_Reverse = !copy.m_Spec.m_Reverse;
+                d.m_Clips.insert( d.m_Clips.begin() + copyReversedAt + 1, std::move( copy ) );
+            }
             if ( moveFrom >= 0 ) std::swap( d.m_Clips[static_cast<std::size_t>( moveFrom )], d.m_Clips[static_cast<std::size_t>( moveFrom + moveBy )] );
 
             ImGui::PopItemWidth();

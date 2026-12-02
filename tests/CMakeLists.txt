@@ -12,5 +12,9 @@ set(gtest_build_tests OFF CACHE BOOL "" FORCE)
 set(gtest_build_samples OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(googletest)
 
+# Discover tests when ctest runs, not as a post-link step: a slow first launch of a
+# freshly linked binary otherwise trips the 5 s discovery timeout and fails the build.
+set(CMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE PRE_TEST)
+
 add_subdirectory(unit)
 add_subdirectory(integration)

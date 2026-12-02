@@ -48,6 +48,7 @@ asge::Result<asge::game::asset::FrameTable> asge::game::asset::FrameTable::Load(
         .m_First   = getSize( "first" ),
         .m_Count   = getSize( "count" ),
         .m_Spacing = table.Get( "spacing", 0.0f ),
+        .m_Reverse = table.Get( "reverse", false ),
     };
 
     auto const order = table.Get( "order", str::String( kOrderRow ) );
@@ -89,6 +90,7 @@ asge::BoolResult asge::game::asset::FrameTable::Save(
     table.Set( "count", static_cast<int>( inSpec.m_Count ) );
     table.Set( "spacing", inSpec.m_Spacing );
     table.Set( "order", std::string( OrderToString( inSpec.m_Order ) ) );
+    if ( inSpec.m_Reverse ) table.Set( "reverse", true ); // omitted when false, so existing files are unchanged
     table.Set( "m_OriginAsset", std::string( inOriginAsset ) );
     if ( !inFrameDurations.empty() ) table.SetArray( "frame_durations", inFrameDurations );
     return builder.SaveToFile( inPath );
@@ -126,5 +128,6 @@ std::vector<asge::math::Rect> asge::game::asset::MakeGridFrames(GridSpec const &
         } );
     }
 
+    if ( inSpec.m_Reverse ) std::reverse( frames.begin(), frames.end() );
     return frames;
 }

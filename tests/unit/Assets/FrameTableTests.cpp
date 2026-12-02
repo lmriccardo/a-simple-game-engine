@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 
 namespace
@@ -338,4 +339,72 @@ TEST_F(FrameTableSaveTest, LoadRejectsClipRunningPastKnownGrid)
     ASSERT_TRUE(FrameTable::Save(m_Path, GridSpec{ .m_Cell = { 0.0f, 0.0f, 8.0f, 8.0f }, .m_Columns = 2, .m_Rows = 2,
                                                    .m_First = 3, .m_Count = 2 }, "s.png").IsOk());
     EXPECT_FALSE(FrameTable::Load(m_Path).IsOk());
+}
+
+// ─── Reversed clips ──────────────────────────────────────────────────────────
+
+TEST(MakeGridFramesTest, ReverseReturnsTheSameRectsLastToFirst)
+{
+    GridSpec spec{ .m_Cell = { 0.0f, 0.0f, 8.0f, 8.0f }, .m_Columns = 3, .m_Rows = 2, .m_First = 1, .m_Count = 4 };
+    auto const forward = MakeGridFrames( spec );
+    spec.m_Reverse = true;
+    auto const reversed = MakeGridFrames( spec );
+
+    ASSERT_EQ(reversed.size(), forward.size());
+    for ( std::size_t i = 0; i < forward.size(); ++i )
+    {
+        EXPECT_FLOAT_EQ(reversed[i].m_X, forward[forward.size() - 1 - i].m_X);
+        EXPECT_FLOAT_EQ(reversed[i].m_Y, forward[forward.size() - 1 - i].m_Y);
+    }
+}
+
+TEST(MakeGridFramesTest, ReverseAppliesToColumnMajorOrderToo)
+{
+    auto const frames = MakeGridFrames( GridSpec{ .m_Cell = { 0.0f, 0.0f, 8.0f, 8.0f }, .m_Columns = 3, .m_Rows = 2,
+                                                  .m_Count = 3, .m_Order = GridOrder::ColumnMajor, .m_Reverse = true } );
+    ASSERT_EQ(frames.size(), 3u);
+    EXPECT_FLOAT_EQ(frames[0].m_X, 8.0f); // index 2 -> col 1, row 0 comes first
+    EXPECT_FLOAT_EQ(frames[2].m_X, 0.0f); // index 0 -> col 0, row 0 comes last
+    EXPECT_FLOAT_EQ(frames[2].m_Y, 0.0f);
+}
+
+TEST(MakeGridFramesTest, ReverseOfASingleFrameIsUnchanged)
+{
+    auto const frames = MakeGridFrames( GridSpec{ .m_Cell = { 0.0f, 0.0f, 8.0f, 8.0f }, .m_Columns = 2, .m_Count = 1,
+                                                  .m_Reverse = true } );
+    EXPECT_EQ(frames.size(), 1u);
+}
+
+TEST_F(FrameTableSaveTest, ReverseRoundTrips)
+{
+    ASSERT_TRUE(FrameTable::Save(m_Path, GridSpec{ .m_Cell = { 0.0f, 0.0f, 8.0f, 8.0f }, .m_Columns = 3, .m_Rows = 1,
+                                                   .m_Count = 3, .m_Reverse = true }, "s.png").IsOk());
+    auto loadResult = FrameTable::Load(m_Path);
+    ASSERT_TRUE(loadResult.IsOk());
+    ASSERT_EQ(loadResult.Value().m_Frames.size(), 3u);
+    EXPECT_FLOAT_EQ(loadResult.Value().m_Frames[0].m_X, 16.0f);
+    EXPECT_FLOAT_EQ(loadResult.Value().m_Frames[2].m_X, 0.0f);
+}
+
+TEST_F(FrameTableSaveTest, ForwardClipWritesNoReverseKeyAndLoadsForward)
+{
+    ASSERT_TRUE(FrameTable::Save(m_Path, GridSpec{ .m_Cell = { 0.0f, 0.0f, 8.0f, 8.0f }, .m_Columns = 3, .m_Rows = 1,
+                                                   .m_Count = 3 }, "s.png").IsOk());
+    std::ifstream file(m_Path);
+    std::string const content((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    EXPECT_EQ(content.find("reverse"), std::string::npos);
+
+    auto loadResult = FrameTable::Load(m_Path);
+    ASSERT_TRUE(loadResult.IsOk());
+    EXPECT_FLOAT_EQ(loadResult.Value().m_Frames[0].m_X, 0.0f);
+}
+
+TEST_F(FrameTableSaveTest, ReversedClipKeepsFrameDurationsInPlaybackOrder)
+{
+    ASSERT_TRUE(FrameTable::Save(m_Path, GridSpec{ .m_Cell = { 0.0f, 0.0f, 8.0f, 8.0f }, .m_Columns = 3, .m_Rows = 1,
+                                                   .m_Count = 3, .m_Reverse = true }, "s.png", { 0.1f, 0.2f, 0.3f }).IsOk());
+    auto loadResult = FrameTable::Load(m_Path);
+    ASSERT_TRUE(loadResult.IsOk());
+    EXPECT_FLOAT_EQ(loadResult.Value().FrameDuration(0, 1.0f), 0.1f); // not flipped on load
+    EXPECT_FLOAT_EQ(loadResult.Value().FrameDuration(2, 1.0f), 0.3f);
 }
