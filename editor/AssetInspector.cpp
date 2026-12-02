@@ -5,6 +5,7 @@
 #include <ASGE/Core/Formats/TOML/TOML_Parser.hpp>
 #include <ASGE/Core/Formats/TOML/TOML_TableView.hpp>
 #include <ASGE/Core/Logger/Logger.hpp>
+#include <ASGE/Core/Media/Image.hpp>
 #include <ASGE/Game/Assets/FrameTable.hpp>
 
 #include <imgui.h>
@@ -17,6 +18,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <iomanip>
+#include <map>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -27,20 +29,104 @@ namespace
 {
 namespace fs = std::filesystem;
 
-/** @brief Draft grid for the "Create Clip" modal -- reset whenever it's (re)opened, from whichever texture the button was clicked on. */
-struct CreateClipDraft
+/** @brief The sheet-grid part of the "Create Clip" draft -- remembered per texture across reopenings. */
+struct ClipGridSettings
 {
     int   m_Rows{1};
     int   m_Columns{1};
-    int   m_First{0};
-    int   m_Count{1};
     float m_MarginX{0.0f};
     float m_MarginY{0.0f};
     float m_Spacing{0.0f};
-    int   m_Order{0}; // 0 = row-major, 1 = column-major (GridOrder)
-    std::string m_Name{};
+    int   m_Order{0};            // 0 = row-major, 1 = column-major (GridOrder)
+    bool  m_CellSizeMode{false}; // size cells directly; rows/columns follow
+    float m_CellW{32.0f};
+    float m_CellH{32.0f};
+    bool  m_LinkMargins{true};   // Margin X and Y edited together
+};
+
+/** @brief A clip queued in the modal, written to disk on "Apply". */
+struct PendingClip
+{
+    std::string                m_Name;
+    asge::game::asset::GridSpec m_Spec{}; // grid snapshot, so later grid edits don't move it
+};
+
+/** @brief Draft for the "Create Clip" modal -- reset whenever it's (re)opened, from whichever texture the button was clicked on. */
+struct CreateClipDraft
+{
+    ClipGridSettings         m_Grid{};
+    int                      m_First{0};   // current selection, in grid order
+    int                      m_Count{1};
+    int                      m_Anchor{-1}; // cell a drag/shift-click extends from
+    std::string              m_Name{};
+    std::vector<PendingClip> m_Clips{};
+    float                    m_Fps{8.0f};  // preview speed
+    float                    m_PreviewTime{0.0f};
+    int                      m_HoveredClip{-1}; // list entry under the mouse, highlighted on the sheet
+    bool                     m_FocusName{false}; // refocus the name field next frame
 };
 CreateClipDraft g_CreateClip;
+std::map<std::string, ClipGridSettings> g_RememberedGrids; // by texture virtual path
+
+/** @brief Counts the runs of non-empty entries in inOccupied. */
+int CountBands( std::vector<char> const& inOccupied ) noexcept
+{
+    int bands = 0;
+    bool inBand = false;
+    for ( char c : inOccupied )
+    {
+        if ( c && !inBand ) ++bands;
+        inBand = c != 0;
+    }
+    return bands;
+}
+
+/** @brief Guesses {rows, columns} of a sheet from its alpha channel: one per run of non-transparent pixel rows/columns. */
+std::optional<std::pair<int, int>> DetectGrid( fs::path const& inPath ) noexcept
+{
+    auto image = asge::media::Image::Load( inPath );
+    if ( !image ) return std::nullopt;
+
+    auto const dims = image.Value().Dimensions();
+    auto const w = static_cast<std::size_t>( dims.x() );
+    auto const h = static_cast<std::size_t>( dims.y() );
+    auto const* data = image.Value().Data();
+    auto const stride = image.Value().Stride();
+
+    std::vector<char> rowUsed( h, 0 );
+    std::vector<char> colUsed( w, 0 );
+    for ( std::size_t y = 0; y < h; ++y )
+    {
+        for ( std::size_t x = 0; x < w; ++x )
+        {
+            if ( data[y * stride + x * 4 + 3] == 0 ) continue;
+            rowUsed[y] = 1;
+            colUsed[x] = 1;
+        }
+    }
+
+    int const rows = CountBands( rowUsed );
+    int const cols = CountBands( colUsed );
+    if ( rows < 1 || cols < 1 ) return std::nullopt;
+    return std::pair( rows, cols );
+}
+
+/** @brief Grid cell (row, column) of frame index inIndex in inOrder (0 = row-major). */
+std::pair<int, int> CellOfIndex( int inIndex, int inRows, int inColumns, int inOrder ) noexcept
+{
+    int const wrap = inOrder == 0 ? inColumns : inRows;
+    int const major = inIndex / wrap;
+    int const minor = inIndex % wrap;
+    return inOrder == 0 ? std::pair( major, minor ) : std::pair( minor, major );
+}
+
+/** @brief Whether inName is a safe, non-empty clip name (it ends up in a file name). */
+bool IsValidClipName( std::string const& inName ) noexcept
+{
+    return !inName.empty() && std::all_of( inName.begin(), inName.end(), []( unsigned char c ) {
+        return std::isalnum( c ) || c == '_' || c == '-';
+    } );
+}
 
 /** @brief The audio preview's own playback state -- which clip's loaded and its stream, independent of any entity's AudioSource. */
 struct AudioPreviewState
@@ -269,6 +355,15 @@ void DrawAssetInspectorPanel(
             if ( inOpenCreateClip )
             {
                 g_CreateClip = CreateClipDraft{};
+                if ( auto it = g_RememberedGrids.find( inSelectedAsset.m_VirtualPath ); it != g_RememberedGrids.end() )
+                {
+                    g_CreateClip.m_Grid = it->second;
+                }
+                else if ( auto detected = DetectGrid( resolved.Value() ) )
+                {
+                    g_CreateClip.m_Grid.m_Rows = detected->first;
+                    g_CreateClip.m_Grid.m_Columns = detected->second;
+                }
                 ImGui::OpenPopup( "Create Clip" );
             }
         }
@@ -516,94 +611,179 @@ void DrawAssetInspectorPanel(
     {
         if ( texture )
         {
-            auto const size = texture->Size();
-            // Always a preview, never 1:1: scaled (up or down) so the sprite's
-            // largest side fills ~60% of the shorter viewport side, capped so
-            // the modal stays usable on small windows.
-            auto const viewportSize = ImGui::GetMainViewport()->Size;
-            float const maxDim = std::clamp( 0.6f * std::min( viewportSize.x, viewportSize.y ), 256.0f, 720.0f );
-            float const largest = static_cast<float>( std::max( size.x(), size.y() ) );
-            float const scale = maxDim / largest;
-            ImVec2 const imageSize( static_cast<float>( size.x() ) * scale, static_cast<float>( size.y() ) * scale );
-
-            ImVec2 const imagePos = ImGui::GetCursorScreenPos();
-            ImGui::Image( texture->NativeHandle(), imageSize );
+            using asge::game::asset::GridOrder;
+            using asge::game::asset::GridSpec;
 
             auto& d = g_CreateClip;
-            ImGui::InputTextWithHint( "Name", "e.g. walk", &d.m_Name );
+            auto& g = d.m_Grid;
+            auto const& io = ImGui::GetIO();
+            auto const size = texture->Size();
             auto const texW = static_cast<float>( size.x() );
             auto const texH = static_cast<float>( size.y() );
 
-            ImGui::Separator();
+            // Ctrl+Z drops the most recently queued clip (not while typing -- that undoes text).
+            if ( ImGui::IsWindowFocused( ImGuiFocusedFlags_RootAndChildWindows ) && !io.WantTextInput && io.KeyCtrl
+                 && ImGui::IsKeyPressed( ImGuiKey_Z, false ) && !d.m_Clips.empty() )
+            {
+                d.m_Clips.pop_back();
+            }
 
-            if ( ImGui::InputInt( "Rows", &d.m_Rows ) ) d.m_Rows = std::max( 1, d.m_Rows );
-            if ( ImGui::InputInt( "Columns", &d.m_Columns ) ) d.m_Columns = std::max( 1, d.m_Columns );
-            ImGui::InputFloat( "Margin X", &d.m_MarginX, 1.0f, 8.0f, "%.1f" );
-            ImGui::InputFloat( "Margin Y", &d.m_MarginY, 1.0f, 8.0f, "%.1f" );
-            ImGui::InputFloat( "Spacing", &d.m_Spacing, 1.0f, 8.0f, "%.1f" );
-            d.m_MarginX = std::max( 0.0f, d.m_MarginX );
-            d.m_MarginY = std::max( 0.0f, d.m_MarginY );
-            d.m_Spacing = std::max( 0.0f, d.m_Spacing );
-            ImGui::RadioButton( "Row-major", &d.m_Order, 0 );
-            ImGui::SameLine();
-            ImGui::RadioButton( "Column-major", &d.m_Order, 1 );
+            // Derived grid values -- recomputed every frame from the settings.
+            g.m_MarginX = std::max( 0.0f, g.m_MarginX );
+            g.m_MarginY = std::max( 0.0f, g.m_MarginY );
+            g.m_Spacing = std::max( 0.0f, g.m_Spacing );
+            if ( g.m_CellSizeMode )
+            {
+                g.m_CellW = std::max( 1.0f, g.m_CellW );
+                g.m_CellH = std::max( 1.0f, g.m_CellH );
+                g.m_Columns = std::max( 1, static_cast<int>( ( texW - 2.0f * g.m_MarginX + g.m_Spacing ) / ( g.m_CellW + g.m_Spacing ) ) );
+                g.m_Rows = std::max( 1, static_cast<int>( ( texH - 2.0f * g.m_MarginY + g.m_Spacing ) / ( g.m_CellH + g.m_Spacing ) ) );
+            }
+            g.m_Rows = std::max( 1, g.m_Rows );
+            g.m_Columns = std::max( 1, g.m_Columns );
 
-            int const gridCells = d.m_Rows * d.m_Columns;
-            if ( ImGui::InputInt( "First frame", &d.m_First ) ) d.m_First = std::clamp( d.m_First, 0, gridCells - 1 );
-            if ( ImGui::InputInt( "Frame count", &d.m_Count ) ) d.m_Count = std::max( 1, d.m_Count );
+            // Margin is applied on every side of the sheet, so in grid mode the
+            // cell size is whatever is left once margins and gaps are taken out.
+            float const cellW = g.m_CellSizeMode ? g.m_CellW
+                : ( texW - 2.0f * g.m_MarginX - g.m_Spacing * static_cast<float>( g.m_Columns - 1 ) ) / static_cast<float>( g.m_Columns );
+            float const cellH = g.m_CellSizeMode ? g.m_CellH
+                : ( texH - 2.0f * g.m_MarginY - g.m_Spacing * static_cast<float>( g.m_Rows - 1 ) ) / static_cast<float>( g.m_Rows );
+            bool const valid = cellW > 0.0f && cellH > 0.0f;
+
+            int const gridCells = g.m_Rows * g.m_Columns;
+            bool const rowMajor = g.m_Order == 0;
+            int const wrap = rowMajor ? g.m_Columns : g.m_Rows;     // frames per row/column line
+            int const lineCount = rowMajor ? g.m_Rows : g.m_Columns;
             d.m_First = std::clamp( d.m_First, 0, gridCells - 1 );
             d.m_Count = std::clamp( d.m_Count, 1, gridCells - d.m_First );
 
-            // Margin is applied on every side of the sheet, so the cell size
-            // is whatever is left once margins and gaps are taken out.
-            float const cellW = ( texW - 2.0f * d.m_MarginX - d.m_Spacing * static_cast<float>( d.m_Columns - 1 ) )
-                                / static_cast<float>( d.m_Columns );
-            float const cellH = ( texH - 2.0f * d.m_MarginY - d.m_Spacing * static_cast<float>( d.m_Rows - 1 ) )
-                                / static_cast<float>( d.m_Rows );
-            // The name ends up in a file name, so keep it to a safe charset.
-            bool const nameValid = !d.m_Name.empty() && std::all_of( d.m_Name.begin(), d.m_Name.end(), []( unsigned char c ) {
-                return std::isalnum( c ) || c == '_' || c == '-';
-            } );
-            bool const valid = cellW > 0.0f && cellH > 0.0f;
-            ImGui::Text( "Cell size: %.1f x %.1f px", cellW, cellH );
-            if ( !valid ) ImGui::TextColored( ImVec4( 1.0f, 0.4f, 0.4f, 1.0f ), "Margins/spacing leave no room for cells" );
+            auto const makeSpec = [&]( int inFirst, int inCount ) {
+                return GridSpec{
+                    .m_Cell    = { g.m_MarginX, g.m_MarginY, cellW, cellH },
+                    .m_Columns = static_cast<std::size_t>( g.m_Columns ),
+                    .m_Rows    = static_cast<std::size_t>( g.m_Rows ),
+                    .m_First   = static_cast<std::size_t>( inFirst ),
+                    .m_Count   = static_cast<std::size_t>( inCount ),
+                    .m_Spacing = g.m_Spacing,
+                    .m_Order   = rowMajor ? GridOrder::RowMajor : GridOrder::ColumnMajor,
+                };
+            };
+            GridSpec const spec = makeSpec( d.m_First, d.m_Count );
 
-            asge::game::asset::GridSpec const spec{
-                .m_Cell    = { d.m_MarginX, d.m_MarginY, cellW, cellH },
-                .m_Columns = static_cast<std::size_t>( d.m_Columns ),
-                .m_Rows    = static_cast<std::size_t>( d.m_Rows ),
-                .m_First   = static_cast<std::size_t>( d.m_First ),
-                .m_Count   = static_cast<std::size_t>( d.m_Count ),
-                .m_Spacing = d.m_Spacing,
-                .m_Order   = d.m_Order == 1 ? asge::game::asset::GridOrder::ColumnMajor
-                                            : asge::game::asset::GridOrder::RowMajor,
+            std::vector<asge::math::Rect> cells; // every cell, in frame-index order
+            if ( valid ) cells = asge::game::asset::MakeGridFrames( makeSpec( 0, gridCells ) );
+
+            // The name ends up in a file name, so keep it to a safe charset.
+            std::string const clipSuffixBase = "_clip_";
+            auto const clipFileName = [&]( std::string const& inName ) {
+                return resolved.Value().stem().string() + clipSuffixBase + inName + ".toml";
+            };
+            auto const nameOnDisk = [&]( std::string const& inName ) {
+                return fs::exists( resolved.Value().parent_path() / clipFileName( inName ) );
+            };
+            auto const nameInList = [&]( std::string const& inName, int inSkip ) {
+                for ( int i = 0; i < static_cast<int>( d.m_Clips.size() ); ++i )
+                {
+                    if ( i != inSkip && d.m_Clips[static_cast<std::size_t>( i )].m_Name == inName ) return true;
+                }
+                return false;
+            };
+            // "" = fine, otherwise what's wrong with inName.
+            auto const nameProblem = [&]( std::string const& inName, int inSkip ) -> char const* {
+                if ( !IsValidClipName( inName ) ) return "letters, digits, '_' and '-' only";
+                if ( nameInList( inName, inSkip ) ) return "already queued";
+                if ( nameOnDisk( inName ) ) return "a clip with this name already exists";
+                return "";
             };
 
-            // Live preview over the thumbnail: every cell of the grid faintly
-            // (so the whole layout being defined is visible), then the exact
-            // rects the clip will contain -- same MakeGridFrames the saved
-            // file is loaded through -- highlighted and numbered in playback order.
+            auto const setRange = [&]( int inA, int inB ) {
+                d.m_First = std::min( inA, inB );
+                d.m_Count = std::abs( inA - inB ) + 1;
+            };
+
+            // ---- Sheet preview (left) ---------------------------------------
+            auto const viewportSize = ImGui::GetMainViewport()->Size;
+            float const maxDim = std::clamp( 0.6f * std::min( viewportSize.x, viewportSize.y ), 256.0f, 720.0f );
+            float const largest = std::max( texW, texH );
+            float const scale = maxDim / largest;
+            ImVec2 const imageSize( texW * scale, texH * scale );
+            float const sx = imageSize.x / texW;
+            float const sy = imageSize.y / texH;
+            constexpr float kHeaderW = 26.0f;
+            constexpr float kHeaderH = 18.0f;
+
+            ImGui::BeginGroup();
+            ImVec2 const origin = ImGui::GetCursorScreenPos();
+            ImVec2 const imagePos( origin.x + ( rowMajor ? kHeaderW : 0.0f ), origin.y + ( rowMajor ? 0.0f : kHeaderH ) );
+            ImGui::SetCursorScreenPos( imagePos );
+            ImGui::Image( texture->NativeHandle(), imageSize );
+            ImGui::SetCursorScreenPos( imagePos );
+            ImGui::InvisibleButton( "##ClipGrid", imageSize );
+
+            auto const cellAtMouse = [&]() -> int {
+                float const px = ( io.MousePos.x - imagePos.x ) / sx;
+                float const py = ( io.MousePos.y - imagePos.y ) / sy;
+                for ( std::size_t i = 0; i < cells.size(); ++i )
+                {
+                    auto const& c = cells[i];
+                    if ( px >= c.m_X && px < c.m_X + c.m_Width && py >= c.m_Y && py < c.m_Y + c.m_Height )
+                    {
+                        return static_cast<int>( i );
+                    }
+                }
+                return -1;
+            };
+
+            // Click selects a cell, drag extends a range, shift-click extends from the last anchor.
+            if ( valid && ImGui::IsItemActivated() )
+            {
+                if ( int const c = cellAtMouse(); c >= 0 )
+                {
+                    if ( !( io.KeyShift && d.m_Anchor >= 0 ) ) d.m_Anchor = c;
+                    setRange( d.m_Anchor, c );
+                }
+            }
+            else if ( valid && ImGui::IsItemActive() && d.m_Anchor >= 0 )
+            {
+                if ( int const c = cellAtMouse(); c >= 0 ) setRange( d.m_Anchor, c );
+            }
+
+            auto* drawList = ImGui::GetWindowDrawList();
+            auto const toScreen = [&]( asge::math::Rect const& f ) {
+                ImVec2 const p0( imagePos.x + f.m_X * sx, imagePos.y + f.m_Y * sy );
+                return std::pair( p0, ImVec2( p0.x + f.m_Width * sx, p0.y + f.m_Height * sy ) );
+            };
+
             if ( valid )
             {
-                auto* drawList = ImGui::GetWindowDrawList();
                 constexpr ImU32 kGridColor = IM_COL32( 255, 255, 255, 70 );
                 constexpr ImU32 kClipColor = IM_COL32( 255, 220, 0, 255 );
-                float const sx = imageSize.x / texW;
-                float const sy = imageSize.y / texH;
-                auto const toScreen = [&]( asge::math::Rect const& f ) {
-                    ImVec2 const p0( imagePos.x + f.m_X * sx, imagePos.y + f.m_Y * sy );
-                    return std::pair( p0, ImVec2( p0.x + f.m_Width * sx, p0.y + f.m_Height * sy ) );
-                };
 
-                auto gridSpec = spec;
-                gridSpec.m_First = 0;
-                gridSpec.m_Count = static_cast<std::size_t>( gridCells );
-                for ( auto const& f : asge::game::asset::MakeGridFrames( gridSpec ) )
+                for ( auto const& f : cells )
                 {
                     auto const [p0, p1] = toScreen( f );
                     drawList->AddRect( p0, p1, kGridColor );
                 }
 
+                // Already-queued clips: tinted, labelled with their name.
+                for ( std::size_t ci = 0; ci < d.m_Clips.size(); ++ci )
+                {
+                    auto const& clip = d.m_Clips[ci];
+                    ImU32 const tint = ImColor::HSV( std::fmod( static_cast<float>( ci ) * 0.17f, 1.0f ), 0.6f, 0.9f, 0.28f );
+                    bool const hot = static_cast<int>( ci ) == d.m_HoveredClip;
+                    bool first = true;
+                    for ( auto const& f : asge::game::asset::MakeGridFrames( clip.m_Spec ) )
+                    {
+                        auto const [p0, p1] = toScreen( f );
+                        drawList->AddRectFilled( p0, p1, tint );
+                        if ( hot ) drawList->AddRect( p0, p1, IM_COL32( 255, 255, 255, 255 ), 0.0f, 0, 2.0f );
+                        if ( first ) drawList->AddText( ImVec2( p0.x + 2.0f, p0.y + 1.0f ), IM_COL32( 255, 255, 255, 230 ), clip.m_Name.c_str() );
+                        first = false;
+                    }
+                }
+
+                // The exact rects the next clip will contain -- same MakeGridFrames
+                // the saved file is loaded through -- numbered in playback order.
                 int idx = 0;
                 for ( auto const& f : asge::game::asset::MakeGridFrames( spec ) )
                 {
@@ -613,42 +793,245 @@ void DrawAssetInspectorPanel(
                     std::snprintf( label, sizeof label, "%d", idx++ );
                     drawList->AddText( ImVec2( p0.x + 2.0f, p0.y + 1.0f ), kClipColor, label );
                 }
+
+                // Line headers: click one to select its whole row (or column, in column-major order).
+                for ( int line = 0; line < lineCount; ++line )
+                {
+                    auto const& f = cells[static_cast<std::size_t>( line * wrap )];
+                    ImVec2 const p( rowMajor ? origin.x : imagePos.x + f.m_X * sx, rowMajor ? imagePos.y + f.m_Y * sy : origin.y );
+                    ImVec2 const sz( rowMajor ? kHeaderW - 2.0f : f.m_Width * sx, rowMajor ? f.m_Height * sy : kHeaderH - 2.0f );
+                    ImGui::SetCursorScreenPos( p );
+                    ImGui::PushID( line );
+                    if ( ImGui::InvisibleButton( "##Line", sz ) )
+                    {
+                        d.m_First = line * wrap;
+                        d.m_Count = wrap;
+                        d.m_Anchor = d.m_First;
+                    }
+                    ImGui::PopID();
+                    ImU32 const bg = ImGui::IsItemHovered() ? IM_COL32( 90, 130, 200, 200 ) : IM_COL32( 60, 60, 70, 200 );
+                    drawList->AddRectFilled( p, ImVec2( p.x + sz.x, p.y + sz.y ), bg );
+                    char label[16];
+                    std::snprintf( label, sizeof label, "%d", line );
+                    drawList->AddText( ImVec2( p.x + 3.0f, p.y + 1.0f ), IM_COL32( 255, 255, 255, 230 ), label );
+                }
+            }
+            ImGui::EndGroup();
+
+            // ---- Controls (right) -------------------------------------------
+            ImGui::SameLine();
+            ImGui::BeginChild( "##ClipControls", ImVec2( 340.0f, imageSize.y + kHeaderH ), ImGuiChildFlags_None );
+            ImGui::PushItemWidth( 150.0f );
+
+            if ( d.m_FocusName )
+            {
+                ImGui::SetKeyboardFocusHere();
+                d.m_FocusName = false;
+            }
+            bool const nameEnter = ImGui::InputTextWithHint(
+                "Name", "e.g. walk", &d.m_Name, ImGuiInputTextFlags_EnterReturnsTrue );
+
+            ImGui::Separator();
+            int mode = g.m_CellSizeMode ? 1 : 0;
+            ImGui::RadioButton( "Grid", &mode, 0 );
+            ImGui::SameLine();
+            ImGui::RadioButton( "Cell size", &mode, 1 );
+            g.m_CellSizeMode = mode == 1;
+            ImGui::SameLine();
+            if ( ImGui::Button( "Auto-slice" ) )
+            {
+                if ( auto detected = DetectGrid( resolved.Value() ) )
+                {
+                    g.m_CellSizeMode = false;
+                    g.m_Rows = detected->first;
+                    g.m_Columns = detected->second;
+                    g.m_MarginX = g.m_MarginY = g.m_Spacing = 0.0f;
+                    d.m_First = 0;
+                    d.m_Count = 1;
+                    d.m_Anchor = -1;
+                }
+            }
+            if ( ImGui::IsItemHovered() )
+            {
+                ImGui::SetTooltip( "Counts the runs of non-transparent rows/columns\nand splits the sheet evenly into that grid." );
             }
 
+            if ( g.m_CellSizeMode )
+            {
+                ImGui::InputFloat( "Cell width", &g.m_CellW, 1.0f, 8.0f, "%.1f" );
+                ImGui::InputFloat( "Cell height", &g.m_CellH, 1.0f, 8.0f, "%.1f" );
+                ImGui::TextDisabled( "%d rows x %d columns", g.m_Rows, g.m_Columns );
+            }
+            else
+            {
+                ImGui::InputInt( "Rows", &g.m_Rows );
+                ImGui::InputInt( "Columns", &g.m_Columns );
+            }
+            bool const marginXChanged = ImGui::InputFloat( "Margin X", &g.m_MarginX, 1.0f, 8.0f, "%.1f" );
+            bool const marginYChanged = ImGui::InputFloat( "Margin Y", &g.m_MarginY, 1.0f, 8.0f, "%.1f" );
+            ImGui::SameLine();
+            ImGui::Checkbox( "Link", &g.m_LinkMargins );
+            if ( g.m_LinkMargins )
+            {
+                if ( marginXChanged ) g.m_MarginY = g.m_MarginX;
+                else if ( marginYChanged ) g.m_MarginX = g.m_MarginY;
+            }
+            ImGui::InputFloat( "Spacing", &g.m_Spacing, 1.0f, 8.0f, "%.1f" );
+            ImGui::RadioButton( "Row-major", &g.m_Order, 0 );
+            ImGui::SameLine();
+            ImGui::RadioButton( "Column-major", &g.m_Order, 1 );
+
+            ImGui::Text( "Cell size: %.1f x %.1f px", cellW, cellH );
+            if ( !valid ) ImGui::TextColored( ImVec4( 1.0f, 0.4f, 0.4f, 1.0f ), "Margins/spacing leave no room for cells" );
+
+            ImGui::Separator();
+            ImGui::TextDisabled( "Click / drag cells, shift-click to extend, click a header for a line" );
+            if ( ImGui::InputInt( "First frame", &d.m_First ) ) d.m_Anchor = d.m_First;
+            ImGui::InputInt( "Frame count", &d.m_Count );
+            d.m_First = std::clamp( d.m_First, 0, gridCells - 1 );
+            d.m_Count = std::clamp( d.m_Count, 1, gridCells - d.m_First );
+
+            // Looping preview of the selected frames.
+            if ( valid )
+            {
+                auto const frames = asge::game::asset::MakeGridFrames( makeSpec( d.m_First, d.m_Count ) );
+                if ( !frames.empty() )
+                {
+                    ImGui::InputFloat( "Preview FPS", &d.m_Fps, 1.0f, 4.0f, "%.0f" );
+                    d.m_Fps = std::clamp( d.m_Fps, 1.0f, 60.0f );
+                    d.m_PreviewTime += io.DeltaTime;
+                    auto const& f = frames[static_cast<std::size_t>( d.m_PreviewTime * d.m_Fps ) % frames.size()];
+                    float const fit = 96.0f / std::max( f.m_Width, f.m_Height );
+                    ImGui::Image(
+                        texture->NativeHandle(), ImVec2( f.m_Width * fit, f.m_Height * fit ),
+                        ImVec2( f.m_X / texW, f.m_Y / texH ),
+                        ImVec2( ( f.m_X + f.m_Width ) / texW, ( f.m_Y + f.m_Height ) / texH ) );
+                }
+            }
+
+            ImGui::Separator();
+            char const* const currentProblem = d.m_Name.empty() ? "" : nameProblem( d.m_Name, -1 );
+            bool const canAdd = valid && !d.m_Name.empty() && *currentProblem == '\0';
+            if ( !d.m_Name.empty() && *currentProblem != '\0' )
+            {
+                ImGui::TextColored( ImVec4( 1.0f, 0.4f, 0.4f, 1.0f ), "Name: %s", currentProblem );
+            }
+
+            // Queues the selection under the typed name, then moves to the next range of the same length.
+            if ( !canAdd ) ImGui::BeginDisabled();
+            bool const addClicked = ImGui::Button( "Add clip" );
+            if ( !canAdd ) ImGui::EndDisabled();
+            if ( ( addClicked || nameEnter ) && canAdd )
+            {
+                d.m_Clips.push_back( PendingClip{ d.m_Name, spec } );
+                d.m_Name.clear();
+                int const next = d.m_First + d.m_Count;
+                if ( next < gridCells )
+                {
+                    d.m_First = next;
+                    d.m_Count = std::min( d.m_Count, gridCells - next );
+                    d.m_Anchor = next;
+                }
+                d.m_FocusName = true;
+            }
+
+            // One clip per row (or column), named <name or "clip">_<line>.
+            ImGui::SameLine();
+            bool const prefixOk = d.m_Name.empty() || IsValidClipName( d.m_Name );
+            if ( !valid || !prefixOk ) ImGui::BeginDisabled();
+            if ( ImGui::Button( rowMajor ? "Split by row" : "Split by column" ) )
+            {
+                std::string const prefix = d.m_Name.empty() ? "clip" : d.m_Name;
+                for ( int line = 0; line < lineCount; ++line )
+                {
+                    std::string const name = prefix + "_" + std::to_string( line );
+                    if ( *nameProblem( name, -1 ) != '\0' ) continue;
+                    d.m_Clips.push_back( PendingClip{ name, makeSpec( line * wrap, wrap ) } );
+                }
+                d.m_Name.clear();
+            }
+            if ( !valid || !prefixOk ) ImGui::EndDisabled();
+
+            // Queued clips: rename, reorder, remove. Nothing is written until Apply.
+            ImGui::Separator();
+            ImGui::Text( "Queued clips (%d)", static_cast<int>( d.m_Clips.size() ) );
+            d.m_HoveredClip = -1;
+            bool listOk = true;
+            int removeAt = -1;
+            int moveFrom = -1;
+            int moveBy = 0;
+            for ( int i = 0; i < static_cast<int>( d.m_Clips.size() ); ++i )
+            {
+                auto& clip = d.m_Clips[static_cast<std::size_t>( i )];
+                ImGui::PushID( i );
+                ImGui::BeginGroup();
+                ImGui::SetNextItemWidth( 120.0f );
+                ImGui::InputText( "##name", &clip.m_Name );
+                ImGui::SameLine();
+                if ( ImGui::SmallButton( "^" ) && i > 0 ) { moveFrom = i; moveBy = -1; }
+                ImGui::SameLine();
+                if ( ImGui::SmallButton( "v" ) && i + 1 < static_cast<int>( d.m_Clips.size() ) ) { moveFrom = i; moveBy = 1; }
+                ImGui::SameLine();
+                if ( ImGui::SmallButton( "x" ) ) removeAt = i;
+                ImGui::SameLine();
+                ImGui::TextDisabled( "%d frames", static_cast<int>( clip.m_Spec.m_Count ) );
+                char const* const problem = nameProblem( clip.m_Name, i );
+                if ( *problem != '\0' )
+                {
+                    listOk = false;
+                    ImGui::TextColored( ImVec4( 1.0f, 0.4f, 0.4f, 1.0f ), "%s", problem );
+                }
+                ImGui::EndGroup();
+                if ( ImGui::IsItemHovered() ) d.m_HoveredClip = i;
+                ImGui::PopID();
+            }
+            if ( removeAt >= 0 ) d.m_Clips.erase( d.m_Clips.begin() + removeAt );
+            if ( moveFrom >= 0 ) std::swap( d.m_Clips[static_cast<std::size_t>( moveFrom )], d.m_Clips[static_cast<std::size_t>( moveFrom + moveBy )] );
+
+            ImGui::PopItemWidth();
+            ImGui::EndChild();
+
+            g_RememberedGrids[inSelectedAsset.m_VirtualPath] = g;
+
+            // ---- Footer -----------------------------------------------------
             if ( ImGui::Button( "Cancel" ) ) ImGui::CloseCurrentPopup();
             ImGui::SameLine();
-            std::string const clipSuffix = "_clip_" + d.m_Name + ".toml";
-            bool const nameTaken = nameValid && fs::exists( resolved.Value().parent_path() / ( resolved.Value().stem().string() + clipSuffix ) );
-            if ( !d.m_Name.empty() && !nameValid ) ImGui::TextColored( ImVec4( 1.0f, 0.4f, 0.4f, 1.0f ), "Name: letters, digits, '_' and '-' only" );
-            if ( nameTaken ) ImGui::TextColored( ImVec4( 1.0f, 0.4f, 0.4f, 1.0f ), "A clip with this name already exists" );
 
-            bool const canApply = valid && nameValid && !nameTaken;
+            // Apply writes every queued clip, plus the typed name's selection if one is pending.
+            std::vector<PendingClip> toSave = d.m_Clips;
+            if ( canAdd ) toSave.push_back( PendingClip{ d.m_Name, spec } );
+            bool const canApply = valid && listOk && !toSave.empty() && ( d.m_Name.empty() || canAdd );
             if ( !canApply ) ImGui::BeginDisabled();
-            bool const apply = ImGui::Button( "Apply" );
+            std::string const applyLabel = "Apply (" + std::to_string( toSave.size() ) + ")";
+            bool const apply = ImGui::Button( applyLabel.c_str() );
             if ( !canApply ) ImGui::EndDisabled();
             if ( apply )
             {
-                // Clip file sits next to the texture, same stem plus
+                // Clip files sit next to the texture, same stem plus
                 // "_clip_<name>.toml" -- both as a real path (to write to) and as
                 // a virtual path (to register/select), derived the same way.
-                fs::path const clipRealPath =
-                    resolved.Value().parent_path() / ( resolved.Value().stem().string() + clipSuffix );
                 fs::path const texVirtualPath( inSelectedAsset.m_VirtualPath );
-                std::string const clipVirtualPath =
-                    ( texVirtualPath.parent_path() / ( texVirtualPath.stem().string() + clipSuffix ) ).generic_string();
                 std::string const originVirtualPath = inSelectedAsset.m_VirtualPath;
+                std::vector<std::string> createdVirtualPaths;
 
-                auto const saveResult = asge::game::asset::FrameTable::Save( clipRealPath, spec, originVirtualPath );
-
-                if ( !saveResult )
+                for ( auto const& clip : toSave )
                 {
-                    saveResult.LogError();
-                }
-                else
-                {
-                    ImportAssets( { originVirtualPath }, { clipVirtualPath }, {} );
-                    ioSelectedAsset = AssetPick{ AssetPickKind::Animation, clipVirtualPath };
+                    fs::path const clipRealPath = resolved.Value().parent_path() / clipFileName( clip.m_Name );
+                    auto const saveResult = asge::game::asset::FrameTable::Save( clipRealPath, clip.m_Spec, originVirtualPath );
+                    if ( !saveResult )
+                    {
+                        saveResult.LogError();
+                        continue;
+                    }
+                    createdVirtualPaths.push_back(
+                        ( texVirtualPath.parent_path() / clipFileName( clip.m_Name ) ).generic_string() );
                     LOG_INFO( "Animation clip created at ", clipRealPath.string() );
+                }
+
+                if ( !createdVirtualPaths.empty() )
+                {
+                    ImportAssets( { originVirtualPath }, createdVirtualPaths, {} );
+                    ioSelectedAsset = AssetPick{ AssetPickKind::Animation, createdVirtualPaths.back() };
                 }
                 ImGui::CloseCurrentPopup();
             }
