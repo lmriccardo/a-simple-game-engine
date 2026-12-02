@@ -25,6 +25,7 @@ struct ProjectScene
     std::filesystem::path m_Path;
     bool                  m_Dirty = false;
     bool                  m_IsMain = false; // the scene a game starts on; at most one per project
+    bool                  m_Additive = false; // loaded live over the active scene (e.g. a pause overlay), shown read-only; never the active one
 };
 
 /**

@@ -38,6 +38,8 @@
 #include <unordered_map>
 #include <unordered_set>
 
+#include <ASGE/Game/Components/Name.hpp>
+
 using namespace asge::game::components;
 
 namespace
@@ -1441,7 +1443,8 @@ void ResetEntityDisplayIds() noexcept
 
 EntityListResult DrawEntityListPanel(
     asge::ecs::Registry& inRegistry, asge::ecs::Entity& ioSelected, bool inHasProject,
-    EntityGroupList& ioGroups, DockLayout& ioDock, bool inCreateGroup, bool inCollapseAll ) noexcept
+    EntityGroupList& ioGroups, DockLayout& ioDock, bool inCreateGroup, bool inCollapseAll,
+    std::vector<AdditiveSceneEntities> const& inAdditive ) noexcept
 {
     // Which group operation the open Group Name modal will apply once it gets a name.
     static GroupOp s_NameOp;
@@ -1483,6 +1486,10 @@ EntityListResult DrawEntityListPanel(
     // Sorted by the same creation-order id GetEntityLabel's numbering is
     // built on instead.
     auto entities = inRegistry.AllEntities();
+    std::unordered_set<asge::ecs::Entity> additiveEntities;
+    for ( auto const& scene : inAdditive ) additiveEntities.insert( scene.m_Entities.begin(), scene.m_Entities.end() );
+    std::erase_if( entities, [&]( asge::ecs::Entity inE ) { return additiveEntities.contains( inE ); } );
+
     std::vector<asge::ecs::Entity> roots;
     for ( auto entity : entities )
     {
@@ -1517,6 +1524,24 @@ EntityListResult DrawEntityListPanel(
     }
 
     DrawScope( inRegistry, asge::ecs::Entity::Null(), roots, ioSelected, result, groupCtx );
+
+    // Additive scenes are context, not editable here: listed flat, never selectable.
+    for ( auto const& scene : inAdditive )
+    {
+        std::string const header = scene.m_Name + " (additive, read-only)";
+        ImGui::PushID( scene.m_Name.c_str() );
+        if ( ImGui::CollapsingHeader( header.c_str() ) )
+        {
+            for ( auto entity : scene.m_Entities )
+            {
+                auto const name = inRegistry.GetComponent<asge::game::components::Name>( entity );
+                std::string const label = name && !name.Value().get().m_Name.empty()
+                    ? name.Value().get().m_Name : "Entity " + std::to_string( entity.m_Index );
+                ImGui::TextDisabled( "%s", label.c_str() );
+            }
+        }
+        ImGui::PopID();
+    }
 
     // Applied only now that nothing is iterating the groups any more.
     auto const& op = groupCtx.m_Op;

@@ -1,5 +1,6 @@
 #include "ProjectManager.hpp"
 
+#include <algorithm>
 #include <vector>
 
 #include <ASGE/Core/Formats/TOML/TOML_Builder.hpp>
@@ -57,6 +58,13 @@ asge::BoolResult SaveProject(
     {
         if ( scene.m_IsMain ) builder.Set( "MainScene", PortablePath( scene.m_Path, projectDir ) );
     }
+
+    std::vector<std::string> additivePaths;
+    for ( auto const& scene : inProject.m_Scenes )
+    {
+        if ( scene.m_Additive ) additivePaths.push_back( PortablePath( scene.m_Path, projectDir ) );
+    }
+    if ( !additivePaths.empty() ) builder.SetArray( "AdditiveScenes", additivePaths );
 
     auto viewTable = builder.Table( "View" );
     viewTable.Set( "GridSpacing", inGridSpacing );
@@ -118,7 +126,10 @@ asge::BoolResult LoadProject(
     outProject.m_FilePath = inPath;
     for ( auto const& path : projectData.m_Scenes )
     {
-        outProject.m_Scenes.push_back( ProjectScene{ path.stem().string(), path, false, path == projectData.m_MainScene } );
+        bool const additive = std::find( projectData.m_AdditiveScenes.begin(), projectData.m_AdditiveScenes.end(), path )
+                            != projectData.m_AdditiveScenes.end();
+        outProject.m_Scenes.push_back( ProjectScene{
+            path.stem().string(), path, false, path == projectData.m_MainScene, additive } );
     }
 
     if ( doc.HasTable( "View" ) )
