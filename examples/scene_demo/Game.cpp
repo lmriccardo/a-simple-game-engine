@@ -35,6 +35,32 @@ void SceneDemoState::RefreshPlayerReference()
     m_Player = active.empty() ? asge::ecs::Entity::Null() : active.back();
 }
 
+void SceneDemoState::TogglePause()
+{
+    auto& registry = m_SceneManager.GetRegistry();
+    m_Paused = !m_Paused;
+
+    if ( m_Paused )
+    {
+        for ( auto entity : m_SceneManager.ActiveEntities() )
+        {
+            auto velocity = registry.GetComponent<Velocity>(entity);
+            if ( !velocity ) continue;
+            m_Frozen[entity] = velocity.Value().get();
+            velocity.Value().get() = Velocity{};
+        }
+        m_SceneManager.RequestLoadAdditive( "assets/pause.toml" );
+        return;
+    }
+
+    for ( auto const& [ entity, saved ] : m_Frozen )
+    {
+        if ( auto velocity = registry.GetComponent<Velocity>(entity) ) velocity.Value().get() = saved;
+    }
+    m_Frozen.clear();
+    m_SceneManager.RequestUnloadAdditive( "assets/pause.toml" );
+}
+
 void SceneDemoState::WrapAroundScreen()
 {
     // Demo-specific dressing (not part of the shared Game/Systems library):
@@ -90,12 +116,16 @@ void SceneDemoState::SaveSceneSnapshot() const
 std::optional<asge::game::state::Transition<int>>
 SceneDemoState::Update([[maybe_unused]] float inDeltaTime, asge::input::InputState const& inInput)
 {
-    UpdatePlayerVelocity(inInput);
+    // Esc toggles the pause overlay. It is an additive scene, so the level
+    // stays live underneath; freezing it is just zeroing its velocities.
+    if ( inInput.IsKeyPressed(asge::input::Keycode::ESCAPE) ) TogglePause();
+
+    if ( !m_Paused ) UpdatePlayerVelocity(inInput);
     WrapAroundScreen();
 
     // Edge-triggered -- IsKeyPressed, not IsKeyDown, so one tap saves once
     // instead of once per frame the key happens to be held.
-    if ( inInput.IsKeyPressed(asge::input::Keycode::P) ) SaveSceneSnapshot();
+    if ( !m_Paused && inInput.IsKeyPressed(asge::input::Keycode::P) ) SaveSceneSnapshot();
 
     // L requests a swap to the second scene file, alternating back and
     // forth on repeated presses. RequestLoad() only *queues* it -- the
@@ -103,7 +133,7 @@ SceneDemoState::Update([[maybe_unused]] float inDeltaTime, asge::input::InputSta
     // WrapAroundScreen is done iterating this frame's active entities. Doing the swap immediately from inside this
     // Update() would risk mutating the very entity list those two just
     // iterated.
-    if ( inInput.IsKeyPressed(asge::input::Keycode::L) )
+    if ( !m_Paused && inInput.IsKeyPressed(asge::input::Keycode::L) )
     {
         auto const& currentPath = m_SceneManager.CurrentScenePath();
         bool const onAlt = currentPath.has_value() && *currentPath == "assets/scene_alt.toml";
@@ -141,6 +171,7 @@ SceneDemoGame::SceneDemoGame(asge::video::IRenderer& inRenderer, asge::audio::Au
 
     auto loadResult = m_SceneManager.LoadScene("assets/scene.toml");
     if ( !loadResult ) loadResult.LogError();
+
 
     SetInitialState(0);
 }

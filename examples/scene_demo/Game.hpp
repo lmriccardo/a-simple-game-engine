@@ -18,7 +18,10 @@
  * (see input_demo) to drive the player entity (the scene's last one, by
  * convention — see scene.toml's own comments). P calls SceneManager::SaveScene
  * on the live, moved-around Registry — the other half of the round-trip —
- * and L requests a swap to a second scene file (assets/scene_alt.toml) via
+ * and Esc pauses: assets/pause.toml, a dimmed overlay, is loaded additively
+ * over the active scene (SceneManager::RequestLoadAdditive) while the level's
+ * velocities are frozen; Esc again unloads it and resumes. L requests a
+ * swap to a second scene file (assets/scene_alt.toml) via
  * SceneManager::RequestLoad, applied once per frame from a point nothing is
  * iterating the Registry, demonstrating on-the-fly scene swapping.
  * OnSystemEvent is left empty, same as input_demo, since polling covers
@@ -34,6 +37,10 @@ class SceneDemoState final : public asge::game::state::IGameState<int>
     asge::game::asset::AssetManager& m_Assets;
 
     asge::ecs::Entity m_Player{ asge::ecs::Entity::Null() };
+    bool m_Paused{ false };
+    std::unordered_map<asge::ecs::Entity, asge::game::components::Velocity> m_Frozen; // Velocities saved while paused
+
+    void TogglePause();
 
     void UpdatePlayerVelocity( asge::input::InputState const& inInput );
     void WrapAroundScreen();

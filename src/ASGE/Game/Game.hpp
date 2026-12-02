@@ -202,6 +202,20 @@ public:
     }
 
     /**
+     * @brief Loads inPath live next to the active scene and resolves its assets.
+     *
+     * See SceneManager::LoadSceneAdditive(). A failed load is returned and
+     * nothing is resolved.
+     */
+    BoolResult LoadSceneAdditive( str::String const& inPath ) noexcept
+    {
+        auto result = m_SceneManager.LoadSceneAdditive( inPath );
+        if ( !result ) return result;
+        m_Assets.ResolveAssets( m_SceneManager.GetRegistry(), m_Renderer );
+        return result;
+    }
+
+    /**
      * @brief Loads a `.asgeproject` written by the editor.
      *
      * Mounts its VFS entries (skipping missing directories with a warning)
