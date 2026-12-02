@@ -88,6 +88,16 @@ class SceneManager
     void RestoreScene( str::String const& inSceneId, ecs::Registry const& inSnapshot ) noexcept;
 
     /**
+     * @brief Shared body of LoadSceneAdditive() and LoadSceneAdditiveFromFile().
+     *
+     * Handles the already-active/additive no-ops and the snapshot restore;
+     * otherwise loads through inLoad.
+     */
+    BoolResult LoadAdditiveCommon(
+        str::String const& inSceneId, LoadContext* outCtx,
+        std::function<BoolResult( ecs::Registry& )> const& inLoad ) noexcept;
+
+    /**
      * @brief Runs inLoad into m_Registry and tags the entities it created with inSceneId.
      *
      * A failed load disturbs nothing already live.
@@ -146,6 +156,14 @@ public:
      * resident.
      */
     BoolResult LoadSceneAdditive( str::String const& inVirtualPath, LoadContext* outCtx = nullptr ) noexcept;
+
+    /**
+     * @brief LoadSceneAdditive()'s counterpart for a scene file addressed by a real path.
+     *
+     * Symmetric with LoadSceneFromFile(): the SceneId defaults to inPath's
+     * string form, and UnloadAdditiveScene() takes that same string.
+     */
+    BoolResult LoadSceneAdditiveFromFile( filesystem::Path const& inPath, LoadContext* outCtx = nullptr ) noexcept;
 
     /**
      * @brief Destroys every entity of the additive scene inVirtualPath.

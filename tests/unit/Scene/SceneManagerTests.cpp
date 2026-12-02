@@ -988,3 +988,16 @@ TEST_F(AdditiveSceneTest, ApplyPendingTransition_AppliesPrimaryAndQueuedAdditive
     EXPECT_EQ(manager.AdditiveScenes(), std::vector<asge::str::String>{ "scenes/hud.toml" });
     EXPECT_EQ(manager.GetRegistry().AllEntities().size(), 2u);
 }
+
+TEST_F(AdditiveSceneTest, LoadSceneAdditiveFromFile_TagsWithThePathString_AndUnloadsByIt)
+{
+    SceneManager manager{ m_Vfs };
+    ASSERT_TRUE(manager.LoadSceneFromFile(m_ScenePath).IsOk());
+    ASSERT_TRUE(manager.LoadSceneAdditiveFromFile(m_HudPath).IsOk());
+
+    EXPECT_EQ(manager.AdditiveScenes(), std::vector<asge::str::String>{ m_HudPath.string() });
+    EXPECT_EQ(manager.EntitiesInScene(m_HudPath.string()).size(), 1u);
+
+    manager.UnloadAdditiveScene(m_HudPath.string());
+    EXPECT_EQ(manager.GetRegistry().AllEntities().size(), 1u);
+}

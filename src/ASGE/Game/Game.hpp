@@ -220,7 +220,8 @@ public:
      *
      * Mounts its VFS entries (skipping missing directories with a warning)
      * and loads its main scene (the first listed one if none is set) as the
-     * active one. Fails with SceneError::EmptyProject if the project lists no
+     * active one, then its additive scenes over it (a failed one is logged
+     * and skipped). Fails with SceneError::EmptyProject if the project lists no
      * scenes.
      */
     BoolResult LoadProject( filesystem::Path const& inPath ) noexcept
@@ -245,6 +246,11 @@ public:
         auto const& startScene = m_Project.m_MainScene.empty() ? m_Project.m_Scenes.front() : m_Project.m_MainScene;
         auto result = m_SceneManager.LoadSceneFromFile( startScene );
         if ( !result ) return result;
+        for ( auto const& additive : m_Project.m_AdditiveScenes )
+        {
+            if ( auto additiveResult = m_SceneManager.LoadSceneAdditiveFromFile( additive ); !additiveResult )
+                additiveResult.LogError();
+        }
         m_Assets.ResolveAssets( m_SceneManager.GetRegistry(), m_Renderer );
         return result;
     }

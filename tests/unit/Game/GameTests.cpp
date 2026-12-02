@@ -341,7 +341,9 @@ protected:
         std::filesystem::remove_all(m_Root, ec);
     }
 
-    std::filesystem::path WriteProject(std::vector<std::string> const& inScenes, std::string const& inMain = {})
+    std::filesystem::path WriteProject(
+        std::vector<std::string> const& inScenes, std::string const& inMain = {},
+        std::vector<std::string> const& inAdditive = {})
     {
         asge::formats::toml::TOMLBuilder builder;
         auto mount = builder.ArrayTable("Mount");
@@ -349,6 +351,7 @@ protected:
         mount.Set("RealDirectory", std::string("assets"));
         builder.SetArray("Scenes", inScenes);
         if (!inMain.empty()) builder.Set("MainScene", inMain);
+        if (!inAdditive.empty()) builder.SetArray("AdditiveScenes", inAdditive);
         auto path = m_Root / "demo.asgeproject";
         EXPECT_TRUE(builder.SaveToFile(path).IsOk());
         return path;
@@ -393,6 +396,19 @@ TEST_F(GameProjectTest, LoadProject_MainSceneSet_LoadsItInsteadOfTheFirst)
     ASSERT_EQ(active.size(), 1u);
     EXPECT_FLOAT_EQ(m_Game.m_SceneManager.GetRegistry()
         .GetComponent<asge::game::components::Velocity>(active[0]).Value().get().m_DX, 9.0f);
+}
+
+TEST_F(GameProjectTest, LoadProject_AdditiveScenes_LoadLiveNextToTheMainScene)
+{
+    WriteScene(m_Root / "first.asgescene", 3.0f);
+    WriteScene(m_Root / "pause.asgescene", 7.0f);
+    auto const project = WriteProject({ "first.asgescene" }, {}, { "pause.asgescene", "missing.asgescene" });
+
+    ASSERT_TRUE(m_Game.LoadProject(project).IsOk()); // the missing one is logged and skipped
+
+    EXPECT_EQ(m_Game.m_SceneManager.ActiveEntities().size(), 1u);
+    EXPECT_EQ(m_Game.m_SceneManager.AdditiveScenes().size(), 1u);
+    EXPECT_EQ(m_Game.m_SceneManager.GetRegistry().AllEntities().size(), 2u);
 }
 
 TEST_F(GameProjectTest, LoadProject_MissingMountDirectory_IsSkippedNotFatal)

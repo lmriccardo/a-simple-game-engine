@@ -156,6 +156,25 @@ asge::BoolResult asge::game::scene::SceneManager::LoadAndTag(
 asge::BoolResult asge::game::scene::SceneManager::LoadSceneAdditive(
     str::String const &inVirtualPath, LoadContext* outCtx) noexcept
 {
+    return LoadAdditiveCommon( inVirtualPath, outCtx, [&]( ecs::Registry& inRegistry )
+    {
+        return m_Serializer.Load( inRegistry, inVirtualPath, outCtx );
+    } );
+}
+
+asge::BoolResult asge::game::scene::SceneManager::LoadSceneAdditiveFromFile(
+    filesystem::Path const &inPath, LoadContext* outCtx) noexcept
+{
+    return LoadAdditiveCommon( inPath.string(), outCtx, [&]( ecs::Registry& inRegistry )
+    {
+        return m_Serializer.LoadFromFile( inRegistry, inPath, outCtx );
+    } );
+}
+
+asge::BoolResult asge::game::scene::SceneManager::LoadAdditiveCommon(
+    str::String const &inVirtualPath, LoadContext* outCtx,
+    std::function<BoolResult( ecs::Registry& )> const &inLoad) noexcept
+{
     if ( outCtx ) *outCtx = {};
     m_RestoredEntities.clear();
 
@@ -169,10 +188,7 @@ asge::BoolResult asge::game::scene::SceneManager::LoadSceneAdditive(
         m_Snapshots.erase( snapshotIt );
         RestoreScene( inVirtualPath, snapshot );
     }
-    else if ( auto result = LoadAndTag( inVirtualPath, [&]( ecs::Registry& inRegistry )
-        {
-            return m_Serializer.Load( inRegistry, inVirtualPath, outCtx );
-        } ); !result )
+    else if ( auto result = LoadAndTag( inVirtualPath, inLoad ); !result )
     {
         return result;
     }

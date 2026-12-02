@@ -50,6 +50,11 @@ asge::Result<asge::game::project::ProjectData> asge::game::project::LoadProjectF
         data.m_Scenes.push_back( Resolve( base, scene ) );
     }
 
+    for ( auto const& scene : doc.GetArray<std::string>( "AdditiveScenes" ) )
+    {
+        data.m_AdditiveScenes.push_back( Resolve( base, scene ) );
+    }
+
     if ( auto const main = doc.Get<std::string>( "MainScene", {} ); !main.empty() )
     {
         data.m_MainScene = Resolve( base, main );
