@@ -9,6 +9,7 @@ using asge::game::components::Sprite;
 using asge::game::components::Transform;
 using asge::game::components::Velocity;
 
+constexpr char const* kPauseScene = "assets/pause.toml";
 constexpr float kWindowWidth  = 800.0f;
 constexpr float kWindowHeight = 600.0f;
 constexpr float kPlayerSpeed  = 220.0f;
@@ -33,32 +34,6 @@ void SceneDemoState::RefreshPlayerReference()
     // there's no harm re-deriving m_Player from them either way).
     auto active = m_SceneManager.ActiveEntities();
     m_Player = active.empty() ? asge::ecs::Entity::Null() : active.back();
-}
-
-void SceneDemoState::TogglePause()
-{
-    auto& registry = m_SceneManager.GetRegistry();
-    m_Paused = !m_Paused;
-
-    if ( m_Paused )
-    {
-        for ( auto entity : m_SceneManager.ActiveEntities() )
-        {
-            auto velocity = registry.GetComponent<Velocity>(entity);
-            if ( !velocity ) continue;
-            m_Frozen[entity] = velocity.Value().get();
-            velocity.Value().get() = Velocity{};
-        }
-        m_SceneManager.RequestLoadAdditive( "assets/pause.toml" );
-        return;
-    }
-
-    for ( auto const& [ entity, saved ] : m_Frozen )
-    {
-        if ( auto velocity = registry.GetComponent<Velocity>(entity) ) velocity.Value().get() = saved;
-    }
-    m_Frozen.clear();
-    m_SceneManager.RequestUnloadAdditive( "assets/pause.toml" );
 }
 
 void SceneDemoState::WrapAroundScreen()
@@ -116,16 +91,17 @@ void SceneDemoState::SaveSceneSnapshot() const
 std::optional<asge::game::state::Transition<int>>
 SceneDemoState::Update([[maybe_unused]] float inDeltaTime, asge::input::InputState const& inInput)
 {
-    // Esc toggles the pause overlay. It is an additive scene, so the level
-    // stays live underneath; freezing it is just zeroing its velocities.
-    if ( inInput.IsKeyPressed(asge::input::Keycode::ESCAPE) ) TogglePause();
+    // Esc pushes the pause state, which freezes this level (PausesBelow) while
+    // its own overlay scene keeps running.
+    if ( inInput.IsKeyPressed(asge::input::Keycode::ESCAPE) )
+        return asge::game::state::Transition<int>{ 1, asge::game::state::TransitionKind::Push };
 
-    if ( !m_Paused ) UpdatePlayerVelocity(inInput);
+    UpdatePlayerVelocity(inInput);
     WrapAroundScreen();
 
     // Edge-triggered -- IsKeyPressed, not IsKeyDown, so one tap saves once
     // instead of once per frame the key happens to be held.
-    if ( !m_Paused && inInput.IsKeyPressed(asge::input::Keycode::P) ) SaveSceneSnapshot();
+    if ( inInput.IsKeyPressed(asge::input::Keycode::P) ) SaveSceneSnapshot();
 
     // L requests a swap to the second scene file, alternating back and
     // forth on repeated presses. RequestLoad() only *queues* it -- the
@@ -133,7 +109,7 @@ SceneDemoState::Update([[maybe_unused]] float inDeltaTime, asge::input::InputSta
     // WrapAroundScreen is done iterating this frame's active entities. Doing the swap immediately from inside this
     // Update() would risk mutating the very entity list those two just
     // iterated.
-    if ( !m_Paused && inInput.IsKeyPressed(asge::input::Keycode::L) )
+    if ( inInput.IsKeyPressed(asge::input::Keycode::L) )
     {
         auto const& currentPath = m_SceneManager.CurrentScenePath();
         bool const onAlt = currentPath.has_value() && *currentPath == "assets/scene_alt.toml";
@@ -160,6 +136,38 @@ void SceneDemoState::OnSystemEvent([[maybe_unused]] asge::event::SystemEvent con
     // from polling InputState in Update() instead (see input_demo).
 }
 
+PauseState::PauseState( asge::game::scene::SceneManager& inSceneManager )
+: m_SceneManager(inSceneManager)
+{
+}
+
+std::optional<asge::game::state::Transition<int>>
+PauseState::Update([[maybe_unused]] float inDeltaTime, asge::input::InputState const& inInput)
+{
+    if ( inInput.IsKeyPressed(asge::input::Keycode::ESCAPE) )
+        return asge::game::state::Transition<int>{ 0, asge::game::state::TransitionKind::Pop };
+    return std::nullopt;
+}
+
+void PauseState::Render([[maybe_unused]] asge::video::IRenderer& inRenderer) {}
+
+void PauseState::OnSystemEvent([[maybe_unused]] asge::event::SystemEvent const& inSysEvent) {}
+
+void PauseState::OnEnter()
+{
+    if ( auto result = m_SceneManager.LoadSceneAdditive( kPauseScene ); !result ) result.LogError();
+}
+
+void PauseState::OnExit()
+{
+    m_SceneManager.UnloadAdditiveScene( kPauseScene );
+}
+
+asge::str::String PauseState::SceneId() const
+{
+    return kPauseScene;
+}
+
 SceneDemoGame::SceneDemoGame(asge::video::IRenderer& inRenderer, asge::audio::AudioDevice& inAudioDev)
 : Game(inRenderer, inAudioDev)
 {
@@ -176,7 +184,8 @@ SceneDemoGame::SceneDemoGame(asge::video::IRenderer& inRenderer, asge::audio::Au
     SetInitialState(0);
 }
 
-std::unique_ptr<SceneDemoGame::StateType> SceneDemoGame::CreateState([[maybe_unused]] int inId)
+std::unique_ptr<SceneDemoGame::StateType> SceneDemoGame::CreateState( int inId )
 {
+    if ( inId == 1 ) return std::make_unique<PauseState>( m_SceneManager );
     return std::make_unique<SceneDemoState>( m_SceneManager, m_Assets );
 }

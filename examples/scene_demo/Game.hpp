@@ -4,7 +4,6 @@
 
 #include <memory>
 #include <string>
-#include <unordered_map>
 
 /**
  * @brief Loads its whole entity set from a hand-authored TOML scene file
@@ -18,9 +17,9 @@
  * (see input_demo) to drive the player entity (the scene's last one, by
  * convention — see scene.toml's own comments). P calls SceneManager::SaveScene
  * on the live, moved-around Registry — the other half of the round-trip —
- * and Esc pauses: assets/pause.toml, a dimmed overlay, is loaded additively
- * over the active scene (SceneManager::RequestLoadAdditive) while the level's
- * velocities are frozen; Esc again unloads it and resumes. L requests a
+ * and Esc pauses: it pushes PauseState, which loads assets/pause.toml, a
+ * dimmed overlay, additively over the active scene and freezes the level
+ * (IGameState::PausesBelow); Esc again pops it and resumes. L requests a
  * swap to a second scene file (assets/scene_alt.toml) via
  * SceneManager::RequestLoad, applied once per frame from a point nothing is
  * iterating the Registry, demonstrating on-the-fly scene swapping.
@@ -37,10 +36,6 @@ class SceneDemoState final : public asge::game::state::IGameState<int>
     asge::game::asset::AssetManager& m_Assets;
 
     asge::ecs::Entity m_Player{ asge::ecs::Entity::Null() };
-    bool m_Paused{ false };
-    std::unordered_map<asge::ecs::Entity, asge::game::components::Velocity> m_Frozen; // Velocities saved while paused
-
-    void TogglePause();
 
     void UpdatePlayerVelocity( asge::input::InputState const& inInput );
     void WrapAroundScreen();
@@ -56,6 +51,30 @@ public:
     void Render(asge::video::IRenderer& inRenderer) override;
     [[nodiscard]] asge::graphics::RGBA_Color ClearColor() const noexcept override { return { 15, 15, 20, 255 }; }
     void OnSystemEvent(asge::event::SystemEvent const& inSysEvent) override;
+};
+
+/**
+ * @brief Pushed over SceneDemoState on Esc: shows assets/pause.toml and freezes the level below.
+ *
+ * Owns the pause scene (it keeps running while the level is frozen), loads it
+ * additively on entry and unloads it on exit. Esc pops it.
+ */
+class PauseState final : public asge::game::state::IGameState<int>
+{
+    asge::game::scene::SceneManager& m_SceneManager;
+
+public:
+    explicit PauseState( asge::game::scene::SceneManager& inSceneManager );
+
+    [[nodiscard]] std::optional<asge::game::state::Transition<int>>
+    Update(float inDeltaTime, asge::input::InputState const& inInput) override;
+    void Render(asge::video::IRenderer& inRenderer) override;
+    void OnSystemEvent(asge::event::SystemEvent const& inSysEvent) override;
+    void OnEnter() override;
+    void OnExit() override;
+    [[nodiscard]] bool PausesBelow() const noexcept override { return true; }
+    [[nodiscard]] bool RendersBelow() const noexcept override { return true; }
+    [[nodiscard]] asge::str::String SceneId() const override;
 };
 
 class SceneDemoGame final : public asge::game::Game<int>
