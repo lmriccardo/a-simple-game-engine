@@ -66,6 +66,15 @@ asge::BoolResult SaveProject(
     }
     if ( !additivePaths.empty() ) builder.SetArray( "AdditiveScenes", additivePaths );
 
+    std::vector<std::string> overlayPaths, layerPaths;
+    for ( auto const& scene : inProject.m_Scenes )
+    {
+        if ( scene.m_Kind == SceneKind::Overlay ) overlayPaths.push_back( PortablePath( scene.m_Path, projectDir ) );
+        if ( scene.m_Kind == SceneKind::Layer )   layerPaths.push_back( PortablePath( scene.m_Path, projectDir ) );
+    }
+    if ( !overlayPaths.empty() ) builder.SetArray( "OverlayScenes", overlayPaths );
+    if ( !layerPaths.empty() )   builder.SetArray( "LayerScenes", layerPaths );
+
     auto viewTable = builder.Table( "View" );
     viewTable.Set( "GridSpacing", inGridSpacing );
     viewTable.Set( "TargetWidth", inTargetWidth );
@@ -128,8 +137,15 @@ asge::BoolResult LoadProject(
     {
         bool const additive = std::find( projectData.m_AdditiveScenes.begin(), projectData.m_AdditiveScenes.end(), path )
                             != projectData.m_AdditiveScenes.end();
+        auto const listed = []( auto const& inList, auto const& inPath )
+        {
+            return std::find( inList.begin(), inList.end(), inPath ) != inList.end();
+        };
+        auto const kind = listed( projectData.m_OverlayScenes, path ) ? SceneKind::Overlay
+                        : listed( projectData.m_LayerScenes, path )   ? SceneKind::Layer
+                                                                      : SceneKind::Screen;
         outProject.m_Scenes.push_back( ProjectScene{
-            path.stem().string(), path, false, path == projectData.m_MainScene, additive } );
+            path.stem().string(), path, false, path == projectData.m_MainScene, additive, kind } );
     }
 
     if ( doc.HasTable( "View" ) )

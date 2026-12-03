@@ -619,7 +619,7 @@ CppProjectInput CppInputFor( Project const& inProject, asge::filesystem::Virtual
 {
     CppProjectInput input;
     input.m_ProjectFile = inProject.m_FilePath;
-    for ( auto const& scene : inProject.m_Scenes ) input.m_Scenes.push_back( { scene.m_Name, scene.m_Path } );
+    for ( auto const& scene : inProject.m_Scenes ) input.m_Scenes.push_back( { scene.m_Name, scene.m_Path, scene.m_Kind } );
     for ( auto const& mount : inVfs.ListMounts() ) input.m_MountDirs.push_back( mount.m_RealDirectory );
     return input;
 }
@@ -634,7 +634,7 @@ void SyncCppProject( Project const& inProject, asge::filesystem::VirtualFileSyst
 
 bool CreateSceneInProject(
     Project& inOutProject, std::string const& inName,
-    asge::game::scene::SceneManager& inSceneManager ) noexcept
+    asge::game::scene::SceneManager& inSceneManager, SceneKind inKind = SceneKind::Screen ) noexcept
 {
     if ( inOutProject.m_ActiveSceneIndex >= 0
       && inOutProject.m_ActiveSceneIndex < static_cast<int>( inOutProject.m_Scenes.size() ) )
@@ -648,7 +648,7 @@ bool CreateSceneInProject(
     }
 
     auto const newPath = inOutProject.m_FilePath.parent_path() / ( inName + ".asgescene" );
-    inOutProject.m_Scenes.push_back( ProjectScene{ inName, newPath, false } );
+    inOutProject.m_Scenes.push_back( ProjectScene{ inName, newPath, false, false, false, inKind } );
     inOutProject.m_ActiveSceneIndex = static_cast<int>( inOutProject.m_Scenes.size() ) - 1;
 
     inSceneManager.UnloadScene();
@@ -819,6 +819,7 @@ int main(int, char**)
     // drawn, not just the frame the modal opens, so this can't be a local
     // recomputed only on open the way the char buffer's reset is.
     char createSceneNameBuf[128] = "";
+    SceneKind createSceneKind = SceneKind::Screen;
     std::string createScenePlaceholder;
 
     // Phase 16: Create UI Element modal's own draft fields -- reset by
@@ -1769,14 +1770,26 @@ int main(int, char**)
                     auto& activeScene = currentProject->m_Scenes[currentProject->m_ActiveSceneIndex];
                     ImGui::TextDisabled("%zu entities", sceneManager.ActiveEntities().size());
                     if (ImGui::MenuItem("Rename Scene...")) openRenameSceneModal = true;
-                    if (ImGui::MenuItem("Set Main Scene", nullptr, activeScene.m_IsMain, !activeScene.m_IsMain))
+                    if (ImGui::BeginMenu("Kind"))
+                    {
+                        for (auto const kind : { SceneKind::Screen, SceneKind::Overlay, SceneKind::Layer })
+                        {
+                            bool const keepsMain = kind == SceneKind::Screen || !activeScene.m_IsMain; // the main scene stays a screen
+                            if (!ImGui::MenuItem(SceneKindName(kind), SceneKindHint(kind), activeScene.m_Kind == kind, keepsMain)) continue;
+                            activeScene.m_Kind = kind;
+                            saveProjectNow();
+                            SyncCppProject(*currentProject, vfs);
+                        }
+                        ImGui::EndMenu();
+                    }
+                    if (ImGui::MenuItem("Set Main Scene", nullptr, activeScene.m_IsMain, !activeScene.m_IsMain && activeScene.m_Kind == SceneKind::Screen))
                     {
                         for (auto& scene : currentProject->m_Scenes) scene.m_IsMain = false;
                         activeScene.m_IsMain = true;
                     }
                     if (ImGui::MenuItem("Delete Scene...")) openDeleteSceneModal = true;
 
-                    // Loaded live over the active scene (e.g. a pause overlay), read-only here.
+                    // Previewed live over the active scene (any kind), read-only here; not saved as part of the kind.
                     if (ImGui::BeginMenu("Additive Scenes", currentProject->m_Scenes.size() > 1))
                     {
                         for (std::size_t i = 0; i < currentProject->m_Scenes.size(); ++i)
@@ -1944,6 +1957,7 @@ int main(int, char**)
         if (openCreateSceneModal && currentProject)
         {
             createSceneNameBuf[0] = '\0';
+            createSceneKind = SceneKind::Screen;
             createScenePlaceholder = "Scene #" + std::to_string(currentProject->m_Scenes.size());
             ImGui::OpenPopup("Create a Scene");
         }
@@ -2225,11 +2239,18 @@ int main(int, char**)
             {
                 ImGui::InputTextWithHint(
                     "Scene Name", createScenePlaceholder.c_str(), createSceneNameBuf, sizeof(createSceneNameBuf));
+                ImGui::SeparatorText("Kind");
+                for (auto const kind : { SceneKind::Screen, SceneKind::Overlay, SceneKind::Layer })
+                {
+                    if (ImGui::RadioButton(SceneKindName(kind), createSceneKind == kind)) createSceneKind = kind;
+                    ImGui::SameLine();
+                    ImGui::TextDisabled("%s", SceneKindHint(kind));
+                }
                 if (ImGui::Button("Create"))
                 {
                     std::string const name =
                         createSceneNameBuf[0] != '\0' ? std::string(createSceneNameBuf) : createScenePlaceholder;
-                    CreateSceneInProject(*currentProject, name, sceneManager);
+                    CreateSceneInProject(*currentProject, name, sceneManager, createSceneKind);
                     SyncCppProject(*currentProject, vfs);
                     selectedEntity = asge::ecs::Entity::Null();
                     ResetEntityDisplayIds();

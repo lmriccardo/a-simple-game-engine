@@ -48,6 +48,14 @@ protected:
         return input;
     }
 
+    CppProjectInput InputKinds(std::vector<std::pair<std::string, SceneKind>> const& inScenes) const
+    {
+        CppProjectInput input = Input(std::vector<std::string>{});
+        for (auto const& [name, kind] : inScenes)
+            input.m_Scenes.push_back({ name, m_Root / "scenes" / (name + ".asgescene"), kind });
+        return input;
+    }
+
     fs::path Code() const { return m_Root / "code"; }
 };
 
@@ -314,6 +322,85 @@ TEST_F(CppProjectTest, Update_DoesNotTouchCMakeListsOrMain)
     ASSERT_TRUE(UpdateCppProject(Input({ "Main" })).IsOk());
 
     EXPECT_EQ(ReadAll(Code() / "CMakeLists.txt"), "# edited");
+}
+
+// ─── Scene kinds ─────────────────────────────────────────────────────────────
+
+TEST_F(CppProjectTest, Create_SceneStateHeaderDeclaresTheOverlayAndLayerBases)
+{
+    ASSERT_TRUE(CreateCppProject(Input({ "Main" }), "C:/dev/asge").IsOk());
+
+    auto const base = ReadAll(Code() / "SceneState.hpp");
+    for (auto const* member : { "class SceneAccess", "class OverlayState : public SceneState", "class SceneLayer : protected SceneAccess",
+                                "LoadSceneAdditiveFromFile(", "UnloadAdditiveScene(", "bool PausesBelow() const noexcept override",
+                                "asge::str::String SceneId() const override", "void Load()", "void Unload()" })
+    {
+        EXPECT_NE(base.find(member), std::string::npos) << member;
+    }
+}
+
+TEST_F(CppProjectTest, Create_Overlay_GetsAStateOnTheOverlayBaseAndAStateIdEntry)
+{
+    ASSERT_TRUE(CreateCppProject(InputKinds({
+        { "Main", SceneKind::Screen }, { "Pause", SceneKind::Overlay } }), "C:/dev/asge").IsOk());
+
+    auto const header = ReadAll(Code() / "states" / "PauseState.hpp");
+    EXPECT_NE(header.find("class PauseState final : public OverlayState"), std::string::npos);
+    EXPECT_NE(header.find("using OverlayState::OverlayState;"), std::string::npos);
+    EXPECT_NE(ReadAll(Code() / "StateId.hpp").find("    Pause,\n"), std::string::npos);
+    EXPECT_NE(ReadAll(Code() / "Game.cpp").find("case StateId::Pause:"), std::string::npos);
+}
+
+TEST_F(CppProjectTest, Create_Screen_StaysOnTheSceneStateBase)
+{
+    ASSERT_TRUE(CreateCppProject(Input({ "Main" }), "C:/dev/asge").IsOk());
+
+    EXPECT_NE(ReadAll(Code() / "states" / "MainState.hpp").find("class MainState final : public SceneState"), std::string::npos);
+}
+
+TEST_F(CppProjectTest, Create_Layer_GetsAControllerAndNoStateOrStateIdEntry)
+{
+    ASSERT_TRUE(CreateCppProject(InputKinds({
+        { "Main", SceneKind::Screen }, { "Hud", SceneKind::Layer } }), "C:/dev/asge").IsOk());
+
+    auto const header = ReadAll(Code() / "states" / "HudLayer.hpp");
+    EXPECT_NE(header.find("class HudLayer final : public SceneLayer"), std::string::npos);
+    EXPECT_NE(header.find("SceneLayer( std::move( inOwner ), \"Hud\" )"), std::string::npos);
+    EXPECT_TRUE(fs::exists(Code() / "states" / "HudLayer.cpp"));
+    EXPECT_FALSE(fs::exists(Code() / "states" / "HudState.hpp"));
+
+    EXPECT_EQ(ReadAll(Code() / "StateId.hpp").find("Hud"), std::string::npos);
+    auto const game = ReadAll(Code() / "Game.cpp");
+    EXPECT_EQ(game.find("Hud"), std::string::npos);
+    EXPECT_NE(game.find("std::array<std::string_view, 1>"), std::string::npos); // only Main has a state
+}
+
+TEST_F(CppProjectTest, Create_LayerBetweenStates_KeepsStateIdAndStemOrderAligned)
+{
+    ASSERT_TRUE(CreateCppProject(InputKinds({
+        { "Main", SceneKind::Screen }, { "Hud", SceneKind::Layer }, { "Pause", SceneKind::Overlay } }), "C:/dev/asge").IsOk());
+
+    auto const game = ReadAll(Code() / "Game.cpp");
+    EXPECT_NE(game.find("std::array<std::string_view, 2>"), std::string::npos);
+    EXPECT_NE(game.find("case StateId::Pause: return std::make_unique<PauseState>( MakeContext( kSceneStems[1] ) );"), std::string::npos);
+}
+
+TEST_F(CppProjectTest, Create_GameHandsEveryStateTheProjectSceneList)
+{
+    ASSERT_TRUE(CreateCppProject(Input({ "Main" }), "C:/dev/asge").IsOk());
+
+    EXPECT_NE(ReadAll(Code() / "Game.cpp").find("scenePath, GetProject().m_Scenes }"), std::string::npos);
+}
+
+TEST_F(CppProjectTest, Update_NewLayerScene_GetsAControllerFile)
+{
+    ASSERT_TRUE(CreateCppProject(Input({ "Main" }), "C:/dev/asge").IsOk());
+
+    ASSERT_TRUE(UpdateCppProject(InputKinds({
+        { "Main", SceneKind::Screen }, { "Hud", SceneKind::Layer } })).IsOk());
+
+    EXPECT_TRUE(fs::exists(Code() / "states" / "HudLayer.cpp"));
+    EXPECT_EQ(ReadAll(Code() / "StateId.hpp").find("Hud"), std::string::npos);
 }
 
 }
