@@ -651,6 +651,9 @@ bool CreateSceneInProject(
     inOutProject.m_Scenes.push_back( ProjectScene{ inName, newPath, false, false, false, inKind } );
     inOutProject.m_ActiveSceneIndex = static_cast<int>( inOutProject.m_Scenes.size() ) - 1;
 
+    // UnloadScene destroys the old scene's entities, so its groups would keep dead handles; drop
+    // them, and switching back reads the groups stored beside the scene file.
+    if ( auto const previous = inSceneManager.CurrentScenePath() ) GroupsFor( *previous ).clear();
     inSceneManager.UnloadScene();
     inSceneManager.RenameActiveScene( newPath.string() );
     GroupsFor( newPath.string() ).clear();
