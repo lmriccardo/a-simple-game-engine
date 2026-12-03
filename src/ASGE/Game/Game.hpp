@@ -12,6 +12,7 @@
 
 #include "Assets/AssetManager.hpp"
 #include "Project/Project.hpp"
+#include "Resources/FrozenScenes.hpp"
 #include "Resources/HitEntry.hpp"
 #include "Scene/SceneManager.hpp"
 #include "States/GameStateStack.hpp"
@@ -144,6 +145,28 @@ private:
         }
     }
 
+    /**
+     * @brief Rewrites the FrozenScenes resource from the state stack.
+     *
+     * Every live scene except the topmost pausing state's own, or none when no
+     * state pauses. Runs every frame, so loads, switches and restores are covered.
+     */
+    void RefreshFrozenScenes()
+    {
+        auto resource = m_SceneManager.GetRegistry().GetResource<resources::FrozenScenes>();
+        if ( !resource ) return;
+
+        auto& scenes = resource.Value().get().m_Scenes;
+        scenes.clear();
+
+        auto const owner = m_States.PausingScene();
+        if ( !owner ) return;
+
+        auto const add = [&]( str::String const& inScene ) { if ( inScene != *owner ) scenes.push_back( inScene ); };
+        if ( auto const& current = m_SceneManager.CurrentScenePath() ) add( *current );
+        for ( auto const& scene : m_SceneManager.AdditiveScenes() ) add( scene );
+    }
+
 protected:
     /**
      * @brief Constructs the state for inId.
@@ -184,6 +207,7 @@ public:
     : m_Renderer( inRenderer ), m_AudioDev( inAudioDev )
     {
         m_SceneManager.GetRegistry().SetResource( resources::UIHitList{} ); // opts the scene into UI hover/click detection
+        m_SceneManager.GetRegistry().SetResource( resources::FrozenScenes{} );
     }
 
     /**
@@ -277,6 +301,8 @@ public:
 
         if ( auto transition = m_States.Update( inDeltaTime, inInput ) )
             ApplyTransition( *transition );
+
+        RefreshFrozenScenes();
 
         auto& registry = m_SceneManager.GetRegistry();
         

@@ -7,6 +7,7 @@ add_executable(ASGE_GameTests
     UISystemTests.cpp
     GameStateStackTests.cpp
     GameTests.cpp
+    FrozenScenesTests.cpp
     ProjectTests.cpp
 )
 

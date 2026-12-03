@@ -2,6 +2,7 @@
 
 #include <gtest/gtest.h>
 
+#include <string>
 #include <vector>
 
 namespace
@@ -24,6 +25,8 @@ public:
     int  m_EventCount{0};
     bool m_BlocksUpdateBelow{true};
     bool m_RendersBelow{false};
+    bool m_PausesBelow{false};
+    std::string m_SceneId;
     std::optional<Transition<int>> m_NextTransition{};
     std::vector<int>*              m_RenderOrder{nullptr}; // shared log; m_Id appended on Render()
 
@@ -46,6 +49,8 @@ public:
 
     [[nodiscard]] bool BlocksUpdateBelow() const noexcept override { return m_BlocksUpdateBelow; }
     [[nodiscard]] bool RendersBelow()      const noexcept override { return m_RendersBelow; }
+    [[nodiscard]] bool PausesBelow()       const noexcept override { return m_PausesBelow; }
+    [[nodiscard]] asge::str::String SceneId() const override { return m_SceneId; }
 };
 
 class NullRenderer final : public asge::video::IRenderer
@@ -272,6 +277,53 @@ TEST_F(GameStateStackTest, OnSystemEvent_EmptyStack_IsNoOp)
 {
     m_Stack.OnSystemEvent(asge::event::SystemEvent{});
     SUCCEED();
+}
+
+// ─── PausingScene ────────────────────────────────────────────────────────────
+
+TEST_F(GameStateStackTest, PausingScene_NoPausingState_IsNullopt)
+{
+    m_Stack.PushRaw(&m_A);
+
+    EXPECT_FALSE(m_Stack.PausingScene().has_value());
+}
+
+TEST_F(GameStateStackTest, PausingScene_ReturnsTheSceneOfThePausingState)
+{
+    MockGameState level, pause;
+    pause.m_PausesBelow = true;
+    pause.m_SceneId = "ui/pause";
+    m_Stack.PushRaw(&level);
+    m_Stack.PushRaw(&pause);
+
+    ASSERT_TRUE(m_Stack.PausingScene().has_value());
+    EXPECT_EQ(*m_Stack.PausingScene(), "ui/pause");
+}
+
+TEST_F(GameStateStackTest, PausingScene_TopmostPausingStateWins)
+{
+    MockGameState level, pause, dialog;
+    pause.m_PausesBelow = true;
+    pause.m_SceneId = "ui/pause";
+    dialog.m_PausesBelow = true;
+    dialog.m_SceneId = "ui/dialog";
+    m_Stack.PushRaw(&level);
+    m_Stack.PushRaw(&pause);
+    m_Stack.PushRaw(&dialog);
+
+    EXPECT_EQ(*m_Stack.PausingScene(), "ui/dialog");
+}
+
+TEST_F(GameStateStackTest, PausingScene_NonPausingTopStillSeesThePausingStateBelow)
+{
+    MockGameState level, pause, hud;
+    pause.m_PausesBelow = true;
+    pause.m_SceneId = "ui/pause";
+    m_Stack.PushRaw(&level);
+    m_Stack.PushRaw(&pause);
+    m_Stack.PushRaw(&hud);
+
+    EXPECT_EQ(*m_Stack.PausingScene(), "ui/pause");
 }
 
 }

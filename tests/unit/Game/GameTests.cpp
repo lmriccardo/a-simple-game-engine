@@ -29,6 +29,8 @@ public:
     int  m_ExitCount{0};
     int  m_EventCount{0};
     bool m_BlocksUpdateBelow{true};
+    bool m_PausesBelow{false};
+    std::string m_SceneId;
     std::optional<Transition<int>> m_NextTransition{};
     std::vector<int>*              m_RenderOrder{nullptr};
 
@@ -57,6 +59,8 @@ public:
     void OnExit()  override { ++m_ExitCount; }
 
     [[nodiscard]] bool BlocksUpdateBelow() const noexcept override { return m_BlocksUpdateBelow; }
+    [[nodiscard]] bool PausesBelow()       const noexcept override { return m_PausesBelow; }
+    [[nodiscard]] asge::str::String SceneId() const override { return m_SceneId; }
 };
 
 class NullRenderer final : public asge::video::IRenderer
@@ -409,6 +413,76 @@ TEST_F(GameProjectTest, LoadProject_AdditiveScenes_LoadLiveNextToTheMainScene)
     EXPECT_EQ(m_Game.m_SceneManager.ActiveEntities().size(), 1u);
     EXPECT_EQ(m_Game.m_SceneManager.AdditiveScenes().size(), 1u);
     EXPECT_EQ(m_Game.m_SceneManager.GetRegistry().AllEntities().size(), 2u);
+}
+
+// A scene with one entity moving right at 10 units/s.
+void WriteMovingScene(std::filesystem::path const& inPath)
+{
+    asge::ecs::Registry seed;
+    auto entity = seed.CreateEntity();
+    ASSERT_TRUE(entity.IsOk());
+    ASSERT_TRUE(seed.AddComponent(entity.Value(), asge::game::components::Transform{}).IsOk());
+    ASSERT_TRUE(seed.AddComponent(entity.Value(), asge::game::components::Velocity{ 10.0f, 0.0f }).IsOk());
+    asge::filesystem::VirtualFileSystem vfs;
+    ASSERT_TRUE(asge::game::scene::SceneSerializer{ vfs }.Save(seed, inPath).IsOk());
+}
+
+TEST_F(GameProjectTest, Update_PausingState_FreezesTheScenesBelowAndKeepsItsOwnRunning)
+{
+    WriteMovingScene(m_Root / "first.asgescene");
+    WriteMovingScene(m_Root / "pause.asgescene");
+    ASSERT_TRUE(m_Game.LoadProject(WriteProject({ "first.asgescene" }, {}, { "pause.asgescene" })).IsOk());
+
+    auto& scenes = m_Game.m_SceneManager;
+    auto const levelId = *scenes.CurrentScenePath();
+    auto const pauseId = scenes.AdditiveScenes().front();
+    auto const xOf = [&](std::string const& inScene)
+    {
+        auto const entity = scenes.EntitiesInScene(inScene).front();
+        return scenes.GetRegistry().GetComponent<asge::game::components::Transform>(entity)
+            .Value().get().m_LocalCoordinates.x();
+    };
+
+    m_Game.SetInitialState(0);
+    m_Game.m_Created[0]->m_NextTransition = Transition<int>{ 1, TransitionKind::Push };
+    m_Game.Update(1.0f, m_Input);               // pushes the pause state; nothing pauses yet
+    m_Game.m_Created[0]->m_NextTransition.reset();
+    m_Game.m_Created[1]->m_PausesBelow = true;
+    m_Game.m_Created[1]->m_SceneId = pauseId;
+
+    float const levelBefore = xOf(levelId);
+    float const pauseBefore = xOf(pauseId);
+    m_Game.Update(1.0f, m_Input);
+
+    EXPECT_FLOAT_EQ(xOf(levelId), levelBefore);        // frozen
+    EXPECT_FLOAT_EQ(xOf(pauseId), pauseBefore + 10.0f); // the pausing state's own scene keeps moving
+}
+
+TEST_F(GameProjectTest, Update_PoppingThePausingState_UnfreezesTheLevel)
+{
+    WriteMovingScene(m_Root / "first.asgescene");
+    ASSERT_TRUE(m_Game.LoadProject(WriteProject({ "first.asgescene" })).IsOk());
+
+    auto& scenes = m_Game.m_SceneManager;
+    auto const entity = scenes.EntitiesInScene(*scenes.CurrentScenePath()).front();
+    auto const xOf = [&]
+    {
+        return scenes.GetRegistry().GetComponent<asge::game::components::Transform>(entity)
+            .Value().get().m_LocalCoordinates.x();
+    };
+
+    m_Game.SetInitialState(0);
+    m_Game.m_Created[0]->m_NextTransition = Transition<int>{ 1, TransitionKind::Push };
+    m_Game.Update(1.0f, m_Input);
+    m_Game.m_Created[0]->m_NextTransition.reset();
+    m_Game.m_Created[1]->m_PausesBelow = true; // owns no scene: every live scene is frozen
+    m_Game.Update(1.0f, m_Input);
+    float const frozenAt = xOf();
+
+    m_Game.m_Created[1]->m_NextTransition = Transition<int>{ 0, TransitionKind::Pop };
+    m_Game.Update(1.0f, m_Input);
+
+    EXPECT_FLOAT_EQ(xOf(), frozenAt + 10.0f); // resumes from the same velocity
 }
 
 TEST_F(GameProjectTest, LoadProject_MissingMountDirectory_IsSkippedNotFatal)

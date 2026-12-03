@@ -9,6 +9,7 @@
 #include <ASGE/Game/Components/PathFollow.hpp>
 #include <ASGE/Game/Components/Velocity.hpp>
 #include <ASGE/Game/Events.hpp>
+#include <ASGE/Game/Resources/FrozenScenes.hpp>
 
 namespace
 {
@@ -155,7 +156,7 @@ void asge::game::systems::AnimatorSystem(ecs::Registry &inRegistry, float inDelt
     {
         auto& animator = a.get();
         auto& sprite = s.get();
-        if ( !animator.m_ClipSet ) continue;
+        if ( !animator.m_ClipSet || resources::IsFrozen( inRegistry, e ) ) continue;
         UpdateHeading( inRegistry, e, animator );
         
         auto const& set         = animator.m_ClipSet->Get();

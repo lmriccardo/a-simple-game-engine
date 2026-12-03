@@ -1,6 +1,7 @@
 #pragma once
 
 #include <optional>
+#include <ASGE/Core/Strings.hpp>
 #include <ASGE/Core/Graphics/Color.hpp>
 #include <ASGE/Input/InputState.hpp>
 #include <ASGE/Video/Graphics/Renderer.hpp>
@@ -111,6 +112,23 @@ public:
      * False by default.
      */
     [[nodiscard]] virtual bool RendersBelow()      const noexcept { return false; }
+
+    /**
+     * @brief True if the scenes below this state should be frozen while it is on the stack.
+     *
+     * While true, Game skips every entity of the scenes other than SceneId()
+     * in the gameplay systems (movement, gravity, path following, collision,
+     * audio, animation); UI and rendering keep running. False by default.
+     */
+    [[nodiscard]] virtual bool PausesBelow()       const noexcept { return false; }
+
+    /**
+     * @brief Id of the scene this state owns, left running when it pauses the ones below.
+     *
+     * Must equal the id its entities are stamped with when loaded. Empty by
+     * default: the state owns no scene, so every live scene is frozen.
+     */
+    [[nodiscard]] virtual str::String SceneId()    const { return {}; }
 };
 
 }
