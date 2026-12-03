@@ -86,6 +86,34 @@ TEST_F(ProjectTest, LoadProjectFile_NoScenesOrMounts_YieldsEmptyLists)
     EXPECT_TRUE(result.Value().m_Scenes.empty());
 }
 
+TEST_F(ProjectTest, LoadProjectFile_OverlayAndLayerScenes_ResolveAgainstTheProjectFolder)
+{
+    asge::formats::toml::TOMLBuilder builder;
+    builder.SetArray("Scenes", std::vector<std::string>{ "a.asgescene", "pause.asgescene", "hud.asgescene" });
+    builder.SetArray("OverlayScenes", std::vector<std::string>{ "pause.asgescene" });
+    builder.SetArray("LayerScenes", std::vector<std::string>{ "hud.asgescene" });
+    ASSERT_TRUE(builder.SaveToFile(m_File).IsOk());
+
+    auto result = LoadProjectFile(m_File);
+
+    ASSERT_TRUE(result.IsOk());
+    ASSERT_EQ(result.Value().m_OverlayScenes.size(), 1u);
+    EXPECT_EQ(result.Value().m_OverlayScenes[0], (m_Root / "pause.asgescene").lexically_normal());
+    ASSERT_EQ(result.Value().m_LayerScenes.size(), 1u);
+    EXPECT_EQ(result.Value().m_LayerScenes[0], (m_Root / "hud.asgescene").lexically_normal());
+}
+
+TEST_F(ProjectTest, LoadProjectFile_NoKindLists_LeavesEveryKindListEmpty)
+{
+    Write("assets", { "a.asgescene" });
+
+    auto result = LoadProjectFile(m_File);
+
+    ASSERT_TRUE(result.IsOk());
+    EXPECT_TRUE(result.Value().m_OverlayScenes.empty());
+    EXPECT_TRUE(result.Value().m_LayerScenes.empty());
+}
+
 TEST_F(ProjectTest, LoadProjectFile_MainScene_ResolvesAgainstTheProjectFolder)
 {
     Write("assets", { "a.asgescene", "b.asgescene" }, "b.asgescene");

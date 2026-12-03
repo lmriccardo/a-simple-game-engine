@@ -31,7 +31,9 @@ struct ProjectData
     std::vector<Mount>       m_Mounts;       // VFS bindings to mount, in file order
     std::vector<filesystem::Path> m_Scenes;    // in file order
     filesystem::Path         m_MainScene;      // the scene a game starts on; empty when the file names none
-    std::vector<filesystem::Path> m_AdditiveScenes; // scenes loaded additively over the main one, in file order
+    std::vector<filesystem::Path> m_AdditiveScenes; // scenes the editor previews live; a running game does not load them
+    std::vector<filesystem::Path> m_OverlayScenes;  // scenes of the Overlay kind (pushed over a screen), in file order
+    std::vector<filesystem::Path> m_LayerScenes;    // scenes of the Layer kind (loaded by their owner screen), in file order
     int                      m_TargetWidth = 0;  // game window size from [View]; 0 when the file sets none
     int                      m_TargetHeight = 0; // game window height from [View]; 0 when the file sets none
     int                      m_TargetFps = 0;    // game frame-rate cap from [View]; 0 when the file sets none

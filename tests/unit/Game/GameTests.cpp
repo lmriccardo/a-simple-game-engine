@@ -402,17 +402,19 @@ TEST_F(GameProjectTest, LoadProject_MainSceneSet_LoadsItInsteadOfTheFirst)
         .GetComponent<asge::game::components::Velocity>(active[0]).Value().get().m_DX, 9.0f);
 }
 
-TEST_F(GameProjectTest, LoadProject_AdditiveScenes_LoadLiveNextToTheMainScene)
+TEST_F(GameProjectTest, LoadProject_AdditiveScenes_AreNotLoadedAtStartup)
 {
     WriteScene(m_Root / "first.asgescene", 3.0f);
     WriteScene(m_Root / "pause.asgescene", 7.0f);
     auto const project = WriteProject({ "first.asgescene" }, {}, { "pause.asgescene", "missing.asgescene" });
 
-    ASSERT_TRUE(m_Game.LoadProject(project).IsOk()); // the missing one is logged and skipped
+    ASSERT_TRUE(m_Game.LoadProject(project).IsOk());
 
+    // The list is the editor's live preview; the state or controller that owns an
+    // overlay or layer scene loads it, not the project.
     EXPECT_EQ(m_Game.m_SceneManager.ActiveEntities().size(), 1u);
-    EXPECT_EQ(m_Game.m_SceneManager.AdditiveScenes().size(), 1u);
-    EXPECT_EQ(m_Game.m_SceneManager.GetRegistry().AllEntities().size(), 2u);
+    EXPECT_TRUE(m_Game.m_SceneManager.AdditiveScenes().empty());
+    EXPECT_EQ(m_Game.m_SceneManager.GetRegistry().AllEntities().size(), 1u);
 }
 
 // A scene with one entity moving right at 10 units/s.
@@ -431,7 +433,8 @@ TEST_F(GameProjectTest, Update_PausingState_FreezesTheScenesBelowAndKeepsItsOwnR
 {
     WriteMovingScene(m_Root / "first.asgescene");
     WriteMovingScene(m_Root / "pause.asgescene");
-    ASSERT_TRUE(m_Game.LoadProject(WriteProject({ "first.asgescene" }, {}, { "pause.asgescene" })).IsOk());
+    ASSERT_TRUE(m_Game.LoadProject(WriteProject({ "first.asgescene" })).IsOk());
+    ASSERT_TRUE(m_Game.m_SceneManager.LoadSceneAdditiveFromFile(m_Root / "pause.asgescene").IsOk());
 
     auto& scenes = m_Game.m_SceneManager;
     auto const levelId = *scenes.CurrentScenePath();
