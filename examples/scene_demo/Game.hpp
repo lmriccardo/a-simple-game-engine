@@ -61,7 +61,7 @@ public:
  */
 class PauseState final : public asge::game::state::IGameState<int>
 {
-    asge::game::scene::SceneManager& m_SceneManager;
+    asge::game::scene::SceneManager& m_SceneManager; // loads and unloads the pause scene
 
 public:
     explicit PauseState( asge::game::scene::SceneManager& inSceneManager );

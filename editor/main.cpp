@@ -476,12 +476,16 @@ void LoadActiveScreenLayers(
 }
 
 /**
- * @brief Destroys every live layer preview; each screen's attached layers are untouched.
+ * @brief Destroys every live layer preview and drops its in-memory groups; each screen's attached layers are untouched.
  */
 void UnloadAdditiveScenes( Project& ioProject, asge::game::scene::SceneManager& inSceneManager ) noexcept
 {
     auto const live = inSceneManager.AdditiveScenes(); // a copy, since each unload edits the original
-    for ( auto const& path : live ) inSceneManager.UnloadAdditiveScene( path );
+    for ( auto const& path : live )
+    {
+        inSceneManager.UnloadAdditiveScene( path );
+        GroupsFor( path ).clear(); // their handles may predate a snapshot restore; activating the scene re-reads the groups file
+    }
     for ( auto& scene : ioProject.m_Scenes ) scene.m_Additive = false;
 }
 

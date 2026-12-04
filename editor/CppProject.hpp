@@ -16,7 +16,7 @@ struct CppScene
 {
     std::string           m_Name;
     std::filesystem::path m_Path;
-    SceneKind             m_Kind = SceneKind::Screen;
+    SceneKind             m_Kind = SceneKind::Screen; // screen, overlay or layer
     std::vector<std::string> m_Layers; // screens only: names of the layer scenes it shows
 };
 
