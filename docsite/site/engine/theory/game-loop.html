@@ -184,11 +184,91 @@ void Update()
 }</code></pre>
 </div>
 
+<h2 id="building-your-own-game">Building your own game</h2>
+<p>A game made with ASGE is a small program of your own that plugs three things into the engine: a <em>state id</em> enum,
+one <code>IGameState</code> per screen, and a <code>Game</code> subclass that turns an id into a state. The engine owns the
+loop, the systems and the scene manager; your code only decides which screen is showing and what it does each frame.</p>
+<div class="code-card">
+  <div class="code-card-head"><span>main.cpp</span><button class="copy-btn" data-copy>Copy</button></div>
+  <pre><code class="language-cpp">enum class StateId { Menu, Level };                      // one id per screen
+
+class LevelState final : public asge::game::state::IGameState&lt;StateId&gt;
+{
+public:
+    void OnEnter() override {}                               // load the scene, connect callbacks
+    std::optional&lt;asge::game::state::Transition&lt;StateId&gt;&gt;
+    Update( float inDt, asge::input::InputState const&amp; inInput ) override { return std::nullopt; }
+    void Render( asge::video::IRenderer&amp; ) override {}
+    void OnSystemEvent( asge::event::SystemEvent const&amp; ) override {}
+};
+
+class MyGame final : public asge::game::Game&lt;StateId&gt;
+{
+public:
+    MyGame( asge::video::IRenderer&amp; inRenderer, asge::audio::AudioDevice&amp; inAudio ) : Game( inRenderer, inAudio )
+    {
+        LoadProject( &quot;game.asgeproject&quot; );                   // mounts the assets, reads the scene list
+        SetInitialState( StateId::Menu );
+    }
+
+protected:
+    std::unique_ptr&lt;StateType&gt; CreateState( StateId inId ) override   // builds a state from its id
+    {
+        return inId == StateId::Menu ? std::make_unique&lt;MenuState&gt;() : std::make_unique&lt;LevelState&gt;();
+    }
+};
+
+int main( int, char** )
+{
+    asge::Application&lt;MyGame&gt; app( asge::ApplicationConfig{ .s_Title = &quot;My game&quot; } );
+    app.Run();
+}</code></pre>
+</div>
+<ol>
+  <li><strong>Describe the screens.</strong> Each screen (a menu, a level, a game-over page) gets a value in your id enum
+  and a class derived from <code>IGameState&lt;StateId&gt;</code>. <code>OnEnter()</code> loads its scene,
+  <code>Update()</code> holds its logic and may return a <code>Transition</code>, and <code>OnExit()</code> cleans up.</li>
+  <li><strong>Subclass <code>Game</code>.</strong> Its constructor calls <code>LoadProject()</code> to mount the assets and
+  read the scene list of an <code>.asgeproject</code>, then <code>SetInitialState()</code>. <code>CreateState()</code> is the
+  only place that knows how to build each state.</li>
+  <li><strong>Hand it to <code>Application</code>.</strong> <code>Application&lt;MyGame&gt;</code> opens the window and runs
+  the loop above until a state asks to quit.</li>
+</ol>
+<p>Screens move through the stack: <code>Replace</code> swaps the current one (menu to level), <code>Push</code> puts one on
+top and <code>Pop</code> returns to the one below. A pause menu is a pushed state that draws over the level and freezes it;
+see <a href="scenes.html">Scenes</a> for how its scene is loaded additively.</p>
+
+<h3 id="letting-the-editor-write-the-boilerplate">Letting the editor write the boilerplate</h3>
+<p>Writing a state class per scene by hand is repetitive, so the <a href="../../editor/index.html">level editor</a> can
+generate the project: <em>C++ Project &gt; New C++ Project</em> writes a CMake project into <code>code/</code> next to the
+<code>.asgeproject</code>. What it generates depends on the <em>kind</em> chosen when each scene was created:</p>
+<table>
+  <thead><tr><th>Scene kind</th><th>Use it for</th><th>Generated</th></tr></thead>
+  <tbody>
+    <tr><td>Screen</td><td>A level, a main menu, a game-over page</td><td>A state with an id, loaded as the main scene</td></tr>
+    <tr><td>Overlay</td><td>A pause menu, a dialog, a minigame</td><td>A state that is pushed over a screen, draws over it and pauses it</td></tr>
+    <tr><td>Layer</td><td>A HUD, a minimap</td><td>A controller class, attached to the screens that show it</td></tr>
+  </tbody>
+</table>
+<p>The generated files split into two groups. <code>StateId.hpp</code>, <code>SceneState.hpp</code>,
+<code>Game.hpp</code>, <code>Game.cpp</code> and <code>project_files.cmake</code> are rewritten by <em>Update C++
+Project</em>, so they are never edited. <code>main.cpp</code>, <code>CMakeLists.txt</code> and everything under
+<code>states/</code> are yours and are never overwritten. A screen or overlay gets <code>states/&lt;Name&gt;State</code>
+with two places to write code: <code>OnSceneLoaded()</code>, called once its scene is loaded, where you look up widgets by the
+name set in the editor and connect their callbacks, and <code>OnUpdate()</code>, called every frame. Inside them
+<code>Replace()</code>, <code>Push()</code>, <code>Pop()</code> and <code>Quit()</code> request a state change that takes
+effect the same frame, and connections made with <code>Connect()</code> are dropped when the state exits.</p>
+<p>A layer is never pushed. Its scene is attached to a screen with <em>Scene &gt; Layers</em> in the editor, which previews
+it over that screen and stores the attachment in the project. The generated <code>Game.cpp</code> then calls
+<code>AddLayer()</code> on that screen's state, and the state loads the layer after its own scene, updates it before its own
+<code>OnUpdate()</code> and unloads it on exit. The layer's logic is written once, in its <code>states/&lt;Name&gt;Layer</code>
+class, and every screen that attaches it gets it without any code of its own.</p>
+
 <h2 id="see-also">See also</h2>
 <p>Source: <a href="https://github.com/lmriccardo/a-simple-game-engine/blob/main/src/ASGE/Application/Application.hpp" target="_blank" rel="noopener"><code>Application/Application.hpp</code></a>, <a href="https://github.com/lmriccardo/a-simple-game-engine/blob/main/src/ASGE/Game/Game.hpp" target="_blank" rel="noopener"><code>Game/Game.hpp</code></a>, <a href="https://github.com/lmriccardo/a-simple-game-engine/blob/main/src/ASGE/Core/Time/Time.hpp" target="_blank" rel="noopener"><code>Core/Time/Time.hpp</code></a>.
 <a href="../examples/scoped_profiler.html">Scoped profiler example</a> &middot; <a href="../examples/moving_box.html">Moving box</a></p>
 </article>
-<aside class="toc-wrap"><nav class="toc" aria-label="On this page"><h4>On this page</h4><ul><li class="l2"><a href="#the-concept">The concept</a></li><li class="l3"><a href="#anatomy-of-a-frame">Anatomy of a frame</a></li><li class="l3"><a href="#delta-time">Delta time</a></li><li class="l3"><a href="#variable-versus-fixed-step">Variable versus fixed step</a></li><li class="l3"><a href="#pacing-the-frame">Pacing the frame</a></li><li class="l2"><a href="#how-asge-does-it">How ASGE does it</a></li><li class="l3"><a href="#application">Application</a></li><li class="l3"><a href="#one-frame-inside-game">One frame inside Game</a></li><li class="l3"><a href="#game-states">Game states</a></li><li class="l3"><a href="#time">Time</a></li><li class="l3"><a href="#profiling">Profiling</a></li><li class="l2"><a href="#see-also">See also</a></li></ul></nav></aside>
+<aside class="toc-wrap"><nav class="toc" aria-label="On this page"><h4>On this page</h4><ul><li class="l2"><a href="#the-concept">The concept</a></li><li class="l3"><a href="#anatomy-of-a-frame">Anatomy of a frame</a></li><li class="l3"><a href="#delta-time">Delta time</a></li><li class="l3"><a href="#variable-versus-fixed-step">Variable versus fixed step</a></li><li class="l3"><a href="#pacing-the-frame">Pacing the frame</a></li><li class="l2"><a href="#how-asge-does-it">How ASGE does it</a></li><li class="l3"><a href="#application">Application</a></li><li class="l3"><a href="#one-frame-inside-game">One frame inside Game</a></li><li class="l3"><a href="#game-states">Game states</a></li><li class="l3"><a href="#time">Time</a></li><li class="l3"><a href="#profiling">Profiling</a></li><li class="l2"><a href="#building-your-own-game">Building your own game</a></li><li class="l3"><a href="#letting-the-editor-write-the-boilerplate">Letting the editor write the boilerplate</a></li><li class="l2"><a href="#see-also">See also</a></li></ul></nav></aside>
 </div>
 </main>
 <footer class="site-footer">

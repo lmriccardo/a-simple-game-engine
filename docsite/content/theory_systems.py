@@ -318,6 +318,12 @@ remapping right is the hardest part of any serializer.</p>
 scenes in memory so returning is instant at the cost of RAM. Which is right depends on how big levels are and how often
 players move between them.</p>
 
+<h3>Layering scenes</h3>
+<p>Some content does not replace the level but sits on top of it: a heads-up display, a minimap, a pause menu, a dialog.
+Loading such a scene <em>additively</em> keeps the current one alive and adds the new entities next to it, so the two
+share one world and one frame. The questions are then who owns the extra scene (whoever loads it must also unload it),
+what happens to it when the main scene changes, and whether the scene underneath keeps running while it is shown.</p>
+
 <h2>How ASGE does it</h2>
 """ + SCENES_DIAGRAM + """
 <h3>SceneSerializer</h3>
@@ -351,9 +357,33 @@ asge::ecs::Registry& registry = scenes.GetRegistry();   // the active scene's en
 <p><code>Game</code> owns a scene manager and exposes loading through the project API, so a typical game loads a project
 and scene instead of building one by hand.</p>
 
+<h3>Additive scenes</h3>
+<p><code>LoadSceneAdditive(virtualPath)</code> (or <code>LoadSceneAdditiveFromFile(path)</code> for a real path) loads a
+scene <em>next to</em> the active one, which stays active. Its entities live in the same <code>Registry</code>, each tagged
+with the scene's <code>SceneId</code>, so <code>EntitiesInScene(id)</code> finds them again. Additive scenes are never
+suspended into a snapshot: they survive <code>LoadScene()</code> switching the active scene, and
+<code>UnloadAdditiveScene(id)</code> destroys their entities outright. <code>AdditiveScenes()</code> lists what is loaded.
+Only the active scene is saved, edited or targeted by <code>ActiveEntities()</code>, and links between entities of
+different scenes are unsupported. Asking <code>LoadScene()</code> for a scene that is currently additive fails with
+<code>SceneError::SceneLoadedAdditively</code>. <code>RequestLoadAdditive()</code> and <code>RequestUnloadAdditive()</code>
+queue a change for the next <code>ApplyPendingTransition()</code>, and <code>Game::LoadSceneAdditive()</code> also resolves
+the new scene's assets.</p>
+""" + code_card("additive.cpp", "cpp", """scenes.LoadScene( "scenes/level1.asgescene" );          // the active scene
+scenes.LoadSceneAdditive( "scenes/hud.asgescene" );     // shown over it, same Registry
+
+scenes.LoadScene( "scenes/level2.asgescene" );          // hud stays; level1 becomes a snapshot
+scenes.UnloadAdditiveScene( "scenes/hud.asgescene" );   // entities destroyed, no snapshot""") + """
+<p>An additive scene is how ASGE builds a pause menu. A state that returns <code>true</code> from <code>PausesBelow()</code>
+and names its own scene in <code>SceneId()</code> makes <code>Game</code> skip every other scene's entities in the
+gameplay systems (movement, gravity, path following, collision, audio, animation) while it is on the stack; UI and
+rendering keep running. Together with <code>RendersBelow()</code> (draw over the screen underneath) and the default
+<code>BlocksUpdateBelow()</code> (the screen's own <code>Update()</code> stops) this freezes the level and leaves the pause
+menu live. See <a href="game-loop.html">Game loop &amp; timing</a> for how states stack.</p>
+
 <h2>See also</h2>
 <p>Source: """ + src("Game/Scene/SceneManager.hpp") + ", " + src("Game/Scene/SceneSerializer.hpp") + """.
-<a href="../examples/scene_demo.html">Scene demo</a> &middot; <a href="ecs.html">ECS</a></p>
+<a href="../examples/scene_demo.html">Scene demo</a> &middot; <a href="game-loop.html">Game loop &amp; timing</a> &middot;
+<a href="ecs.html">ECS</a></p>
 """
 
 PHYSICS = """
