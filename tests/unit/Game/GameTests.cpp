@@ -346,8 +346,7 @@ protected:
     }
 
     std::filesystem::path WriteProject(
-        std::vector<std::string> const& inScenes, std::string const& inMain = {},
-        std::vector<std::string> const& inAdditive = {})
+        std::vector<std::string> const& inScenes, std::string const& inMain = {})
     {
         asge::formats::toml::TOMLBuilder builder;
         auto mount = builder.ArrayTable("Mount");
@@ -355,7 +354,6 @@ protected:
         mount.Set("RealDirectory", std::string("assets"));
         builder.SetArray("Scenes", inScenes);
         if (!inMain.empty()) builder.Set("MainScene", inMain);
-        if (!inAdditive.empty()) builder.SetArray("AdditiveScenes", inAdditive);
         auto path = m_Root / "demo.asgeproject";
         EXPECT_TRUE(builder.SaveToFile(path).IsOk());
         return path;
@@ -400,21 +398,6 @@ TEST_F(GameProjectTest, LoadProject_MainSceneSet_LoadsItInsteadOfTheFirst)
     ASSERT_EQ(active.size(), 1u);
     EXPECT_FLOAT_EQ(m_Game.m_SceneManager.GetRegistry()
         .GetComponent<asge::game::components::Velocity>(active[0]).Value().get().m_DX, 9.0f);
-}
-
-TEST_F(GameProjectTest, LoadProject_AdditiveScenes_AreNotLoadedAtStartup)
-{
-    WriteScene(m_Root / "first.asgescene", 3.0f);
-    WriteScene(m_Root / "pause.asgescene", 7.0f);
-    auto const project = WriteProject({ "first.asgescene" }, {}, { "pause.asgescene", "missing.asgescene" });
-
-    ASSERT_TRUE(m_Game.LoadProject(project).IsOk());
-
-    // The list is the editor's live preview; the state or controller that owns an
-    // overlay or layer scene loads it, not the project.
-    EXPECT_EQ(m_Game.m_SceneManager.ActiveEntities().size(), 1u);
-    EXPECT_TRUE(m_Game.m_SceneManager.AdditiveScenes().empty());
-    EXPECT_EQ(m_Game.m_SceneManager.GetRegistry().AllEntities().size(), 1u);
 }
 
 // A scene with one entity moving right at 10 units/s.
