@@ -333,7 +333,7 @@ TEST_F(CppProjectTest, Create_SceneStateHeaderDeclaresTheOverlayAndLayerBases)
     auto const base = ReadAll(Code() / "SceneState.hpp");
     for (auto const* member : { "class SceneAccess", "class OverlayState : public SceneState", "class SceneLayer : protected SceneAccess",
                                 "LoadSceneAdditiveFromFile(", "UnloadAdditiveScene(", "bool PausesBelow() const noexcept override",
-                                "asge::str::String SceneId() const override", "void Load()", "void Unload()" })
+                                "asge::str::String SceneId() const override", "void Load()", "void Unload()", "void AddLayer( std::unique_ptr<SceneLayer> inLayer )" })
     {
         EXPECT_NE(base.find(member), std::string::npos) << member;
     }
@@ -390,6 +390,18 @@ TEST_F(CppProjectTest, Create_GameHandsEveryStateTheProjectSceneList)
     ASSERT_TRUE(CreateCppProject(Input({ "Main" }), "C:/dev/asge").IsOk());
 
     EXPECT_NE(ReadAll(Code() / "Game.cpp").find("scenePath, GetProject().m_Scenes }"), std::string::npos);
+}
+
+TEST_F(CppProjectTest, Create_ScreenWithLayers_AddsThemWhereItsStateIsCreated)
+{
+    auto input = InputKinds({ { "Main", SceneKind::Screen }, { "Hud", SceneKind::Layer }, { "Level", SceneKind::Screen } });
+    input.m_Scenes[0].m_Layers = { "Hud" };
+    ASSERT_TRUE(CreateCppProject(input, "C:/dev/asge").IsOk());
+
+    auto const game = ReadAll(Code() / "Game.cpp");
+    EXPECT_NE(game.find("#include \"states/HudLayer.hpp\""), std::string::npos);
+    EXPECT_NE(game.find("state->AddLayer( std::make_unique<HudLayer>( MakeContext( kSceneStems[0] ) ) );"), std::string::npos);
+    EXPECT_NE(game.find("case StateId::Level: return std::make_unique<LevelState>( MakeContext( kSceneStems[1] ) );"), std::string::npos);
 }
 
 TEST_F(CppProjectTest, Update_NewLayerScene_GetsAControllerFile)

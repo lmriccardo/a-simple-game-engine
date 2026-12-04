@@ -27,8 +27,9 @@ struct ProjectScene
     std::filesystem::path m_Path;
     bool                  m_Dirty = false;
     bool                  m_IsMain = false; // the scene a game starts on; at most one per project
-    bool                  m_Additive = false; // previewed live over the active scene, shown read-only; never the active one
+    bool                  m_Additive = false; // previewed live as a layer of the active screen, read-only; never the active one
     SceneKind             m_Kind = SceneKind::Screen; // what the scene is for; decides what the C++ project generates
+    std::vector<std::string> m_Layers;                // screens only: names of the Layer scenes this screen shows
 };
 
 /**

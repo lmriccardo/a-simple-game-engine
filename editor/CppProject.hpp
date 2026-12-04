@@ -17,6 +17,7 @@ struct CppScene
     std::string           m_Name;
     std::filesystem::path m_Path;
     SceneKind             m_Kind = SceneKind::Screen;
+    std::vector<std::string> m_Layers; // screens only: names of the layer scenes it shows
 };
 
 /** @brief What the generator needs to know about an ASGE project. */

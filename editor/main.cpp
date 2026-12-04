@@ -455,37 +455,46 @@ bool LoadAdditiveScene(
 }
 
 /**
- * @brief Loads every scene inProject flags additive; one that fails to load is unflagged.
+ * @brief Previews the layers the active screen shows; one that fails to load is skipped.
+ *
+ * Does nothing when the active scene is not a screen.
  */
-void LoadProjectAdditiveScenes(
+void LoadActiveScreenLayers(
     Project& ioProject, asge::game::scene::SceneManager& inSceneManager,
     asge::game::asset::AssetManager& inAssets, asge::video::IRenderer& inRenderer ) noexcept
 {
+    if ( ioProject.m_ActiveSceneIndex < 0 || ioProject.m_ActiveSceneIndex >= static_cast<int>( ioProject.m_Scenes.size() ) ) return;
+
+    auto const& active = ioProject.m_Scenes[ioProject.m_ActiveSceneIndex];
+    if ( active.m_Kind != SceneKind::Screen ) return;
+
     for ( auto& scene : ioProject.m_Scenes )
     {
-        if ( scene.m_Additive && !LoadAdditiveScene( scene, inSceneManager, inAssets, inRenderer ) ) scene.m_Additive = false;
+        bool const attached = std::find( active.m_Layers.begin(), active.m_Layers.end(), scene.m_Name ) != active.m_Layers.end();
+        if ( scene.m_Kind == SceneKind::Layer && attached ) scene.m_Additive = LoadAdditiveScene( scene, inSceneManager, inAssets, inRenderer );
     }
 }
 
 /**
- * @brief Destroys every live additive scene; the project's flags are untouched.
+ * @brief Destroys every live layer preview; each screen's attached layers are untouched.
  */
-void UnloadAdditiveScenes( asge::game::scene::SceneManager& inSceneManager ) noexcept
+void UnloadAdditiveScenes( Project& ioProject, asge::game::scene::SceneManager& inSceneManager ) noexcept
 {
     auto const live = inSceneManager.AdditiveScenes(); // a copy, since each unload edits the original
     for ( auto const& path : live ) inSceneManager.UnloadAdditiveScene( path );
+    for ( auto& scene : ioProject.m_Scenes ) scene.m_Additive = false;
 }
 
 /**
- * @brief Index of the first scene a project can start on (not additive); -1 if none.
+ * @brief Index of the first scene a project can start on (the first screen, else the first scene); -1 if none.
  */
 int FirstPrimaryScene( Project const& inProject ) noexcept
 {
     for ( std::size_t i = 0; i < inProject.m_Scenes.size(); ++i )
     {
-        if ( !inProject.m_Scenes[i].m_Additive ) return static_cast<int>( i );
+        if ( inProject.m_Scenes[i].m_Kind == SceneKind::Screen ) return static_cast<int>( i );
     }
-    return -1;
+    return inProject.m_Scenes.empty() ? -1 : 0;
 }
 
 /**
@@ -534,14 +543,6 @@ void SwitchToScene(
     asge::game::scene::SceneManager& inSceneManager, asge::game::asset::AssetManager& inAssets,
     asge::video::IRenderer& inRenderer, asge::ecs::Entity& ioSelected ) noexcept
 {
-    if ( inOutProject.m_Scenes[inNewIndex].m_Additive )
-    {
-        // SceneManager would refuse with SceneLoadedAdditively; say why in editor terms instead.
-        LOG_WARNING( "Scene \"", inOutProject.m_Scenes[inNewIndex].m_Name,
-                     "\" is additive -- untick it under View > Scene > Additive Scenes to edit it" );
-        return;
-    }
-
     if ( inOutProject.m_ActiveSceneIndex >= 0
       && inOutProject.m_ActiveSceneIndex < static_cast<int>( inOutProject.m_Scenes.size() ) )
     {
@@ -552,6 +553,8 @@ void SwitchToScene(
             if ( saveResult ) current.m_Dirty = false; else saveResult.LogError();
         }
     }
+
+    UnloadAdditiveScenes( inOutProject, inSceneManager ); // the new scene may itself be a layer shown here
 
     auto const& target = inOutProject.m_Scenes[inNewIndex];
     asge::game::scene::LoadContext loadCtx;
@@ -599,6 +602,8 @@ void SwitchToScene(
         auto const saveResult = SaveSceneWithGroups( inSceneManager, target.m_Path );
         if ( !saveResult ) saveResult.LogError();
     }
+
+    LoadActiveScreenLayers( inOutProject, inSceneManager, inAssets, inRenderer );
 }
 
 /**
@@ -619,7 +624,7 @@ CppProjectInput CppInputFor( Project const& inProject, asge::filesystem::Virtual
 {
     CppProjectInput input;
     input.m_ProjectFile = inProject.m_FilePath;
-    for ( auto const& scene : inProject.m_Scenes ) input.m_Scenes.push_back( { scene.m_Name, scene.m_Path, scene.m_Kind } );
+    for ( auto const& scene : inProject.m_Scenes ) input.m_Scenes.push_back( { scene.m_Name, scene.m_Path, scene.m_Kind, scene.m_Layers } );
     for ( auto const& mount : inVfs.ListMounts() ) input.m_MountDirs.push_back( mount.m_RealDirectory );
     return input;
 }
@@ -654,6 +659,7 @@ bool CreateSceneInProject(
     // UnloadScene destroys the old scene's entities, so its groups would keep dead handles; drop
     // them, and switching back reads the groups stored beside the scene file.
     if ( auto const previous = inSceneManager.CurrentScenePath() ) GroupsFor( *previous ).clear();
+    UnloadAdditiveScenes( inOutProject, inSceneManager );
     inSceneManager.UnloadScene();
     inSceneManager.RenameActiveScene( newPath.string() );
     GroupsFor( newPath.string() ).clear();
@@ -1050,14 +1056,12 @@ int main(int, char**)
                         }
                     }
                 }
-                if ( resumeIndex < 0 || currentProject->m_Scenes[resumeIndex].m_Additive )
-                    resumeIndex = FirstPrimaryScene( *currentProject );
+                if ( resumeIndex < 0 ) resumeIndex = FirstPrimaryScene( *currentProject );
                 if ( resumeIndex >= 0 )
                 {
                     SwitchToScene(
                         *currentProject, resumeIndex, sceneManager, assets, videoSys.GetRenderer(), selectedEntity );
                 }
-                LoadProjectAdditiveScenes( *currentProject, sceneManager, assets, videoSys.GetRenderer() );
                 LOG_INFO( "Resumed project from ", sessionProjectPath->string() );
             }
         }
@@ -1529,8 +1533,8 @@ int main(int, char**)
                     if (path.extension().empty()) path += ".asgeproject";
                     fs::path const newDir = path.parent_path();
 
-                    // Additive scenes are tagged with their old paths -- reloaded under the new ones below.
-                    UnloadAdditiveScenes(sceneManager);
+                    // Layer previews are tagged with their old paths -- reloaded under the new ones below.
+                    UnloadAdditiveScenes(*currentProject, sceneManager);
 
                     // The active scene is the only one that can have live
                     // unsaved edits (nothing inactive is ever mutable
@@ -1566,7 +1570,7 @@ int main(int, char**)
                     }
 
                     currentProject->m_FilePath = path;
-                    LoadProjectAdditiveScenes(*currentProject, sceneManager, assets, videoSys.GetRenderer());
+                    LoadActiveScreenLayers(*currentProject, sceneManager, assets, videoSys.GetRenderer());
                     auto const saveResult = SaveProject(
                         vfs, sceneManager.GetRegistry(), *currentProject, gridSpacing, targetGameWidth, targetGameHeight, targetGameFps);
                     if (!saveResult) saveResult.LogError();
@@ -1605,7 +1609,7 @@ int main(int, char**)
                         if (!r) r.LogError();
                     }
                     sceneManager.UnloadScene();
-                    UnloadAdditiveScenes(sceneManager);
+                    if (currentProject) UnloadAdditiveScenes(*currentProject, sceneManager);
                     sceneManager.ClearCache();
                     ClearAllGroups();
 
@@ -1629,7 +1633,6 @@ int main(int, char**)
                             SwitchToScene(
                                 *currentProject, first, sceneManager, assets, videoSys.GetRenderer(), selectedEntity);
                         }
-                        LoadProjectAdditiveScenes(*currentProject, sceneManager, assets, videoSys.GetRenderer());
                     }
                 }
             }
@@ -1792,26 +1795,34 @@ int main(int, char**)
                     }
                     if (ImGui::MenuItem("Delete Scene...")) openDeleteSceneModal = true;
 
-                    // Previewed live over the active scene (any kind), read-only here; not saved as part of the kind.
-                    if (ImGui::BeginMenu("Additive Scenes", currentProject->m_Scenes.size() > 1))
+                    // The layers this screen shows: attaching one previews it here (read-only) and has the C++ project add it to the screen.
+                    if (ImGui::BeginMenu("Layers", activeScene.m_Kind == SceneKind::Screen))
                     {
-                        for (std::size_t i = 0; i < currentProject->m_Scenes.size(); ++i)
+                        bool anyLayer = false;
+                        for (auto& scene : currentProject->m_Scenes)
                         {
-                            if (static_cast<int>(i) == currentProject->m_ActiveSceneIndex) continue;
-                            auto& scene = currentProject->m_Scenes[i];
-                            if (!ImGui::MenuItem(scene.m_Name.c_str(), nullptr, scene.m_Additive)) continue;
+                            if (scene.m_Kind != SceneKind::Layer) continue;
+                            anyLayer = true;
 
-                            if (scene.m_Additive)
+                            auto const attached = std::find(activeScene.m_Layers.begin(), activeScene.m_Layers.end(), scene.m_Name);
+                            bool const isAttached = attached != activeScene.m_Layers.end();
+                            if (!ImGui::MenuItem(scene.m_Name.c_str(), nullptr, isAttached)) continue;
+
+                            if (isAttached)
                             {
                                 sceneManager.UnloadAdditiveScene(scene.m_Path.string());
                                 scene.m_Additive = false;
+                                activeScene.m_Layers.erase(attached);
                             }
                             else
                             {
+                                activeScene.m_Layers.push_back(scene.m_Name);
                                 scene.m_Additive = LoadAdditiveScene(scene, sceneManager, assets, videoSys.GetRenderer());
                             }
                             saveProjectNow();
+                            SyncCppProject(*currentProject, vfs);
                         }
+                        if (!anyLayer) ImGui::TextDisabled("No layer scenes yet (set a scene's Kind to Layer)");
                         ImGui::EndMenu();
                     }
                     ImGui::EndMenu();
@@ -2357,6 +2368,10 @@ int main(int, char**)
                         {
                             std::error_code groupsEc;
                             fs::rename( GroupsFilePath( active.m_Path ), GroupsFilePath( newPath ), groupsEc ); // none yet is fine
+                            for ( auto& screen : currentProject->m_Scenes ) // screens that show it keep showing it
+                            {
+                                std::replace( screen.m_Layers.begin(), screen.m_Layers.end(), active.m_Name, newName );
+                            }
                             active.m_Name = newName;
                             active.m_Path = newPath;
                             RenameActiveSceneWithGroups( sceneManager, newPath.string() ); // keep SceneManager's own identity in sync
@@ -2400,6 +2415,10 @@ int main(int, char**)
                         sceneManager.UnloadScene();
                         GroupsFor( deletedPath.string() ).clear();
                         int const deletedIndex = currentProject->m_ActiveSceneIndex;
+                        for ( auto& screen : currentProject->m_Scenes ) // a deleted layer is no screen's layer any more
+                        {
+                            std::erase( screen.m_Layers, currentProject->m_Scenes[deletedIndex].m_Name );
+                        }
                         currentProject->m_Scenes.erase( currentProject->m_Scenes.begin() + deletedIndex );
                         currentProject->m_ActiveSceneIndex = -1; // SwitchToScene must not try to save the deleted scene
                         selectedEntity = asge::ecs::Entity::Null();
@@ -2470,12 +2489,7 @@ int main(int, char**)
                     for ( std::size_t i = 0; i < currentProject->m_Scenes.size(); ++i )
                     {
                         bool const isSelected = static_cast<int>( i ) == currentProject->m_ActiveSceneIndex;
-                        bool const additive = currentProject->m_Scenes[i].m_Additive;
-                        std::string const label = currentProject->m_Scenes[i].m_Name + ( additive ? " (additive)" : "" );
-                        ImGui::BeginDisabled( additive );
-                        bool const clicked = ImGui::Selectable( label.c_str(), isSelected );
-                        ImGui::EndDisabled();
-                        if ( clicked && !isSelected )
+                        if ( ImGui::Selectable( currentProject->m_Scenes[i].m_Name.c_str(), isSelected ) && !isSelected )
                         {
                             SwitchToScene(
                                 *currentProject, static_cast<int>( i ),

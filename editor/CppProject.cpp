@@ -140,6 +140,7 @@ std::string SceneStateHeader()
     return std::string( "#pragma once\n\n" ) + kGeneratedNote + R"(
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string_view>
 #include <utility>
@@ -226,88 +227,9 @@ protected:
 };
 
 /**
- * @brief Base of every screen's state. Loads its scene on entry, then calls OnSceneLoaded() -- the
- *        place to find widgets by name and connect their callbacks. Each frame Update() calls
- *        OnUpdate() and then hands the game whatever Replace/Push/Pop/Quit requested, so a state
- *        change asked for in OnUpdate() or a callback takes effect the same frame. Connections made
- *        with Connect() are dropped when the state exits.
- */
-class SceneState : public asge::game::state::IGameState<StateId>, protected SceneAccess
-{
-    std::optional<asge::game::state::Transition<StateId>> m_Pending;
-
-protected:
-    /** @brief Called once the scene is loaded, each time this state is entered. */
-    virtual void OnSceneLoaded() {}
-
-    /** @brief Called every frame this state is updated, before a requested state change is handed to the game. */
-    virtual void OnUpdate( float, asge::input::InputState const& ) {}
-
-    /** @brief Asks the game to swap this state for inId's. */
-    void Replace( StateId inId ) { m_Pending = { inId, asge::game::state::TransitionKind::Replace }; }
-
-    /** @brief Asks the game to put inId's state on top of this one. */
-    void Push( StateId inId ) { m_Pending = { inId, asge::game::state::TransitionKind::Push }; }
-
-    /** @brief Asks the game to leave this state and return to the one below. */
-    void Pop() { m_Pending = { StateId{}, asge::game::state::TransitionKind::Pop }; }
-
-    /** @brief Asks the game to quit. */
-    void Quit() { m_Pending = { StateId{}, asge::game::state::TransitionKind::Quit }; }
-
-public:
-    explicit SceneState( SceneContext inContext ) : SceneAccess( std::move( inContext ) ) {}
-
-    void OnEnter() override
-    {
-        if ( auto result = m_Context.m_Scenes.LoadSceneFromFile( m_Context.m_ScenePath ); !result ) result.LogError();
-        OnSceneLoaded();
-    }
-
-    void OnExit() override { DisconnectAll(); }
-
-    [[nodiscard]] std::optional<asge::game::state::Transition<StateId>>
-    Update( float inDeltaTime, asge::input::InputState const& inInput ) override
-    {
-        OnUpdate( inDeltaTime, inInput );
-        return std::exchange( m_Pending, std::nullopt );
-    }
-
-    void Render( asge::video::IRenderer& ) override {}
-    void OnSystemEvent( asge::event::SystemEvent const& ) override {}
-};
-
-/**
- * @brief Base of every overlay's state: a scene pushed over a screen. Loads its scene next to the
- *        screen's on entry and unloads it on exit, draws over what is below it and freezes the
- *        screens below while it is on top (its own scene keeps running).
- */
-class OverlayState : public SceneState
-{
-public:
-    using SceneState::SceneState;
-
-    void OnEnter() override
-    {
-        if ( auto result = m_Context.m_Scenes.LoadSceneAdditiveFromFile( m_Context.m_ScenePath ); !result ) result.LogError();
-        OnSceneLoaded();
-    }
-
-    void OnExit() override
-    {
-        SceneState::OnExit();
-        m_Context.m_Scenes.UnloadAdditiveScene( SceneId() );
-    }
-
-    [[nodiscard]] bool PausesBelow() const noexcept override { return true; }
-    [[nodiscard]] bool RendersBelow() const noexcept override { return true; }
-    [[nodiscard]] asge::str::String SceneId() const override { return m_Context.m_ScenePath.string(); }
-};
-
-/**
- * @brief Base of every layer: a scene shown inside a screen, never pushed. The screen that owns it
- *        holds it as a member, calls Load() once its own scene is loaded, Update() every frame and
- *        Unload() when it exits, so the layer's logic is written once and used by any screen.
+ * @brief Base of every layer: a scene shown inside a screen, never pushed. A screen shows it through
+ *        SceneState::AddLayer(), which the generated Game.cpp calls for every layer the editor attached,
+ *        so the layer's logic is written once and used by any screen.
  */
 class SceneLayer : protected SceneAccess
 {
@@ -346,6 +268,95 @@ public:
         DisconnectAll();
         m_Context.m_Scenes.UnloadAdditiveScene( m_Context.m_ScenePath.string() );
     }
+};
+
+/**
+ * @brief Base of every screen's state. Loads its scene on entry, then calls OnSceneLoaded() -- the
+ *        place to find widgets by name and connect their callbacks. Each frame Update() calls
+ *        OnUpdate() and then hands the game whatever Replace/Push/Pop/Quit requested, so a state
+ *        change asked for in OnUpdate() or a callback takes effect the same frame. Connections made
+ *        with Connect() are dropped when the state exits.
+ */
+class SceneState : public asge::game::state::IGameState<StateId>, protected SceneAccess
+{
+    std::optional<asge::game::state::Transition<StateId>> m_Pending;
+    std::vector<std::unique_ptr<SceneLayer>>              m_Layers;
+
+protected:
+    /** @brief Called once the scene is loaded, each time this state is entered. */
+    virtual void OnSceneLoaded() {}
+
+    /** @brief Called every frame this state is updated, before a requested state change is handed to the game. */
+    virtual void OnUpdate( float, asge::input::InputState const& ) {}
+
+    /** @brief Asks the game to swap this state for inId's. */
+    void Replace( StateId inId ) { m_Pending = { inId, asge::game::state::TransitionKind::Replace }; }
+
+    /** @brief Asks the game to put inId's state on top of this one. */
+    void Push( StateId inId ) { m_Pending = { inId, asge::game::state::TransitionKind::Push }; }
+
+    /** @brief Asks the game to leave this state and return to the one below. */
+    void Pop() { m_Pending = { StateId{}, asge::game::state::TransitionKind::Pop }; }
+
+    /** @brief Asks the game to quit. */
+    void Quit() { m_Pending = { StateId{}, asge::game::state::TransitionKind::Quit }; }
+
+public:
+    explicit SceneState( SceneContext inContext ) : SceneAccess( std::move( inContext ) ) {}
+
+    /** @brief Shows inLayer in this screen: loaded after the screen's scene, updated before OnUpdate(), unloaded on exit. */
+    void AddLayer( std::unique_ptr<SceneLayer> inLayer ) { m_Layers.push_back( std::move( inLayer ) ); }
+
+    void OnEnter() override
+    {
+        if ( auto result = m_Context.m_Scenes.LoadSceneFromFile( m_Context.m_ScenePath ); !result ) result.LogError();
+        for ( auto& layer : m_Layers ) layer->Load();
+        OnSceneLoaded();
+    }
+
+    void OnExit() override
+    {
+        for ( auto& layer : m_Layers ) layer->Unload();
+        DisconnectAll();
+    }
+
+    [[nodiscard]] std::optional<asge::game::state::Transition<StateId>>
+    Update( float inDeltaTime, asge::input::InputState const& inInput ) override
+    {
+        for ( auto& layer : m_Layers ) layer->Update( inDeltaTime, inInput );
+        OnUpdate( inDeltaTime, inInput );
+        return std::exchange( m_Pending, std::nullopt );
+    }
+
+    void Render( asge::video::IRenderer& ) override {}
+    void OnSystemEvent( asge::event::SystemEvent const& ) override {}
+};
+
+/**
+ * @brief Base of every overlay's state: a scene pushed over a screen. Loads its scene next to the
+ *        screen's on entry and unloads it on exit, draws over what is below it and freezes the
+ *        screens below while it is on top (its own scene keeps running).
+ */
+class OverlayState : public SceneState
+{
+public:
+    using SceneState::SceneState;
+
+    void OnEnter() override
+    {
+        if ( auto result = m_Context.m_Scenes.LoadSceneAdditiveFromFile( m_Context.m_ScenePath ); !result ) result.LogError();
+        OnSceneLoaded();
+    }
+
+    void OnExit() override
+    {
+        SceneState::OnExit();
+        m_Context.m_Scenes.UnloadAdditiveScene( SceneId() );
+    }
+
+    [[nodiscard]] bool PausesBelow() const noexcept override { return true; }
+    [[nodiscard]] bool RendersBelow() const noexcept override { return true; }
+    [[nodiscard]] asge::str::String SceneId() const override { return m_Context.m_ScenePath.string(); }
 };
 )";
 }
@@ -387,16 +398,40 @@ std::string GameSource(
     std::vector<CppScene> const& inScenes, std::vector<std::string> const& inNames, std::string const& inTitle )
 {
     std::ostringstream includes, stems, cases;
+    std::set<std::string> layerIncludes;
     std::size_t count = 0; // one StateId, stem and case per screen and overlay; layers have no state
     for ( std::size_t i = 0; i < inScenes.size(); ++i )
     {
         if ( inScenes[i].m_Kind == SceneKind::Layer ) continue;
         includes << "#include \"states/" << inNames[i] << "State.hpp\"\n";
         stems << "    \"" << Escape( inScenes[i].m_Path.stem().string() ) << "\",\n";
-        cases << "    case StateId::" << inNames[i] << ": return std::make_unique<" << inNames[i]
-              << "State>( MakeContext( kSceneStems[" << count << "] ) );\n";
+
+        std::ostringstream layers; // AddLayer calls for the layers this screen shows
+        for ( auto const& layerName : inScenes[i].m_Layers )
+        {
+            for ( std::size_t j = 0; j < inScenes.size(); ++j )
+            {
+                if ( inScenes[j].m_Kind != SceneKind::Layer || inScenes[j].m_Name != layerName ) continue;
+                layerIncludes.insert( "#include \"states/" + inNames[j] + "Layer.hpp\"\n" );
+                layers << "        state->AddLayer( std::make_unique<" << inNames[j] << "Layer>( MakeContext( kSceneStems["
+                       << count << "] ) ) );\n";
+            }
+        }
+
+        if ( layers.str().empty() )
+        {
+            cases << "    case StateId::" << inNames[i] << ": return std::make_unique<" << inNames[i]
+                  << "State>( MakeContext( kSceneStems[" << count << "] ) );\n";
+        }
+        else
+        {
+            cases << "    case StateId::" << inNames[i] << ":\n    {\n        auto state = std::make_unique<" << inNames[i]
+                  << "State>( MakeContext( kSceneStems[" << count << "] ) );\n" << layers.str()
+                  << "        return state;\n    }\n";
+        }
         ++count;
     }
+    for ( auto const& include : layerIncludes ) includes << include;
 
     return std::string( kGeneratedNote ) + Fill( R"(
 #include "Game.hpp"
@@ -525,12 +560,8 @@ std::string LayerHeader( std::string const& inName, std::string const& inStem )
 
 #include "../SceneState.hpp"
 
-// A layer is held by the screen that shows it, never pushed. In that screen's state:
-//
-//   @NAME@Layer m_@NAME@{ m_Context };                  // a member
-//   void OnSceneLoaded() override { m_@NAME@.Load(); }  // load it next to the screen's scene
-//   void OnUpdate( float dt, asge::input::InputState const& in ) override { m_@NAME@.Update( dt, in ); }
-//   void OnExit() override { m_@NAME@.Unload(); SceneState::OnExit(); }
+// A layer is never pushed: attach it to a screen in the editor (Scene > Layers) and the generated
+// Game.cpp adds it to that screen.
 class @NAME@Layer final : public SceneLayer
 {
 public:

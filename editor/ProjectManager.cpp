@@ -59,12 +59,22 @@ asge::BoolResult SaveProject(
         if ( scene.m_IsMain ) builder.Set( "MainScene", PortablePath( scene.m_Path, projectDir ) );
     }
 
-    std::vector<std::string> additivePaths;
-    for ( auto const& scene : inProject.m_Scenes )
+    for ( auto const& screen : inProject.m_Scenes )
     {
-        if ( scene.m_Additive ) additivePaths.push_back( PortablePath( scene.m_Path, projectDir ) );
+        std::vector<std::string> layerFiles;
+        for ( auto const& name : screen.m_Layers )
+        {
+            for ( auto const& layer : inProject.m_Scenes )
+            {
+                if ( layer.m_Name == name ) layerFiles.push_back( PortablePath( layer.m_Path, projectDir ) );
+            }
+        }
+        if ( layerFiles.empty() ) continue;
+
+        auto entry = builder.ArrayTable( "ScreenLayers" );
+        entry.Set( "Screen", PortablePath( screen.m_Path, projectDir ) );
+        entry.SetArray( "Layers", layerFiles );
     }
-    if ( !additivePaths.empty() ) builder.SetArray( "AdditiveScenes", additivePaths );
 
     std::vector<std::string> overlayPaths, layerPaths;
     for ( auto const& scene : inProject.m_Scenes )
@@ -135,8 +145,6 @@ asge::BoolResult LoadProject(
     outProject.m_FilePath = inPath;
     for ( auto const& path : projectData.m_Scenes )
     {
-        bool const additive = std::find( projectData.m_AdditiveScenes.begin(), projectData.m_AdditiveScenes.end(), path )
-                            != projectData.m_AdditiveScenes.end();
         auto const listed = []( auto const& inList, auto const& inPath )
         {
             return std::find( inList.begin(), inList.end(), inPath ) != inList.end();
@@ -145,7 +153,15 @@ asge::BoolResult LoadProject(
                         : listed( projectData.m_LayerScenes, path )   ? SceneKind::Layer
                                                                       : SceneKind::Screen;
         outProject.m_Scenes.push_back( ProjectScene{
-            path.stem().string(), path, false, path == projectData.m_MainScene, additive, kind } );
+            path.stem().string(), path, false, path == projectData.m_MainScene, false, kind } );
+    }
+    for ( auto const& entry : projectData.m_ScreenLayers )
+    {
+        for ( auto& screen : outProject.m_Scenes )
+        {
+            if ( screen.m_Path != entry.m_Screen ) continue;
+            for ( auto const& layer : entry.m_Layers ) screen.m_Layers.push_back( layer.stem().string() );
+        }
     }
 
     if ( doc.HasTable( "View" ) )
