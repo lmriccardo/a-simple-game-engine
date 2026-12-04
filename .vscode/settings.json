@@ -27,6 +27,7 @@
         "doc",
         "benchmarks",
         "systems",
-        "xml"
+        "xml",
+        "misc"
     ]
 }
