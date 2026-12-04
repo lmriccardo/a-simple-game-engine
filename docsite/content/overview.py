@@ -66,7 +66,7 @@ def build_index():
 
     shots = [e for e in EXAMPLES if (SITE / "assets" / "img" / "examples" / f'{e["slug"]}.png').exists()][:8]
     example_strip = "\n".join(
-        f'<a href="engine/examples/{e["slug"]}.html"><figure class="shot">'
+        f'<a href="examples/{e["slug"]}.html"><figure class="shot">'
         f'<img src="assets/img/examples/{e["slug"]}.png" alt="" loading="lazy"/></figure>'
         f'<span class="name">{e["title"]}</span></a>'
         for e in shots
@@ -80,7 +80,7 @@ def build_index():
       <p class="lede">A modular C++23 engine on SDL3 for Windows, Linux and macOS.</p>
       <div class="btn-row">
         <a class="btn btn-primary" href="engine/getting-started.html">Get started</a>
-        <a class="text-link" href="engine/examples/index.html">Browse the {len(EXAMPLES)} examples</a>
+        <a class="text-link" href="examples/index.html">Browse the {len(EXAMPLES)} examples</a>
       </div>
       <p id="latest-release" class="lede" hidden></p>
     </div>
@@ -107,7 +107,7 @@ def build_index():
     <div class="example-strip">
       {example_strip}
     </div>
-    <p style="margin-top:28px;"><a class="text-link" href="engine/examples/index.html">All {len(EXAMPLES)} examples</a></p>
+    <p style="margin-top:28px;"><a class="text-link" href="examples/index.html">All {len(EXAMPLES)} examples</a></p>
   </div>
 </section>
 

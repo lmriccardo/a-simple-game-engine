@@ -70,7 +70,7 @@ It is not a second event source: <code>InputState</code> simply consumes the sam
 }""") + """
 <h2>See also</h2>
 <p>Source: """ + src("Input/InputSystem.hpp") + ", " + src("Input/InputState.hpp") + """.
-<a href="../examples/input_demo.html">Input demo</a> &middot; <a href="game-loop.html">Game loop &amp; timing</a></p>
+<a href="../../examples/input_demo.html">Input demo</a> &middot; <a href="game-loop.html">Game loop &amp; timing</a></p>
 """
 
 RENDERING = """
@@ -129,8 +129,8 @@ inRenderer.DrawTexture( *texture, asge::math::Float2{ 32.0f, 32.0f } );   // nat
 inRenderer.Present();""") + """
 <h2>See also</h2>
 <p>Source: """ + src("Video/VideoSystem.hpp") + ", " + src("Video/Graphics/Renderer.hpp") + ", " + src("Video/Graphics/Camera.hpp") + """.
-<a href="../examples/shapes_demo.html">Shapes demo</a> &middot; <a href="../examples/texture_demo.html">Texture demo</a> &middot;
-<a href="../examples/camera_demo.html">Camera demo</a> &middot; <a href="math.html">Math</a></p>
+<a href="../../examples/shapes_demo.html">Shapes demo</a> &middot; <a href="../../examples/texture_demo.html">Texture demo</a> &middot;
+<a href="../../examples/camera_demo.html">Camera demo</a> &middot; <a href="math.html">Math</a></p>
 """
 
 AUDIO = """
@@ -186,7 +186,7 @@ if ( source )
 }""") + """
 <h2>See also</h2>
 <p>Source: """ + src("Audio/AudioDevice.hpp") + ", " + src("Game/Components/AudioSource.hpp") + ", " + src("Game/Systems/AudioSystem.hpp") + """.
-<a href="../examples/audio_demo.html">Audio demo</a></p>
+<a href="../../examples/audio_demo.html">Audio demo</a></p>
 """
 
 FILESYSTEM = """
@@ -237,7 +237,7 @@ bool ok   = vfs.Exists( "textures/hero.png" );""") + """
 
 <h2>See also</h2>
 <p>Source: """ + src("Core/Filesystem/VirtualFileSystem.hpp") + ", " + src("Core/Filesystem/FileWatcher.hpp") + ", " + src("Core/Filesystem/FileIO.hpp") + """.
-<a href="../examples/file_watching.html">File watching example</a> &middot; <a href="assets.html">Assets</a></p>
+<a href="../../examples/file_watching.html">File watching example</a> &middot; <a href="assets.html">Assets</a></p>
 """
 
 ASSETS = """
@@ -292,7 +292,7 @@ display time. How frame tables are played is covered on the <a href="animation.h
 
 <h2>See also</h2>
 <p>Source: """ + src("Game/Assets/AssetManager.hpp") + ", " + src("Game/Assets/AssetPool.hpp") + ", " + src("Game/Assets/FrameTable.hpp") + """.
-<a href="../examples/texture_demo.html">Texture demo</a> &middot; <a href="../examples/animator_demo.html">Animator demo</a></p>
+<a href="../../examples/texture_demo.html">Texture demo</a> &middot; <a href="../../examples/animator_demo.html">Animator demo</a></p>
 """
 
 SCENES = """
@@ -382,7 +382,7 @@ menu live. See <a href="game-loop.html">Game loop &amp; timing</a> for how state
 
 <h2>See also</h2>
 <p>Source: """ + src("Game/Scene/SceneManager.hpp") + ", " + src("Game/Scene/SceneSerializer.hpp") + """.
-<a href="../examples/scene_demo.html">Scene demo</a> &middot; <a href="game-loop.html">Game loop &amp; timing</a> &middot;
+<a href="../../examples/scene_demo.html">Scene demo</a> &middot; <a href="game-loop.html">Game loop &amp; timing</a> &middot;
 <a href="ecs.html">ECS</a></p>
 """
 
@@ -447,7 +447,7 @@ collider.m_Layer      = 0b01;                      // I live on layer 1...
 collider.m_Mask       = 0b10;                      // ...and only care about layer 2""") + """
 <h2>See also</h2>
 <p>Source: """ + src("Game/Systems/PhysicsSystem.hpp") + ", " + src("Game/Components/Collider.hpp") + ", " + src("Core/Math/Geometry/Collision.hpp") + ", " + src("Core/Spatial/QuadTree.hpp") + """.
-<a href="../examples/physics_demo.html">Physics demo</a> &middot; <a href="math.html">Math</a></p>
+<a href="../../examples/physics_demo.html">Physics demo</a> &middot; <a href="math.html">Math</a></p>
 """
 
 UI = """
@@ -560,7 +560,7 @@ slide.Update( dt );
 float x = slide.Value();       // eased value; slide.IsFinished() once the duration has elapsed""") + """
 <h2>See also</h2>
 <p>Source: """ + src("Core/Math/Math.hpp") + ", " + src("Core/Math/Geometry/Collision.hpp") + ", " + src("Core/Math/Interpolation/Tween.hpp") + """.
-<a href="../examples/rotation_demo.html">Rotation demo</a> &middot; <a href="../examples/path_following_demo.html">Path following demo</a></p>
+<a href="../../examples/rotation_demo.html">Rotation demo</a> &middot; <a href="../../examples/path_following_demo.html">Path following demo</a></p>
 """
 
 PAGES = [

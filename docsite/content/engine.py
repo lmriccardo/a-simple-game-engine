@@ -1,4 +1,4 @@
-"""Engine section: Getting Started, API landing entry and the examples."""
+"""Engine section (Getting Started, API landing entry) and the Examples section."""
 import html
 
 from _shared import GITHUB_URL, ROOT, SITE, Page, code_card, register, render_page
@@ -13,11 +13,11 @@ register(Page(
     "Classes, structs and namespaces of the ASGE engine, generated from the source.",
 ))
 EXAMPLES_INDEX = register(Page(
-    "engine/examples/index.html", "All examples", "engine", "Examples",
+    "examples/index.html", "All examples", "examples", "Examples",
     f"{len(EXAMPLES)} runnable ASGE examples covering rendering, ECS, input, physics, audio, scenes and more.",
 ))
 EXAMPLE_PAGES = {
-    e["slug"]: register(Page(f"engine/examples/{e['slug']}.html", e["title"], "engine", "Examples", e["tagline"]))
+    e["slug"]: register(Page(f"examples/{e['slug']}.html", e["title"], "examples", "Examples", e["tagline"]))
     for e in EXAMPLES
 }
 
@@ -156,7 +156,7 @@ def example_card(e: dict) -> str:
     img_path = f"assets/img/examples/{e['slug']}.png"
     has_img = (SITE / img_path).exists()
     if has_img:
-        thumb = f'<img src="../../{img_path}" alt="{html.escape(e["title"])} screenshot" loading="lazy"/>'
+        thumb = f'<img src="../{img_path}" alt="{html.escape(e["title"])} screenshot" loading="lazy"/>'
     elif e["kind"] == "console":
         thumb = '<div class="noshot">console example<br/>(no window)</div>'
     else:
@@ -219,7 +219,7 @@ def build_example_detail(e: dict):
 
     if e["kind"] == "window":
         media = (
-            f'<img src="../../{img_path}" alt="{html.escape(e["title"])} screenshot"/>'
+            f'<img src="../{img_path}" alt="{html.escape(e["title"])} screenshot"/>'
             if has_img else
             '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:var(--text-muted);">screenshot pending</div>'
         )
@@ -241,14 +241,14 @@ def build_example_detail(e: dict):
         playable_section = f"""
     <div id="play-wrap" hidden>
       <div class="play-note">🎮 This example also has an experimental WebAssembly build — click below to play it right in this page.</div>
-      <button class="btn btn-primary" id="play-btn" data-target="../../playable/{slug}/index.html">Play {html.escape(e['title'])} in your browser</button>
+      <button class="btn btn-primary" id="play-btn" data-target="../playable/{slug}/index.html">Play {html.escape(e['title'])} in your browser</button>
       <div id="play-frame-wrap" hidden style="margin-top:16px;" class="example-media">
         <iframe id="play-frame" title="{html.escape(e['title'])} (playable build)" allow="autoplay"></iframe>
       </div>
     </div>
     <script>
       (function(){{
-        var url = "../../playable/{slug}/index.html";
+        var url = "../playable/{slug}/index.html";
         fetch(url, {{method: "HEAD"}}).then(function(r){{
           if (r.ok) document.getElementById("play-wrap").hidden = false;
         }}).catch(function(){{}});
@@ -317,7 +317,7 @@ def build_example_detail(e: dict):
   <div class="container">
     <h2>Run it yourself</h2>
     {cmake_target}
-    <p class="lede">See <a href="../getting-started.html">Installation</a> for the full build setup.</p>
+    <p class="lede">See <a href="../engine/getting-started.html">Installation</a> for the full build setup.</p>
   </div>
 </section>
 <section>
@@ -334,8 +334,8 @@ def build_example_detail(e: dict):
 def build() -> dict[str, str]:
     pages = {
         "engine/getting-started.html": build_install(),
-        "engine/examples/index.html": build_examples_index(),
+        "examples/index.html": build_examples_index(),
     }
     for e in EXAMPLES:
-        pages[f"engine/examples/{e['slug']}.html"] = build_example_detail(e)
+        pages[f"examples/{e['slug']}.html"] = build_example_detail(e)
     return pages

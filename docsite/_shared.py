@@ -20,7 +20,7 @@ class Page:
     """One page of the site. `path` is site-relative; `group` is the sidebar heading."""
     path: str
     title: str
-    section: str  # overview | engine | editor | releases | api
+    section: str  # overview | engine | examples | editor | releases | api
     group: str
     summary: str
 
@@ -37,6 +37,7 @@ SITE_MAP: list[Page] = []
 SECTIONS = [
     ("overview", "Overview", "index.html"),
     ("engine", "Engine", "engine/getting-started.html"),
+    ("examples", "Examples", "examples/index.html"),
     ("editor", "Editor", "editor/index.html"),
     ("releases", "Releases", "releases.html"),
 ]

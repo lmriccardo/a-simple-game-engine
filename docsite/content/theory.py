@@ -106,7 +106,7 @@ fixed order every frame - see <a href="game-loop.html">Game loop &amp; timing</a
 
 <h2>See also</h2>
 <p>Source: """ + src("Core/ECS/Registry.hpp") + ", " + src("Core/ECS/View.hpp") + ", " + src("Core/ECS/ComponentPool.hpp") + """.
-<a href="../examples/ecs_demo.html">ECS demo</a> &middot; <a href="../api/index.html">API reference</a></p>
+<a href="../../examples/ecs_demo.html">ECS demo</a> &middot; <a href="../api/index.html">API reference</a></p>
 """
 
 LOOP_SNIPPET = """// asge::Application<TGame>::Run(), abridged
@@ -240,7 +240,7 @@ a named <code>TimingBucket</code> held by the <code>TimingProfiler</code> single
 
 <h2>See also</h2>
 <p>Source: """ + src("Application/Application.hpp") + ", " + src("Game/Game.hpp") + ", " + src("Core/Time/Time.hpp") + """.
-<a href="../examples/scoped_profiler.html">Scoped profiler example</a> &middot; <a href="../examples/moving_box.html">Moving box</a></p>
+<a href="../../examples/scoped_profiler.html">Scoped profiler example</a> &middot; <a href="../../examples/moving_box.html">Moving box</a></p>
 """
 
 SIGNAL_SNIPPET = """asge::signals::Signal<int> onScore;
@@ -308,7 +308,7 @@ announcing a score change to the HUD.</p>
 
 <h2>See also</h2>
 <p>Source: """ + src("Events/Events.hpp") + ", " + src("Core/Patterns/Signal.hpp") + """.
-<a href="../examples/input_demo.html">Input demo</a></p>
+<a href="../../examples/input_demo.html">Input demo</a></p>
 """
 
 
