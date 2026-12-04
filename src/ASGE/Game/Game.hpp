@@ -153,7 +153,7 @@ private:
      */
     void RefreshFrozenScenes()
     {
-        auto resource = m_SceneManager.GetRegistry().GetResource<resources::FrozenScenes>();
+        auto resource = m_SceneManager.GetRegistry().template GetResource<resources::FrozenScenes>();
         if ( !resource ) return;
 
         auto& scenes = resource.Value().get().m_Scenes;
