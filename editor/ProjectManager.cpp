@@ -1,5 +1,6 @@
 #include "ProjectManager.hpp"
 
+#include <algorithm>
 #include <vector>
 
 #include <ASGE/Core/Formats/TOML/TOML_Builder.hpp>
@@ -57,6 +58,32 @@ asge::BoolResult SaveProject(
     {
         if ( scene.m_IsMain ) builder.Set( "MainScene", PortablePath( scene.m_Path, projectDir ) );
     }
+
+    for ( auto const& screen : inProject.m_Scenes )
+    {
+        std::vector<std::string> layerFiles;
+        for ( auto const& name : screen.m_Layers )
+        {
+            for ( auto const& layer : inProject.m_Scenes )
+            {
+                if ( layer.m_Name == name ) layerFiles.push_back( PortablePath( layer.m_Path, projectDir ) );
+            }
+        }
+        if ( layerFiles.empty() ) continue;
+
+        auto entry = builder.ArrayTable( "ScreenLayers" );
+        entry.Set( "Screen", PortablePath( screen.m_Path, projectDir ) );
+        entry.SetArray( "Layers", layerFiles );
+    }
+
+    std::vector<std::string> overlayPaths, layerPaths;
+    for ( auto const& scene : inProject.m_Scenes )
+    {
+        if ( scene.m_Kind == SceneKind::Overlay ) overlayPaths.push_back( PortablePath( scene.m_Path, projectDir ) );
+        if ( scene.m_Kind == SceneKind::Layer )   layerPaths.push_back( PortablePath( scene.m_Path, projectDir ) );
+    }
+    if ( !overlayPaths.empty() ) builder.SetArray( "OverlayScenes", overlayPaths );
+    if ( !layerPaths.empty() )   builder.SetArray( "LayerScenes", layerPaths );
 
     auto viewTable = builder.Table( "View" );
     viewTable.Set( "GridSpacing", inGridSpacing );
@@ -118,7 +145,23 @@ asge::BoolResult LoadProject(
     outProject.m_FilePath = inPath;
     for ( auto const& path : projectData.m_Scenes )
     {
-        outProject.m_Scenes.push_back( ProjectScene{ path.stem().string(), path, false, path == projectData.m_MainScene } );
+        auto const listed = []( auto const& inList, auto const& inPath )
+        {
+            return std::find( inList.begin(), inList.end(), inPath ) != inList.end();
+        };
+        auto const kind = listed( projectData.m_OverlayScenes, path ) ? SceneKind::Overlay
+                        : listed( projectData.m_LayerScenes, path )   ? SceneKind::Layer
+                                                                      : SceneKind::Screen;
+        outProject.m_Scenes.push_back( ProjectScene{
+            path.stem().string(), path, false, path == projectData.m_MainScene, false, kind } );
+    }
+    for ( auto const& entry : projectData.m_ScreenLayers )
+    {
+        for ( auto& screen : outProject.m_Scenes )
+        {
+            if ( screen.m_Path != entry.m_Screen ) continue;
+            for ( auto const& layer : entry.m_Layers ) screen.m_Layers.push_back( layer.stem().string() );
+        }
     }
 
     if ( doc.HasTable( "View" ) )

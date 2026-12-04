@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Building a game · ASGE</title>
+<meta name="description" content="How a game of your own plugs into the engine: a state id, one state per screen and a Game subclass handed to Application, and how the editor generates that project from screens, overlays and layers."/>
+<meta property="og:title" content="Building a game · ASGE"/>
+<meta property="og:description" content="How a game of your own plugs into the engine: a state id, one state per screen and a Game subclass handed to Application, and how the editor generates that project from screens, overlays and layers."/>
+<link rel="icon" type="image/svg+xml" href="../../assets/img/favicon.svg"/>
+<link rel="stylesheet" href="../../assets/css/style.css"/>
+
+</head>
+<body data-root="../../">
+<header class="site-header">
+  <div class="container">
+    <a class="brand" href="../../index.html"><img src="../../assets/img/logo.svg" alt=""/> ASGE</a>
+    <nav class="nav-links" aria-label="Sections">
+    <a href="../../index.html">Overview</a>
+    <a href="../../engine/getting-started.html" aria-current="page">Engine</a>
+    <a href="../../examples/index.html">Examples</a>
+    <a href="../../editor/index.html">Editor</a>
+    <a href="../../releases.html">Releases</a>
+    <a href="https://github.com/lmriccardo/a-simple-game-engine" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+    <div class="nav-right">
+      <button class="search-btn" data-search-open aria-label="Search the docs"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m21 21-4.3-4.3"></path></svg><span>Search</span><kbd>Ctrl K</kbd></button>
+      <button class="icon-btn" data-theme-toggle title="Toggle color theme" aria-label="Toggle color theme"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button>
+      <button class="icon-btn nav-toggle" data-nav-toggle title="Menu" aria-label="Toggle navigation menu" aria-controls="drawer"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    </div>
+  </div>
+</header>
+<div class="drawer" id="drawer">
+  <nav class="drawer-sections" aria-label="Sections">
+  <a href="../../index.html">Overview</a>
+    <a href="../../engine/getting-started.html" aria-current="page">Engine</a>
+    <a href="../../examples/index.html">Examples</a>
+    <a href="../../editor/index.html">Editor</a>
+    <a href="../../releases.html">Releases</a>
+    <a href="https://github.com/lmriccardo/a-simple-game-engine" target="_blank" rel="noopener">GitHub</a>
+  </nav>
+  <div class="side-group"><h4>Start</h4><ul><li><a href="../../engine/getting-started.html">Getting Started</a></li></ul></div>
+<div class="side-group"><h4>Theory</h4><ul><li><a href="../../engine/theory/index.html">Engine theory</a></li><li><a href="../../engine/theory/ecs.html">Entity-Component-System</a></li><li><a href="../../engine/theory/game-loop.html">Game loop &amp; timing</a></li><li><a href="../../engine/theory/building-a-game.html" aria-current="page">Building a game</a></li><li><a href="../../engine/theory/events-signals.html">Events &amp; signals</a></li><li><a href="../../engine/theory/memory-threading.html">Memory &amp; threading</a></li><li><a href="../../engine/theory/input.html">Input</a></li><li><a href="../../engine/theory/rendering.html">Rendering</a></li><li><a href="../../engine/theory/audio.html">Audio</a></li><li><a href="../../engine/theory/filesystem.html">Filesystem &amp; VFS</a></li><li><a href="../../engine/theory/assets.html">Assets</a></li><li><a href="../../engine/theory/animation.html">Animation</a></li><li><a href="../../engine/theory/scenes.html">Scenes</a></li><li><a href="../../engine/theory/physics.html">Physics</a></li><li><a href="../../engine/theory/ui.html">UI</a></li><li><a href="../../engine/theory/math.html">Math</a></li></ul></div>
+<div class="side-group"><h4>Components</h4><ul><li><a href="../../engine/components/index.html">Components</a></li><li><a href="../../engine/components/core.html">Core components</a></li><li><a href="../../engine/components/rendering.html">Rendering and animation components</a></li><li><a href="../../engine/components/physics.html">Physics components</a></li><li><a href="../../engine/components/audio.html">Audio components</a></li><li><a href="../../engine/components/path.html">Path components</a></li><li><a href="../../engine/components/ui.html">UI components</a></li></ul></div>
+<div class="side-group"><h4>Reference</h4><ul><li><a href="../../engine/api/index.html">API Reference</a></li></ul></div>
+</div>
+<main>
+<div class="container layout">
+<aside class="sidebar" aria-label="Section navigation"><div class="side-group"><h4>Start</h4><ul><li><a href="../../engine/getting-started.html">Getting Started</a></li></ul></div>
+<div class="side-group"><h4>Theory</h4><ul><li><a href="../../engine/theory/index.html">Engine theory</a></li><li><a href="../../engine/theory/ecs.html">Entity-Component-System</a></li><li><a href="../../engine/theory/game-loop.html">Game loop &amp; timing</a></li><li><a href="../../engine/theory/building-a-game.html" aria-current="page">Building a game</a></li><li><a href="../../engine/theory/events-signals.html">Events &amp; signals</a></li><li><a href="../../engine/theory/memory-threading.html">Memory &amp; threading</a></li><li><a href="../../engine/theory/input.html">Input</a></li><li><a href="../../engine/theory/rendering.html">Rendering</a></li><li><a href="../../engine/theory/audio.html">Audio</a></li><li><a href="../../engine/theory/filesystem.html">Filesystem &amp; VFS</a></li><li><a href="../../engine/theory/assets.html">Assets</a></li><li><a href="../../engine/theory/animation.html">Animation</a></li><li><a href="../../engine/theory/scenes.html">Scenes</a></li><li><a href="../../engine/theory/physics.html">Physics</a></li><li><a href="../../engine/theory/ui.html">UI</a></li><li><a href="../../engine/theory/math.html">Math</a></li></ul></div>
+<div class="side-group"><h4>Components</h4><ul><li><a href="../../engine/components/index.html">Components</a></li><li><a href="../../engine/components/core.html">Core components</a></li><li><a href="../../engine/components/rendering.html">Rendering and animation components</a></li><li><a href="../../engine/components/physics.html">Physics components</a></li><li><a href="../../engine/components/audio.html">Audio components</a></li><li><a href="../../engine/components/path.html">Path components</a></li><li><a href="../../engine/components/ui.html">UI components</a></li></ul></div>
+<div class="side-group"><h4>Reference</h4><ul><li><a href="../../engine/api/index.html">API Reference</a></li></ul></div></aside>
+<article class="article">
+<h1>Building a game</h1>
+<p class="lede">An engine is a library; a game is the small program of your own that plugs screens and rules into it.</p>
+
+<h2 id="the-concept">The concept</h2>
+<p>An engine supplies the parts every game needs (a window, a loop, input, drawing, physics) but not the game itself. The
+game is whatever your code adds: which screens exist, what each one does every frame and how the player moves between them.
+That is usually modelled as a <em>state machine of screens</em>: a menu, a level and a game-over page are states, and
+player actions or game events are the transitions between them. Keeping each screen in its own object means a level never
+has to know how the menu works.</p>
+<p>The other half of a game is <em>data</em>: levels, sprites and sounds that designers change without recompiling. A
+common split is to keep layout and content in files authored in a tool and put only behaviour (what a button does, when a
+level is won) in code.</p>
+
+<h2 id="how-asge-does-it">How ASGE does it</h2>
+<h3 id="a-game-in-code">A game in code</h3><p>A game made with ASGE is a small program of your own that plugs three things into the engine: a <em>state id</em> enum,
+one <code>IGameState</code> per screen, and a <code>Game</code> subclass that turns an id into a state. The engine owns the
+loop, the systems and the scene manager; your code only decides which screen is showing and what it does each frame.</p>
+<div class="code-card">
+  <div class="code-card-head"><span>main.cpp</span><button class="copy-btn" data-copy>Copy</button></div>
+  <pre><code class="language-cpp">enum class StateId { Menu, Level };                      // one id per screen
+
+class LevelState final : public asge::game::state::IGameState&lt;StateId&gt;
+{
+public:
+    void OnEnter() override {}                               // load the scene, connect callbacks
+    std::optional&lt;asge::game::state::Transition&lt;StateId&gt;&gt;
+    Update( float inDt, asge::input::InputState const&amp; inInput ) override { return std::nullopt; }
+    void Render( asge::video::IRenderer&amp; ) override {}
+    void OnSystemEvent( asge::event::SystemEvent const&amp; ) override {}
+};
+
+class MyGame final : public asge::game::Game&lt;StateId&gt;
+{
+public:
+    MyGame( asge::video::IRenderer&amp; inRenderer, asge::audio::AudioDevice&amp; inAudio ) : Game( inRenderer, inAudio )
+    {
+        LoadProject( &quot;game.asgeproject&quot; );                   // mounts the assets, reads the scene list
+        SetInitialState( StateId::Menu );
+    }
+
+protected:
+    std::unique_ptr&lt;StateType&gt; CreateState( StateId inId ) override   // builds a state from its id
+    {
+        return inId == StateId::Menu ? std::make_unique&lt;MenuState&gt;() : std::make_unique&lt;LevelState&gt;();
+    }
+};
+
+int main( int, char** )
+{
+    asge::Application&lt;MyGame&gt; app( asge::ApplicationConfig{ .s_Title = &quot;My game&quot; } );
+    app.Run();
+}</code></pre>
+</div><figure class="diagram">
+<div class="diagram-scroll">
+<svg viewBox="0 0 760 360" role="img" aria-labelledby="bg-title bg-desc" style="min-width:640px">
+<title id="bg-title">What you write and what ASGE provides</title>
+<desc id="bg-desc">main.cpp creates an Application of your Game subclass. The application runs the Game each frame. Your Game subclass extends the engine's Game and creates your states on demand. The engine's state stack calls those states every frame.</desc>
+<defs>
+<marker id="bg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="d-head"/></marker>
+<marker id="bg-arrow-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="d-head-b"/></marker>
+</defs>
+<text x="14" y="36" class="d-lane">Your code</text><text x="446" y="36" class="d-lane">ASGE</text><rect x="14" y="56" width="300" height="64" rx="6" class="d-node"/><text x="164" y="84" text-anchor="middle" class="d-name">main.cpp</text><text x="164" y="104" text-anchor="middle" class="d-sub">Application&lt;MyGame&gt; app( config );</text><rect x="446" y="56" width="300" height="64" rx="6" class="d-node"/><text x="596" y="84" text-anchor="middle" class="d-name">Application&lt;TGame&gt;</text><text x="596" y="104" text-anchor="middle" class="d-sub">window, input, audio, the loop</text><path class="d-arrow" d="M314 88H446" marker-end="url(#bg-arrow)"/><text x="380" y="80" text-anchor="middle" class="d-sub">creates</text><rect x="14" y="152" width="300" height="64" rx="6" class="d-node d-focal"/><text x="164" y="180" text-anchor="middle" class="d-name">MyGame</text><text x="164" y="200" text-anchor="middle" class="d-sub">Game&lt;StateId&gt; subclass</text><rect x="446" y="152" width="300" height="64" rx="6" class="d-node"/><text x="596" y="180" text-anchor="middle" class="d-name">Game&lt;TStateId&gt;</text><text x="596" y="200" text-anchor="middle" class="d-sub">systems, scenes, assets</text><path class="d-arrow d-b d-dash" d="M314 184H446" marker-end="url(#bg-arrow-b)"/><text x="380" y="176" text-anchor="middle" class="d-sub">extends</text><path class="d-arrow" d="M596 120V152" marker-end="url(#bg-arrow)"/><text x="604" y="140" class="d-sub">Update, Render</text><rect x="14" y="248" width="300" height="64" rx="6" class="d-node"/><text x="164" y="276" text-anchor="middle" class="d-name">MenuState, LevelState</text><text x="164" y="296" text-anchor="middle" class="d-sub">IGameState&lt;StateId&gt;</text><rect x="446" y="248" width="300" height="64" rx="6" class="d-node"/><text x="596" y="276" text-anchor="middle" class="d-name">GameStateStack</text><text x="596" y="296" text-anchor="middle" class="d-sub">Push, Pop, Replace</text><path class="d-arrow" d="M164 216V248" marker-end="url(#bg-arrow)"/><text x="172" y="236" class="d-sub">CreateState( id )</text><path class="d-arrow" d="M596 216V248" marker-end="url(#bg-arrow)"/><text x="604" y="236" class="d-sub">owns</text><path class="d-arrow" d="M446 280H314" marker-end="url(#bg-arrow)"/><text x="380" y="272" text-anchor="middle" class="d-sub">Update, Render</text><rect x="14" y="336" width="14" height="14" rx="2" class="d-node d-focal"/><text x="36" y="348" class="d-sub">the class you subclass</text><path class="d-arrow d-dash d-b" d="M300 343H336"/><text x="346" y="348" class="d-sub">inheritance</text>
+</svg>
+</div>
+<figcaption>Your code is three things: a state per screen, a <code>Game</code> subclass that builds them, and <code>main.cpp</code>. The loop, the systems and the stack are the engine's.</figcaption>
+</figure>
+<ol>
+  <li><strong>Describe the screens.</strong> Each screen (a menu, a level, a game-over page) gets a value in your id enum
+  and a class derived from <code>IGameState&lt;StateId&gt;</code>. <code>OnEnter()</code> loads its scene,
+  <code>Update()</code> holds its logic and may return a <code>Transition</code>, and <code>OnExit()</code> cleans up.</li>
+  <li><strong>Subclass <code>Game</code>.</strong> Its constructor calls <code>LoadProject()</code> to mount the assets and
+  read the scene list of an <code>.asgeproject</code>, then <code>SetInitialState()</code>. <code>CreateState()</code> is the
+  only place that knows how to build each state.</li>
+  <li><strong>Hand it to <code>Application</code>.</strong> <code>Application&lt;MyGame&gt;</code> opens the window and runs
+  the loop above until a state asks to quit.</li>
+</ol>
+<p>Screens move through the stack: <code>Replace</code> swaps the current one (menu to level), <code>Push</code> puts one on
+top and <code>Pop</code> returns to the one below. A pause menu is a pushed state that draws over the level and freezes it;
+see <a href="scenes.html">Scenes</a> for how its scene is loaded additively.</p>
+<figure class="diagram">
+<div class="diagram-scroll">
+<svg viewBox="0 0 760 380" role="img" aria-labelledby="bs-title bs-desc" style="min-width:640px">
+<title id="bs-title">A pause overlay on the state stack</title>
+<desc id="bs-desc">PauseState is pushed on top of LevelState and popped to return. While it is on top, three flags tell the engine what happens to the level below: its gameplay systems are frozen, it is still drawn, and its own Update is not called.</desc>
+<defs>
+<marker id="bs-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="d-head"/></marker>
+<marker id="bs-arrow-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="d-head-b"/></marker>
+</defs>
+<text x="14" y="36" class="d-lane">State stack, top first</text><text x="330" y="36" class="d-lane">While PauseState is on top, the level below</text><rect x="14" y="48" width="260" height="176" rx="6" class="d-node d-focal"/><text x="144" y="132" text-anchor="middle" class="d-name">PauseState</text><text x="144" y="152" text-anchor="middle" class="d-sub">overlay pushed over a screen</text><rect x="330" y="48" width="416" height="48" rx="6" class="d-node"/><text x="538" y="68" text-anchor="middle" class="d-name">is frozen</text><text x="538" y="88" text-anchor="middle" class="d-sub">PausesBelow(): movement, physics, audio stop</text><rect x="330" y="112" width="416" height="48" rx="6" class="d-node"/><text x="538" y="132" text-anchor="middle" class="d-name">is still drawn</text><text x="538" y="152" text-anchor="middle" class="d-sub">RendersBelow(): the menu draws over it</text><rect x="330" y="176" width="416" height="48" rx="6" class="d-node"/><text x="538" y="196" text-anchor="middle" class="d-name">skips its own Update()</text><text x="538" y="216" text-anchor="middle" class="d-sub">BlocksUpdateBelow(), true by default</text><path class="d-arrow" d="M274 72H330" marker-end="url(#bs-arrow)"/><path class="d-arrow" d="M274 136H330" marker-end="url(#bs-arrow)"/><path class="d-arrow" d="M274 200H330" marker-end="url(#bs-arrow)"/><rect x="14" y="272" width="260" height="64" rx="6" class="d-node"/><text x="144" y="300" text-anchor="middle" class="d-name">LevelState</text><text x="144" y="320" text-anchor="middle" class="d-sub">the screen underneath</text><path class="d-arrow" d="M84 272V224" marker-end="url(#bs-arrow)"/><text x="92" y="254" class="d-sub">Push(Pause)</text><path class="d-arrow d-b d-dash" d="M204 224V272" marker-end="url(#bs-arrow-b)"/><text x="212" y="254" class="d-sub">Pop()</text><rect x="14" y="356" width="14" height="14" rx="2" class="d-node d-focal"/><text x="36" y="368" class="d-sub">the state on top</text><path class="d-arrow d-dash d-b" d="M300 363H336"/><text x="346" y="368" class="d-sub">return to the screen</text>
+</svg>
+</div>
+<figcaption>Both overlays and plain screens are states; what makes an overlay is these three answers. The overlay's own scene keeps running.</figcaption>
+</figure>
+
+<h3 id="letting-the-editor-write-the-boilerplate">Letting the editor write the boilerplate</h3>
+<p>Writing a state class per scene by hand is repetitive, so the <a href="../../editor/index.html">level editor</a> can
+generate the project: <em>C++ Project &gt; New C++ Project</em> writes a CMake project into <code>code/</code> next to the
+<code>.asgeproject</code>. What it generates depends on the <em>kind</em> chosen when each scene was created:</p>
+<table>
+  <thead><tr><th>Scene kind</th><th>Use it for</th><th>Generated</th></tr></thead>
+  <tbody>
+    <tr><td>Screen</td><td>A level, a main menu, a game-over page</td><td>A state with an id, loaded as the main scene</td></tr>
+    <tr><td>Overlay</td><td>A pause menu, a dialog, a minigame</td><td>A state that is pushed over a screen, draws over it and pauses it</td></tr>
+    <tr><td>Layer</td><td>A HUD, a minimap</td><td>A controller class, attached to the screens that show it</td></tr>
+  </tbody>
+</table>
+<figure class="diagram">
+<div class="diagram-scroll">
+<svg viewBox="0 0 760 364" role="img" aria-labelledby="bk-title bk-desc" style="min-width:640px">
+<title id="bk-title">What each scene kind generates</title>
+<desc id="bk-desc">A layer scene generates a SceneLayer controller that a screen loads through AddLayer. A screen scene generates a state on SceneState. An overlay scene generates an OverlayState, which extends SceneState and is pushed over a screen.</desc>
+<defs>
+<marker id="bk-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="d-head"/></marker>
+<marker id="bk-arrow-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="d-head-b"/></marker>
+</defs>
+<text x="14" y="36" class="d-lane">Scene kind</text><text x="232" y="36" class="d-lane">Generated base</text><text x="510" y="36" class="d-lane">At runtime</text><rect x="14" y="56" width="150" height="64" rx="6" class="d-node"/><text x="89" y="84" text-anchor="middle" class="d-name">Layer</text><text x="89" y="104" text-anchor="middle" class="d-sub">HUD, minimap</text><rect x="232" y="56" width="210" height="64" rx="6" class="d-node"/><text x="337" y="84" text-anchor="middle" class="d-name">SceneLayer</text><text x="337" y="104" text-anchor="middle" class="d-sub">states/&lt;Name&gt;Layer</text><rect x="510" y="56" width="236" height="64" rx="6" class="d-node"/><text x="628" y="84" text-anchor="middle" class="d-name">Never pushed</text><text x="628" y="104" text-anchor="middle" class="d-sub">owned by a screen</text><path class="d-arrow" d="M164 88H232" marker-end="url(#bk-arrow)"/><path class="d-arrow" d="M442 88H510" marker-end="url(#bk-arrow)"/><rect x="14" y="152" width="150" height="64" rx="6" class="d-node"/><text x="89" y="180" text-anchor="middle" class="d-name">Screen</text><text x="89" y="200" text-anchor="middle" class="d-sub">level, menu</text><rect x="232" y="152" width="210" height="64" rx="6" class="d-node d-focal"/><text x="337" y="180" text-anchor="middle" class="d-name">SceneState</text><text x="337" y="200" text-anchor="middle" class="d-sub">states/&lt;Name&gt;State</text><rect x="510" y="152" width="236" height="64" rx="6" class="d-node"/><text x="628" y="180" text-anchor="middle" class="d-name">A state id</text><text x="628" y="200" text-anchor="middle" class="d-sub">Replace( id ) or main scene</text><path class="d-arrow" d="M164 184H232" marker-end="url(#bk-arrow)"/><path class="d-arrow" d="M442 184H510" marker-end="url(#bk-arrow)"/><rect x="14" y="248" width="150" height="64" rx="6" class="d-node"/><text x="89" y="276" text-anchor="middle" class="d-name">Overlay</text><text x="89" y="296" text-anchor="middle" class="d-sub">pause, dialog</text><rect x="232" y="248" width="210" height="64" rx="6" class="d-node"/><text x="337" y="276" text-anchor="middle" class="d-name">OverlayState</text><text x="337" y="296" text-anchor="middle" class="d-sub">states/&lt;Name&gt;State</text><rect x="510" y="248" width="236" height="64" rx="6" class="d-node"/><text x="628" y="276" text-anchor="middle" class="d-name">A state id</text><text x="628" y="296" text-anchor="middle" class="d-sub">Push( id ) over a screen</text><path class="d-arrow" d="M164 280H232" marker-end="url(#bk-arrow)"/><path class="d-arrow" d="M442 280H510" marker-end="url(#bk-arrow)"/><path class="d-arrow d-b" d="M337 120V152" marker-end="url(#bk-arrow-b)"/><text x="345" y="140" class="d-sub">AddLayer()</text><path class="d-arrow d-b d-dash" d="M337 248V216" marker-end="url(#bk-arrow-b)"/><text x="345" y="236" class="d-sub">extends</text><rect x="14" y="340" width="14" height="14" rx="2" class="d-node d-focal"/><text x="36" y="352" class="d-sub">the base of every screen</text><path class="d-arrow d-dash d-b" d="M300 347H336"/><text x="346" y="352" class="d-sub">extends</text>
+</svg>
+</div>
+<figcaption>The kind is chosen when the scene is created. Layers are attached to screens in the editor; the generated <code>Game.cpp</code> calls <code>AddLayer()</code> for you.</figcaption>
+</figure>
+<p>The generated files split into two groups. <code>StateId.hpp</code>, <code>SceneState.hpp</code>,
+<code>Game.hpp</code>, <code>Game.cpp</code> and <code>project_files.cmake</code> are rewritten by <em>Update C++
+Project</em>, so they are never edited. <code>main.cpp</code>, <code>CMakeLists.txt</code> and everything under
+<code>states/</code> are yours and are never overwritten. A screen or overlay gets <code>states/&lt;Name&gt;State</code>
+with two places to write code: <code>OnSceneLoaded()</code>, called once its scene is loaded, where you look up widgets by the
+name set in the editor and connect their callbacks, and <code>OnUpdate()</code>, called every frame. Inside them
+<code>Replace()</code>, <code>Push()</code>, <code>Pop()</code> and <code>Quit()</code> request a state change that takes
+effect the same frame, and connections made with <code>Connect()</code> are dropped when the state exits.</p>
+<p>A layer is never pushed. Its scene is attached to a screen with <em>Scene &gt; Layers</em> in the editor, which previews
+it over that screen and stores the attachment in the project. The generated <code>Game.cpp</code> then calls
+<code>AddLayer()</code> on that screen's state, and the state loads the layer after its own scene, updates it before its own
+<code>OnUpdate()</code> and unloads it on exit. The layer's logic is written once, in its <code>states/&lt;Name&gt;Layer</code>
+class, and every screen that attaches it gets it without any code of its own.</p>
+
+<h2 id="see-also">See also</h2>
+<p>Source: <a href="https://github.com/lmriccardo/a-simple-game-engine/blob/main/src/ASGE/Application/Application.hpp" target="_blank" rel="noopener"><code>Application/Application.hpp</code></a>, <a href="https://github.com/lmriccardo/a-simple-game-engine/blob/main/src/ASGE/Game/Game.hpp" target="_blank" rel="noopener"><code>Game/Game.hpp</code></a>, <a href="https://github.com/lmriccardo/a-simple-game-engine/blob/main/src/ASGE/Game/States/GameState.hpp" target="_blank" rel="noopener"><code>Game/States/GameState.hpp</code></a>.
+<a href="game-loop.html">Game loop &amp; timing</a> &middot; <a href="scenes.html">Scenes</a> &middot;
+<a href="../../editor/work-with-scenes.html">Work with scenes</a></p>
+</article>
+<aside class="toc-wrap"><nav class="toc" aria-label="On this page"><h4>On this page</h4><ul><li class="l2"><a href="#the-concept">The concept</a></li><li class="l2"><a href="#how-asge-does-it">How ASGE does it</a></li><li class="l3"><a href="#a-game-in-code">A game in code</a></li><li class="l3"><a href="#letting-the-editor-write-the-boilerplate">Letting the editor write the boilerplate</a></li><li class="l2"><a href="#see-also">See also</a></li></ul></nav></aside>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="container">
+    <div>&#169; ASGE, A Simple Game Engine. MIT Licensed.</div>
+    <div class="footer-links">
+      <a href="https://github.com/lmriccardo/a-simple-game-engine" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/lmriccardo/a-simple-game-engine/issues" target="_blank" rel="noopener">Issues</a>
+      <a href="../../index.html#roadmap">Roadmap</a>
+      <a href="../../releases.html">Releases</a>
+    </div>
+  </div>
+</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.10.0/highlight.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.10.0/languages/cpp.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.10.0/languages/cmake.min.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.10.0/styles/atom-one-dark.min.css" media="(prefers-color-scheme: dark)"/>
+<dialog class="search-modal" aria-label="Search the docs">
+  <input type="search" placeholder="Search the docs..." autocomplete="off" aria-label="Search"/>
+  <div class="search-results"></div>
+</dialog>
+<script src="../../assets/js/main.js"></script>
+<script src="../../assets/js/search.js"></script>
+
+</body>
+</html>

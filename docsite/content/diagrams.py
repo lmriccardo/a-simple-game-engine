@@ -328,3 +328,82 @@ AUDIO = _figure(
     + _legend(148, "runs once per frame"),
     "A source keeps the same stream for its whole lifetime, so replaying it never creates a new one.",
 )
+
+# --- Building a game: who writes what, the state stack, scene kinds ----------------
+
+BUILD_STACK = _figure(
+    "bg", "What you write and what ASGE provides",
+    "main.cpp creates an Application of your Game subclass. The application runs the Game each frame. Your Game subclass extends the engine's Game and creates your states on demand. The engine's state stack calls those states every frame.",
+    360,
+    '<text x="14" y="36" class="d-lane">Your code</text>'
+    '<text x="446" y="36" class="d-lane">ASGE</text>'
+    + _node(14, 56, 300, 64, "main.cpp", "Application&lt;MyGame&gt; app( config );")
+    + _node(446, 56, 300, 64, "Application&lt;TGame&gt;", "window, input, audio, the loop")
+    + _arrow("bg", "M314 88H446")
+    + '<text x="380" y="80" text-anchor="middle" class="d-sub">creates</text>'
+    + _node(14, 152, 300, 64, "MyGame", "Game&lt;StateId&gt; subclass", focal=True)
+    + _node(446, 152, 300, 64, "Game&lt;TStateId&gt;", "systems, scenes, assets")
+    + _arrow("bg", "M314 184H446", teal=True, dash=True)
+    + '<text x="380" y="176" text-anchor="middle" class="d-sub">extends</text>'
+    + _arrow("bg", "M596 120V152")
+    + '<text x="604" y="140" class="d-sub">Update, Render</text>'
+    + _node(14, 248, 300, 64, "MenuState, LevelState", "IGameState&lt;StateId&gt;")
+    + _node(446, 248, 300, 64, "GameStateStack", "Push, Pop, Replace")
+    + _arrow("bg", "M164 216V248")
+    + '<text x="172" y="236" class="d-sub">CreateState( id )</text>'
+    + _arrow("bg", "M596 216V248")
+    + '<text x="604" y="236" class="d-sub">owns</text>'
+    + _arrow("bg", "M446 280H314")
+    + '<text x="380" y="272" text-anchor="middle" class="d-sub">Update, Render</text>'
+    + _legend(336, "the class you subclass", "inheritance"),
+    "Your code is three things: a state per screen, a <code>Game</code> subclass that builds them, and <code>main.cpp</code>. The loop, the systems and the stack are the engine's.",
+)
+
+BUILD_STATES = _figure(
+    "bs", "A pause overlay on the state stack",
+    "PauseState is pushed on top of LevelState and popped to return. While it is on top, three flags tell the engine what happens to the level below: its gameplay systems are frozen, it is still drawn, and its own Update is not called.",
+    380,
+    '<text x="14" y="36" class="d-lane">State stack, top first</text>'
+    '<text x="330" y="36" class="d-lane">While PauseState is on top, the level below</text>'
+    + _node(14, 48, 260, 176, "PauseState", "overlay pushed over a screen", focal=True)
+    + _node(330, 48, 416, 48, "is frozen", "PausesBelow(): movement, physics, audio stop")
+    + _node(330, 112, 416, 48, "is still drawn", "RendersBelow(): the menu draws over it")
+    + _node(330, 176, 416, 48, "skips its own Update()", "BlocksUpdateBelow(), true by default")
+    + _arrow("bs", "M274 72H330")
+    + _arrow("bs", "M274 136H330")
+    + _arrow("bs", "M274 200H330")
+    + _node(14, 272, 260, 64, "LevelState", "the screen underneath")
+    + _arrow("bs", "M84 272V224")
+    + '<text x="92" y="254" class="d-sub">Push(Pause)</text>'
+    + _arrow("bs", "M204 224V272", teal=True, dash=True)
+    + '<text x="212" y="254" class="d-sub">Pop()</text>'
+    + _legend(356, "the state on top", "return to the screen"),
+    "Both overlays and plain screens are states; what makes an overlay is these three answers. The overlay's own scene keeps running.",
+)
+
+BUILD_KINDS = _figure(
+    "bk", "What each scene kind generates",
+    "A layer scene generates a SceneLayer controller that a screen loads through AddLayer. A screen scene generates a state on SceneState. An overlay scene generates an OverlayState, which extends SceneState and is pushed over a screen.",
+    364,
+    '<text x="14" y="36" class="d-lane">Scene kind</text>'
+    '<text x="232" y="36" class="d-lane">Generated base</text>'
+    '<text x="510" y="36" class="d-lane">At runtime</text>'
+    + _node(14, 56, 150, 64, "Layer", "HUD, minimap")
+    + _node(232, 56, 210, 64, "SceneLayer", "states/&lt;Name&gt;Layer")
+    + _node(510, 56, 236, 64, "Never pushed", "owned by a screen")
+    + _arrow("bk", "M164 88H232") + _arrow("bk", "M442 88H510")
+    + _node(14, 152, 150, 64, "Screen", "level, menu")
+    + _node(232, 152, 210, 64, "SceneState", "states/&lt;Name&gt;State", focal=True)
+    + _node(510, 152, 236, 64, "A state id", "Replace( id ) or main scene")
+    + _arrow("bk", "M164 184H232") + _arrow("bk", "M442 184H510")
+    + _node(14, 248, 150, 64, "Overlay", "pause, dialog")
+    + _node(232, 248, 210, 64, "OverlayState", "states/&lt;Name&gt;State")
+    + _node(510, 248, 236, 64, "A state id", "Push( id ) over a screen")
+    + _arrow("bk", "M164 280H232") + _arrow("bk", "M442 280H510")
+    + _arrow("bk", "M337 120V152", teal=True)
+    + '<text x="345" y="140" class="d-sub">AddLayer()</text>'
+    + _arrow("bk", "M337 248V216", teal=True, dash=True)
+    + '<text x="345" y="236" class="d-sub">extends</text>'
+    + _legend(340, "the base of every screen", "extends"),
+    "The kind is chosen when the scene is created. Layers are attached to screens in the editor; the generated <code>Game.cpp</code> calls <code>AddLayer()</code> for you.",
+)

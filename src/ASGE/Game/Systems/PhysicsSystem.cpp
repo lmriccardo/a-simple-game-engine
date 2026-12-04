@@ -8,6 +8,7 @@
 #include "../Components/Path.hpp"
 #include "../Components/Hierarchy.hpp"
 #include "../Events.hpp"
+#include "../Resources/FrozenScenes.hpp"
 
 #include <ASGE/Core/Math/Geometry/Collision.hpp>
 #include <ASGE/Core/Spatial/QuadTree.hpp>
@@ -283,6 +284,16 @@ bool CheckCollision(
     asge::game::systems::PhysicsState& ioState, std::map<EntityPair, asge::game::systems::TriggerSides>& ioPairs,
     std::vector<TriggerContact>& ioContacts ) noexcept
 {
+    // A pair with a frozen entity is not tested; a trigger pair already in
+    // contact is carried over so the freeze emits no Exit event.
+    if ( asge::game::resources::IsFrozen( inRegistry, inE1 ) || asge::game::resources::IsFrozen( inRegistry, inE2 ) )
+    {
+        auto const key = MakeCanonicalPair( inE1, inE2 );
+        if ( auto const it = ioState.m_PreviousTriggerPairs.find( key ); it != ioState.m_PreviousTriggerPairs.end() )
+            ioPairs.emplace( key, it->second );
+        return true;
+    }
+
     auto const& c1 = inRegistry.GetComponent<Collider>( inE1 ).Value().get();
     auto const& c2 = inRegistry.GetComponent<Collider>( inE2 ).Value().get();
     auto&       t1 = inRegistry.GetComponent<Transform>( inE1 ).Value().get();
@@ -373,6 +384,8 @@ void asge::game::systems::MovementSystem(ecs::Registry &inRegistry, float inDelt
     for ( auto [ entity, transform, velocity ]
             : inRegistry.View<components::Transform, components::Velocity>() )
     {
+        if ( resources::IsFrozen( inRegistry, entity ) ) continue;
+
         auto& t = transform.get();
         t.m_LocalCoordinates.x() += velocity.get().m_DX * inDeltaTime;
         t.m_LocalCoordinates.y() += velocity.get().m_DY * inDeltaTime;
@@ -457,7 +470,7 @@ void asge::game::systems::GravitySystem(ecs::Registry &inRegistry, float inDelta
     for ( auto [e, v, r] : 
             inRegistry.View<components::Velocity, components::Rigidbody>() )
     {
-        if ( !r.get().m_AffectedByGravity ) continue;
+        if ( !r.get().m_AffectedByGravity || resources::IsFrozen( inRegistry, e ) ) continue;
         v.get().m_DY += kGravity * inDeltaTime;
     }
 }
@@ -481,6 +494,7 @@ void asge::game::systems::PathFollowingSystem(ecs::Registry &inRegistry, float i
         auto& transform = t.get();
 
         if ( pathFollow.m_Paused ) continue; // see PathFollowPause: stays exactly where it is
+        if ( resources::IsFrozen( inRegistry, e ) ) continue;
 
         // Path follow component only works if the current entity is a children of 
         // a parent entity that holds a Path component, which drives the position.

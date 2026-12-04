@@ -129,6 +129,86 @@ asge::game::scene::SceneManager::TakeRestoredEntities() noexcept
     return std::exchange( m_RestoredEntities, {} );
 }
 
+asge::BoolResult asge::game::scene::SceneManager::LoadAndTag(
+    str::String const &inSceneId, std::function<BoolResult( ecs::Registry& )> const &inLoad) noexcept
+{
+    // SceneSerializer::Load/LoadFromFile only ever create new entities and
+    // only ever roll back ones they created this call on failure, so a
+    // failed load can't disturb entities that are already live.
+    auto const before = m_Registry.AllEntities();
+    auto result = inLoad( m_Registry );
+    if ( !result ) return result;
+
+    // Tag every entity the load just created (present now, absent before).
+    for ( auto entity : m_Registry.AllEntities() )
+    {
+        bool const isNew = std::find( before.begin(), before.end(), entity ) == before.end();
+        if ( !isNew ) continue;
+
+        if ( auto tagResult = m_Registry.AddComponent<SceneId>( entity, SceneId{ inSceneId } ); !tagResult )
+        {
+            tagResult.LogError(); // not fatal to the load itself, but leaves this entity untaggable
+        }
+    }
+    return BoolResult::Ok();
+}
+
+asge::BoolResult asge::game::scene::SceneManager::LoadSceneAdditive(
+    str::String const &inVirtualPath, LoadContext* outCtx) noexcept
+{
+    return LoadAdditiveCommon( inVirtualPath, outCtx, [&]( ecs::Registry& inRegistry )
+    {
+        return m_Serializer.Load( inRegistry, inVirtualPath, outCtx );
+    } );
+}
+
+asge::BoolResult asge::game::scene::SceneManager::LoadSceneAdditiveFromFile(
+    filesystem::Path const &inPath, LoadContext* outCtx) noexcept
+{
+    return LoadAdditiveCommon( inPath.string(), outCtx, [&]( ecs::Registry& inRegistry )
+    {
+        return m_Serializer.LoadFromFile( inRegistry, inPath, outCtx );
+    } );
+}
+
+asge::BoolResult asge::game::scene::SceneManager::LoadAdditiveCommon(
+    str::String const &inVirtualPath, LoadContext* outCtx,
+    std::function<BoolResult( ecs::Registry& )> const &inLoad) noexcept
+{
+    if ( outCtx ) *outCtx = {};
+    m_RestoredEntities.clear();
+
+    if ( m_CurrentScenePath && *m_CurrentScenePath == inVirtualPath ) return BoolResult::Ok();
+    if ( std::find( m_AdditiveScenes.begin(), m_AdditiveScenes.end(), inVirtualPath ) != m_AdditiveScenes.end() )
+        return BoolResult::Ok();
+
+    if ( auto snapshotIt = m_Snapshots.find( inVirtualPath ); snapshotIt != m_Snapshots.end() )
+    {
+        auto snapshot = std::move( snapshotIt->second );
+        m_Snapshots.erase( snapshotIt );
+        RestoreScene( inVirtualPath, snapshot );
+    }
+    else if ( auto result = LoadAndTag( inVirtualPath, inLoad ); !result )
+    {
+        return result;
+    }
+
+    m_AdditiveScenes.push_back( inVirtualPath );
+    return BoolResult::Ok();
+}
+
+void asge::game::scene::SceneManager::UnloadAdditiveScene(str::String const &inVirtualPath) noexcept
+{
+    auto const it = std::find( m_AdditiveScenes.begin(), m_AdditiveScenes.end(), inVirtualPath );
+    if ( it == m_AdditiveScenes.end() ) return;
+
+    for ( auto entity : EntitiesInScene( inVirtualPath ) )
+    {
+        if ( auto result = m_Registry.DestroyEntity( entity ); !result ) result.LogError();
+    }
+    m_AdditiveScenes.erase( it );
+}
+
 asge::BoolResult asge::game::scene::SceneManager::LoadSceneCommon(
     str::String const &inSceneId, std::function<BoolResult( ecs::Registry& )> const &inLoad) noexcept
 {
@@ -151,28 +231,12 @@ asge::BoolResult asge::game::scene::SceneManager::LoadSceneCommon(
         return BoolResult::Ok();
     }
 
+    if ( std::find( m_AdditiveScenes.begin(), m_AdditiveScenes.end(), inSceneId ) != m_AdditiveScenes.end() )
+        return BoolResult::Err( make_error_code( errors::SceneError::SceneLoadedAdditively ), inSceneId );
+
     // Not resident anywhere -- load straight into the shared Registry,
     // alongside whatever's still live from the outgoing scene (if any).
-    // SceneSerializer::Load/LoadFromFile only ever create new entities and
-    // only ever roll back ones they created this call on failure, so a
-    // failed load can't disturb the outgoing scene's still-live entities.
-    auto const before = m_Registry.AllEntities();
-    auto result = inLoad( m_Registry );
-    if ( !result ) return result;
-
-    // Tag every entity the load just created (present now, absent before)
-    // with this scene's identity, so EntitiesInScene()/eviction/unload can
-    // find them again.
-    for ( auto entity : m_Registry.AllEntities() )
-    {
-        bool const isNew = std::find( before.begin(), before.end(), entity ) == before.end();
-        if ( !isNew ) continue;
-
-        if ( auto tagResult = m_Registry.AddComponent<SceneId>( entity, SceneId{ inSceneId } ); !tagResult )
-        {
-            tagResult.LogError(); // not fatal to the load itself, but leaves this entity untaggable
-        }
-    }
+    if ( auto result = LoadAndTag( inSceneId, inLoad ); !result ) return result;
 
     // Only now, with the new scene confirmed loaded, suspend the outgoing
     // one -- keeps only one scene's entities live in the Registry at a time
@@ -262,33 +326,40 @@ void asge::game::scene::SceneManager::RequestUnload() noexcept
     m_PendingPath.clear();
 }
 
+void asge::game::scene::SceneManager::RequestLoadAdditive(str::String const &inVirtualPath) noexcept
+{
+    m_PendingAdditive.emplace_back( true, inVirtualPath );
+}
+
+void asge::game::scene::SceneManager::RequestUnloadAdditive(str::String const &inVirtualPath) noexcept
+{
+    m_PendingAdditive.emplace_back( false, inVirtualPath );
+}
+
 bool asge::game::scene::SceneManager::HasPendingTransition() const noexcept
 {
-    return m_PendingKind != PendingKind::None;
+    return m_PendingKind != PendingKind::None || !m_PendingAdditive.empty();
 }
 
 asge::BoolResult asge::game::scene::SceneManager::ApplyPendingTransition() noexcept
 {
-    switch ( m_PendingKind )
-    {
-    case PendingKind::None:
-        return BoolResult::Ok();
+    // Take everything first so a failure can't leave requests stuck pending.
+    auto const kind = std::exchange( m_PendingKind, PendingKind::None );
+    auto const path = std::exchange( m_PendingPath, {} );
+    auto const additive = std::exchange( m_PendingAdditive, {} );
 
-    case PendingKind::Unload:
-        m_PendingKind = PendingKind::None;
-        UnloadScene();
-        return BoolResult::Ok();
-
-    case PendingKind::Load:
+    if ( kind == PendingKind::Unload ) UnloadScene();
+    else if ( kind == PendingKind::Load )
     {
-        auto path = std::move( m_PendingPath );
-        m_PendingKind = PendingKind::None;
-        m_PendingPath.clear();
-        return LoadScene( path );
-    }
+        if ( auto result = LoadScene( path ); !result ) return result;
     }
 
-    return BoolResult::Ok(); // unreachable -- silences a spurious "not all paths return" warning
+    for ( auto const& [ isLoad, additivePath ] : additive )
+    {
+        if ( !isLoad ) { UnloadAdditiveScene( additivePath ); continue; }
+        if ( auto result = LoadSceneAdditive( additivePath ); !result ) return result;
+    }
+    return BoolResult::Ok();
 }
 
 std::vector<asge::ecs::Entity> asge::game::scene::SceneManager::EntitiesInScene(str::String const &inVirtualPath) const noexcept

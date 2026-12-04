@@ -103,6 +103,6 @@ one; a small hysteresis stops a heading sitting on a boundary from flickering. A
 </AnimClipSet>""") + code_card("animator.cpp", "cpp", """SetFlag( animator, "running", moving );          // persistent: keeps its value until set again
 if ( attackPressed ) Fire( animator, "attack" ); // one-shot: consumed by the transition that listens""") + """
 <h2>See also</h2>
-<p><a href="../examples/animator_demo.html">Animator demo</a> &middot; <a href="assets.html">Assets</a> &middot;
+<p><a href="../../examples/animator_demo.html">Animator demo</a> &middot; <a href="assets.html">Assets</a> &middot;
 <a href="../components/index.html">Components reference</a></p>
 """

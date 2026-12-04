@@ -844,3 +844,160 @@ TEST_F(SceneManagerTest, TakeRestoredEntities_MapsEntitiesFromBeforeASuspendToTh
     EXPECT_EQ(restored.at(before), manager.ActiveEntities().at(0));
     EXPECT_TRUE(manager.TakeRestoredEntities().empty()); // taking clears it
 }
+
+// ─── Additive scenes ────────────────────────────────────────────────────────
+
+class AdditiveSceneTest : public SceneManagerTest
+{
+protected:
+    std::filesystem::path m_HudPath;
+    std::filesystem::path m_OtherPath;
+
+    void SetUp() override
+    {
+        SceneManagerTest::SetUp();
+        m_HudPath = m_Root / "hud.toml";
+        m_OtherPath = m_Root / "other.toml";
+        WriteValidScene(m_ScenePath, 1.0f);
+        WriteValidScene(m_HudPath, 7.0f);
+        WriteValidScene(m_OtherPath, 2.0f);
+    }
+};
+
+TEST_F(AdditiveSceneTest, LoadSceneAdditive_KeepsPrimaryLiveAndScopesActiveEntitiesToIt)
+{
+    SceneManager manager{ m_Vfs };
+    ASSERT_TRUE(manager.LoadScene("scenes/scene.toml").IsOk());
+    ASSERT_TRUE(manager.LoadSceneAdditive("scenes/hud.toml").IsOk());
+
+    EXPECT_EQ(manager.GetRegistry().AllEntities().size(), 2u);
+    EXPECT_EQ(manager.ActiveEntities().size(), 1u);
+    EXPECT_EQ(manager.EntitiesInScene("scenes/hud.toml").size(), 1u);
+    EXPECT_EQ(manager.AdditiveScenes(), std::vector<asge::str::String>{ "scenes/hud.toml" });
+}
+
+TEST_F(AdditiveSceneTest, LoadScene_SwitchingPrimaryLeavesAdditiveLiveWithSameHandle)
+{
+    SceneManager manager{ m_Vfs };
+    ASSERT_TRUE(manager.LoadScene("scenes/scene.toml").IsOk());
+    ASSERT_TRUE(manager.LoadSceneAdditive("scenes/hud.toml").IsOk());
+    auto const hud = manager.EntitiesInScene("scenes/hud.toml").at(0);
+
+    ASSERT_TRUE(manager.LoadScene("scenes/other.toml").IsOk());
+
+    EXPECT_EQ(manager.EntitiesInScene("scenes/hud.toml"), std::vector<asge::ecs::Entity>{ hud });
+    EXPECT_EQ(manager.CachedSceneCount(), 1u); // scene.toml only
+    EXPECT_EQ(manager.GetRegistry().AllEntities().size(), 2u);
+}
+
+TEST_F(AdditiveSceneTest, UnloadAdditiveScene_DestroysOnlyThatScene_AndUnloadSceneLeavesAdditiveAlone)
+{
+    SceneManager manager{ m_Vfs };
+    ASSERT_TRUE(manager.LoadScene("scenes/scene.toml").IsOk());
+    ASSERT_TRUE(manager.LoadSceneAdditive("scenes/hud.toml").IsOk());
+
+    manager.UnloadScene();
+    EXPECT_EQ(manager.GetRegistry().AllEntities().size(), 1u);
+
+    manager.UnloadAdditiveScene("scenes/hud.toml");
+    EXPECT_TRUE(manager.GetRegistry().AllEntities().empty());
+    EXPECT_TRUE(manager.AdditiveScenes().empty());
+}
+
+TEST_F(AdditiveSceneTest, SaveScene_WritesOnlyThePrimaryScene)
+{
+    SceneManager manager{ m_Vfs };
+    ASSERT_TRUE(manager.LoadScene("scenes/scene.toml").IsOk());
+    ASSERT_TRUE(manager.LoadSceneAdditive("scenes/hud.toml").IsOk());
+
+    auto const out = m_Root / "saved.toml";
+    ASSERT_TRUE(manager.SaveScene(out).IsOk());
+
+    asge::ecs::Registry loaded;
+    SceneSerializer serializer{ m_Vfs };
+    ASSERT_TRUE(serializer.LoadFromFile(loaded, out).IsOk());
+    EXPECT_EQ(loaded.AllEntities().size(), 1u);
+}
+
+TEST_F(AdditiveSceneTest, LoadSceneAdditive_OfPrimaryOrAlreadyAdditiveIsANoOp)
+{
+    SceneManager manager{ m_Vfs };
+    ASSERT_TRUE(manager.LoadScene("scenes/scene.toml").IsOk());
+
+    EXPECT_TRUE(manager.LoadSceneAdditive("scenes/scene.toml").IsOk());
+    EXPECT_TRUE(manager.AdditiveScenes().empty());
+
+    ASSERT_TRUE(manager.LoadSceneAdditive("scenes/hud.toml").IsOk());
+    EXPECT_TRUE(manager.LoadSceneAdditive("scenes/hud.toml").IsOk());
+    EXPECT_EQ(manager.AdditiveScenes().size(), 1u);
+    EXPECT_EQ(manager.GetRegistry().AllEntities().size(), 2u);
+}
+
+TEST_F(AdditiveSceneTest, LoadScene_OfAnAdditiveSceneFailsWithSceneLoadedAdditively)
+{
+    SceneManager manager{ m_Vfs };
+    ASSERT_TRUE(manager.LoadScene("scenes/scene.toml").IsOk());
+    ASSERT_TRUE(manager.LoadSceneAdditive("scenes/hud.toml").IsOk());
+
+    auto result = manager.LoadScene("scenes/hud.toml");
+    ASSERT_FALSE(result.IsOk());
+    EXPECT_EQ(result.Code(), make_error_code(SceneError::SceneLoadedAdditively));
+    EXPECT_EQ(*manager.CurrentScenePath(), "scenes/scene.toml");
+}
+
+TEST_F(AdditiveSceneTest, LoadSceneAdditive_FailedLoadDisturbsNothing)
+{
+    SceneManager manager{ m_Vfs };
+    ASSERT_TRUE(manager.LoadScene("scenes/scene.toml").IsOk());
+    ASSERT_TRUE(manager.LoadSceneAdditive("scenes/hud.toml").IsOk());
+
+    EXPECT_FALSE(manager.LoadSceneAdditive("scenes/missing.toml").IsOk());
+
+    EXPECT_EQ(manager.GetRegistry().AllEntities().size(), 2u);
+    EXPECT_EQ(manager.AdditiveScenes().size(), 1u);
+}
+
+TEST_F(AdditiveSceneTest, LoadSceneAdditive_RestoresASnapshottedSceneWithItsLiveState)
+{
+    SceneManager manager{ m_Vfs };
+    ASSERT_TRUE(manager.LoadScene("scenes/scene.toml").IsOk());
+    manager.GetRegistry().GetComponent<Velocity>(manager.ActiveEntities().at(0)).Value().get().m_DX = 99.0f;
+    ASSERT_TRUE(manager.LoadScene("scenes/other.toml").IsOk()); // suspends scene.toml
+
+    ASSERT_TRUE(manager.LoadSceneAdditive("scenes/scene.toml").IsOk());
+
+    auto const entities = manager.EntitiesInScene("scenes/scene.toml");
+    ASSERT_EQ(entities.size(), 1u);
+    EXPECT_FLOAT_EQ(manager.GetRegistry().GetComponent<Velocity>(entities[0]).Value().get().m_DX, 99.0f);
+    EXPECT_EQ(manager.CachedSceneCount(), 0u);
+}
+
+TEST_F(AdditiveSceneTest, ApplyPendingTransition_AppliesPrimaryAndQueuedAdditiveRequestsInOneFrame)
+{
+    SceneManager manager{ m_Vfs };
+    manager.RequestLoad("scenes/scene.toml");
+    manager.RequestLoadAdditive("scenes/hud.toml");
+    manager.RequestLoadAdditive("scenes/other.toml");
+    manager.RequestUnloadAdditive("scenes/other.toml");
+    EXPECT_TRUE(manager.HasPendingTransition());
+
+    ASSERT_TRUE(manager.ApplyPendingTransition().IsOk());
+
+    EXPECT_FALSE(manager.HasPendingTransition());
+    EXPECT_EQ(*manager.CurrentScenePath(), "scenes/scene.toml");
+    EXPECT_EQ(manager.AdditiveScenes(), std::vector<asge::str::String>{ "scenes/hud.toml" });
+    EXPECT_EQ(manager.GetRegistry().AllEntities().size(), 2u);
+}
+
+TEST_F(AdditiveSceneTest, LoadSceneAdditiveFromFile_TagsWithThePathString_AndUnloadsByIt)
+{
+    SceneManager manager{ m_Vfs };
+    ASSERT_TRUE(manager.LoadSceneFromFile(m_ScenePath).IsOk());
+    ASSERT_TRUE(manager.LoadSceneAdditiveFromFile(m_HudPath).IsOk());
+
+    EXPECT_EQ(manager.AdditiveScenes(), std::vector<asge::str::String>{ m_HudPath.string() });
+    EXPECT_EQ(manager.EntitiesInScene(m_HudPath.string()).size(), 1u);
+
+    manager.UnloadAdditiveScene(m_HudPath.string());
+    EXPECT_EQ(manager.GetRegistry().AllEntities().size(), 1u);
+}

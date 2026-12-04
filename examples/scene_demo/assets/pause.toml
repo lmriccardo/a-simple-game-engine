@@ -1,0 +1,39 @@
+# Pause overlay, loaded additively over the level scene (SceneManager::LoadSceneAdditive).
+# Static -- no Velocity -- and loaded after the level, so it draws on top.
+# m_Tint = (alpha << 32) | (r << 16) | (g << 8) | b.
+
+# Dimmed backdrop: the 32x32 checker stretched over the 800x600 window, black at alpha 170.
+[[entity]]
+[entity.Transform]
+m_X = 0.0
+m_Y = 0.0
+m_Rotation = 0.0
+m_ScaleX = 25.0
+m_ScaleY = 18.75
+
+[entity.Sprite]
+m_VirtualPath = "assets/checker.bmp"
+m_Tint = 730144440320
+
+# The two bars of a "pause" icon.
+[[entity]]
+[entity.Transform]
+m_X = 360.0
+m_Y = 252.0
+m_Rotation = 0.0
+m_ScaleX = 0.8
+m_ScaleY = 3.0
+
+[entity.Sprite]
+m_VirtualPath = "assets/checker.bmp"
+
+[[entity]]
+[entity.Transform]
+m_X = 415.0
+m_Y = 252.0
+m_Rotation = 0.0
+m_ScaleX = 0.8
+m_ScaleY = 3.0
+
+[entity.Sprite]
+m_VirtualPath = "assets/checker.bmp"

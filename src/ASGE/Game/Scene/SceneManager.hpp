@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include <ASGE/Core/Errors.hpp>
@@ -17,23 +18,27 @@ namespace asge::game::scene
 {
 
 /**
- * @brief Owns one Registry holding only the active scene's entities.
+ * @brief Owns one Registry holding the active scene's entities plus any additive scenes.
  *
  * Switches which scene is "active" without reloading one it has already
  * visited.
  *
  * Every other visited scene stays resident as an in-memory snapshot (see
- * m_Snapshots) rather than as live entities in the shared Registry, so
- * exactly one scene's entities are ever enumerable at a time and a switch
- * back to a snapshotted scene is a fast in-memory restore, not a disk read.
+ * m_Snapshots) rather than as live entities in the shared Registry, so a
+ * switch back to a snapshotted scene is a fast in-memory restore, not a
+ * disk read. Additive scenes (LoadSceneAdditive()) are the exception: they
+ * stay live next to the active one and survive its switches. Only the
+ * active scene is targeted by ActiveEntities(), SaveScene(), CreateEntity()
+ * and friends. Hierarchy links across scenes are unsupported.
  */
 class SceneManager
 {
     filesystem::VirtualFileSystem const& m_Vfs;      // Resolves scene virtual paths; not owned
     SceneSerializer m_Serializer{ m_Vfs };           // Reads and writes scene files
 
-    ecs::Registry m_Registry;                          // Only the active scene's entities, tagged by SceneId
+    ecs::Registry m_Registry;                          // Active and additive scenes' entities, tagged by SceneId
     std::optional<str::String> m_CurrentScenePath;     // Active scene's path; nullopt: nothing active
+    std::vector<str::String> m_AdditiveScenes;         // Live scenes besides the active one
 
     std::unordered_map<str::String, ecs::Registry> m_Snapshots; // Suspended scenes by SceneId path
     std::unordered_map<str::String, std::unordered_map<ecs::Entity, ecs::Entity>> m_SuspendedHandles; // Old -> snapshot handle, per scene
@@ -42,6 +47,7 @@ class SceneManager
     enum class PendingKind { None, Load, Unload };
     PendingKind m_PendingKind{ PendingKind::None }; // Queued transition, if any; a later request overwrites it
     str::String m_PendingPath;                      // Scene to load when m_PendingKind is Load
+    std::vector<std::pair<bool, str::String>> m_PendingAdditive; // Queued additive (isLoad, path), applied in order after the primary one
 
     /**
      * @brief Copies every serializable component of an entity onto another.
@@ -80,6 +86,25 @@ class SceneManager
      * m_CurrentScenePath; callers manage both.
      */
     void RestoreScene( str::String const& inSceneId, ecs::Registry const& inSnapshot ) noexcept;
+
+    /**
+     * @brief Shared body of LoadSceneAdditive() and LoadSceneAdditiveFromFile().
+     *
+     * Handles the already-active/additive no-ops and the snapshot restore;
+     * otherwise loads through inLoad.
+     */
+    BoolResult LoadAdditiveCommon(
+        str::String const& inSceneId, LoadContext* outCtx,
+        std::function<BoolResult( ecs::Registry& )> const& inLoad ) noexcept;
+
+    /**
+     * @brief Runs inLoad into m_Registry and tags the entities it created with inSceneId.
+     *
+     * A failed load disturbs nothing already live.
+     */
+    BoolResult LoadAndTag(
+        str::String const& inSceneId,
+        std::function<BoolResult( ecs::Registry& )> const& inLoad ) noexcept;
 
     /**
      * @brief Shared body of LoadScene() and LoadSceneFromFile().
@@ -123,9 +148,41 @@ public:
     BoolResult LoadSceneFromFile( filesystem::Path const& inPath, LoadContext* outCtx = nullptr ) noexcept;
 
     /**
+     * @brief Loads inVirtualPath live next to the active scene, which stays active.
+     *
+     * Additive scenes are not suspended when LoadScene() switches the active
+     * one. A no-op if it is already active or additive; restored from its
+     * snapshot if it was visited before. A failed disk load disturbs nothing
+     * resident.
+     */
+    BoolResult LoadSceneAdditive( str::String const& inVirtualPath, LoadContext* outCtx = nullptr ) noexcept;
+
+    /**
+     * @brief LoadSceneAdditive()'s counterpart for a scene file addressed by a real path.
+     *
+     * Symmetric with LoadSceneFromFile(): the SceneId defaults to inPath's
+     * string form, and UnloadAdditiveScene() takes that same string.
+     */
+    BoolResult LoadSceneAdditiveFromFile( filesystem::Path const& inPath, LoadContext* outCtx = nullptr ) noexcept;
+
+    /**
+     * @brief Destroys every entity of the additive scene inVirtualPath.
+     *
+     * No snapshot is kept. No-op if it isn't additive.
+     */
+    void UnloadAdditiveScene( str::String const& inVirtualPath ) noexcept;
+
+    /**
+     * @brief Scenes currently loaded additively, in load order.
+     *
+     * The active scene is not included.
+     */
+    [[nodiscard]] std::vector<str::String> const& AdditiveScenes() const noexcept { return m_AdditiveScenes; }
+
+    /**
      * @brief Destroys every entity belonging to the active scene.
      *
-     * Leaves nothing active; snapshotted scenes are kept.
+     * Leaves nothing active; snapshotted and additive scenes are kept.
      */
     void UnloadScene() noexcept;
 
@@ -192,7 +249,22 @@ public:
     void RequestUnload() noexcept;
 
     /**
-     * @brief True if a RequestLoad()/RequestUnload() transition is still waiting to apply.
+     * @brief Queues an additive load for the next ApplyPendingTransition() call.
+     *
+     * Additive requests queue in order and never overwrite each other or the
+     * RequestLoad()/RequestUnload() one.
+     */
+    void RequestLoadAdditive( str::String const& inVirtualPath ) noexcept;
+
+    /**
+     * @brief Queues UnloadAdditiveScene() for the next ApplyPendingTransition() call.
+     *
+     * See RequestLoadAdditive().
+     */
+    void RequestUnloadAdditive( str::String const& inVirtualPath ) noexcept;
+
+    /**
+     * @brief True if a queued transition is still waiting to apply.
      *
      * Cleared by ApplyPendingTransition().
      */
@@ -201,7 +273,9 @@ public:
     /**
      * @brief Applies the queued transition, if any.
      *
-     * A no-op returning Ok when nothing is pending.
+     * Applies the RequestLoad()/RequestUnload() one first, then the additive
+     * ones in order, stopping at the first error (the rest are dropped). A
+     * no-op returning Ok when nothing is pending.
      */
     BoolResult ApplyPendingTransition() noexcept;
 
@@ -237,14 +311,14 @@ public:
     [[nodiscard]] Result<ecs::Entity> DuplicateEntity( ecs::Entity inEntity ) noexcept;
 
     /**
-     * @brief The Registry backing only the active scene.
+     * @brief The Registry holding the active scene and every additive scene.
      *
-     * Other resident scenes are snapshotted, not here.
+     * Merely snapshotted scenes are not here.
      */
     [[nodiscard]] ecs::Registry& GetRegistry() noexcept { return m_Registry; }
 
     /**
-     * @brief Read-only access to the active scene's Registry.
+     * @brief Read-only access to the live Registry.
      *
      * See GetRegistry().
      */

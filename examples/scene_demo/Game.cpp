@@ -9,6 +9,7 @@ using asge::game::components::Sprite;
 using asge::game::components::Transform;
 using asge::game::components::Velocity;
 
+constexpr char const* kPauseScene = "assets/pause.toml";
 constexpr float kWindowWidth  = 800.0f;
 constexpr float kWindowHeight = 600.0f;
 constexpr float kPlayerSpeed  = 220.0f;
@@ -90,6 +91,11 @@ void SceneDemoState::SaveSceneSnapshot() const
 std::optional<asge::game::state::Transition<int>>
 SceneDemoState::Update([[maybe_unused]] float inDeltaTime, asge::input::InputState const& inInput)
 {
+    // Esc pushes the pause state, which freezes this level (PausesBelow) while
+    // its own overlay scene keeps running.
+    if ( inInput.IsKeyPressed(asge::input::Keycode::ESCAPE) )
+        return asge::game::state::Transition<int>{ 1, asge::game::state::TransitionKind::Push };
+
     UpdatePlayerVelocity(inInput);
     WrapAroundScreen();
 
@@ -130,6 +136,38 @@ void SceneDemoState::OnSystemEvent([[maybe_unused]] asge::event::SystemEvent con
     // from polling InputState in Update() instead (see input_demo).
 }
 
+PauseState::PauseState( asge::game::scene::SceneManager& inSceneManager )
+: m_SceneManager(inSceneManager)
+{
+}
+
+std::optional<asge::game::state::Transition<int>>
+PauseState::Update([[maybe_unused]] float inDeltaTime, asge::input::InputState const& inInput)
+{
+    if ( inInput.IsKeyPressed(asge::input::Keycode::ESCAPE) )
+        return asge::game::state::Transition<int>{ 0, asge::game::state::TransitionKind::Pop };
+    return std::nullopt;
+}
+
+void PauseState::Render([[maybe_unused]] asge::video::IRenderer& inRenderer) {}
+
+void PauseState::OnSystemEvent([[maybe_unused]] asge::event::SystemEvent const& inSysEvent) {}
+
+void PauseState::OnEnter()
+{
+    if ( auto result = m_SceneManager.LoadSceneAdditive( kPauseScene ); !result ) result.LogError();
+}
+
+void PauseState::OnExit()
+{
+    m_SceneManager.UnloadAdditiveScene( kPauseScene );
+}
+
+asge::str::String PauseState::SceneId() const
+{
+    return kPauseScene;
+}
+
 SceneDemoGame::SceneDemoGame(asge::video::IRenderer& inRenderer, asge::audio::AudioDevice& inAudioDev)
 : Game(inRenderer, inAudioDev)
 {
@@ -142,10 +180,12 @@ SceneDemoGame::SceneDemoGame(asge::video::IRenderer& inRenderer, asge::audio::Au
     auto loadResult = m_SceneManager.LoadScene("assets/scene.toml");
     if ( !loadResult ) loadResult.LogError();
 
+
     SetInitialState(0);
 }
 
-std::unique_ptr<SceneDemoGame::StateType> SceneDemoGame::CreateState([[maybe_unused]] int inId)
+std::unique_ptr<SceneDemoGame::StateType> SceneDemoGame::CreateState( int inId )
 {
+    if ( inId == 1 ) return std::make_unique<PauseState>( m_SceneManager );
     return std::make_unique<SceneDemoState>( m_SceneManager, m_Assets );
 }

@@ -763,6 +763,25 @@ viewport camera and panel toggles, all rebindable from Preferences. Plan:
 - [x] View menu gains Reset View, Frame Selected, Zoom In/Out and a Bottom
       Panel toggle; File menu items and Build Output show their bindings.
 
+## Phase 24 - Scene Kinds and Layers
+
+**Goal**: Every scene has a kind chosen when it is created, and the C++
+project generated from the editor follows it: a screen is a state, an overlay
+is a pushed state that pauses the screen below, and a layer (HUD, minimap) is
+attached to the screens that show it. Plan:
+[`docs/plans/06.2-additive-scenes-editor-and-codegen.md`](../plans/06.2-additive-scenes-editor-and-codegen.md).
+
+- [x] `Create a Scene` asks for the kind (Screen, Overlay, Layer) with a hint
+      for each; `Scene > Kind` changes it later. The kind is stored in the
+      `.asgeproject` and a change updates the C++ project.
+- [x] The generated project has a state per screen, an overlay state per
+      overlay (loads its scene next to the screen's, pauses and draws over
+      it) and a controller class per layer.
+- [x] `Scene > Layers` attaches a layer to the active screen and previews it
+      read-only; the preview follows the active screen. Attachments are stored
+      per screen (`[[ScreenLayers]]`) and the generated `Game.cpp` adds them,
+      so a screen needs no hand-written load, update or unload calls.
+
 ## Explicitly deferred — do not build until a concrete need forces it
 
 Consistent with "no speculative abstraction, no second consumer, no

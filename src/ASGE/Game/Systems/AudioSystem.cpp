@@ -1,6 +1,7 @@
 #include "AudioSystem.hpp"
 
 #include <ASGE/Game/Components/AudioSource.hpp>
+#include <ASGE/Game/Resources/FrozenScenes.hpp>
 
 namespace
 {
@@ -49,6 +50,8 @@ void asge::game::systems::AudioSystem(ecs::Registry &inRegistry, audio::AudioDev
 {
     for ( auto [ entity, source ] : inRegistry.View<components::AudioSource>() )
     {
+        if ( resources::IsFrozen( inRegistry, entity ) ) continue;
+
         auto& s = source.get();
 
         if ( s.m_Stream != nullptr && !s.m_Stream->IsValid() ) continue;

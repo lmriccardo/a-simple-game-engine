@@ -50,6 +50,24 @@ asge::Result<asge::game::project::ProjectData> asge::game::project::LoadProjectF
         data.m_Scenes.push_back( Resolve( base, scene ) );
     }
 
+    for ( int index = 0; doc.GetTable( "ScreenLayers", index ); ++index )
+    {
+        auto const table = doc.GetTable( "ScreenLayers", index ).Value();
+        ScreenLayers entry{ Resolve( base, table.Get<std::string>( "Screen", {} ) ), {} };
+        for ( auto const& layer : table.GetArray<std::string>( "Layers" ) ) entry.m_Layers.push_back( Resolve( base, layer ) );
+        data.m_ScreenLayers.push_back( std::move( entry ) );
+    }
+
+    for ( auto const& scene : doc.GetArray<std::string>( "OverlayScenes" ) )
+    {
+        data.m_OverlayScenes.push_back( Resolve( base, scene ) );
+    }
+
+    for ( auto const& scene : doc.GetArray<std::string>( "LayerScenes" ) )
+    {
+        data.m_LayerScenes.push_back( Resolve( base, scene ) );
+    }
+
     if ( auto const main = doc.Get<std::string>( "MainScene", {} ); !main.empty() )
     {
         data.m_MainScene = Resolve( base, main );

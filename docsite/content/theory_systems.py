@@ -70,7 +70,7 @@ It is not a second event source: <code>InputState</code> simply consumes the sam
 }""") + """
 <h2>See also</h2>
 <p>Source: """ + src("Input/InputSystem.hpp") + ", " + src("Input/InputState.hpp") + """.
-<a href="../examples/input_demo.html">Input demo</a> &middot; <a href="game-loop.html">Game loop &amp; timing</a></p>
+<a href="../../examples/input_demo.html">Input demo</a> &middot; <a href="game-loop.html">Game loop &amp; timing</a></p>
 """
 
 RENDERING = """
@@ -129,8 +129,8 @@ inRenderer.DrawTexture( *texture, asge::math::Float2{ 32.0f, 32.0f } );   // nat
 inRenderer.Present();""") + """
 <h2>See also</h2>
 <p>Source: """ + src("Video/VideoSystem.hpp") + ", " + src("Video/Graphics/Renderer.hpp") + ", " + src("Video/Graphics/Camera.hpp") + """.
-<a href="../examples/shapes_demo.html">Shapes demo</a> &middot; <a href="../examples/texture_demo.html">Texture demo</a> &middot;
-<a href="../examples/camera_demo.html">Camera demo</a> &middot; <a href="math.html">Math</a></p>
+<a href="../../examples/shapes_demo.html">Shapes demo</a> &middot; <a href="../../examples/texture_demo.html">Texture demo</a> &middot;
+<a href="../../examples/camera_demo.html">Camera demo</a> &middot; <a href="math.html">Math</a></p>
 """
 
 AUDIO = """
@@ -186,7 +186,7 @@ if ( source )
 }""") + """
 <h2>See also</h2>
 <p>Source: """ + src("Audio/AudioDevice.hpp") + ", " + src("Game/Components/AudioSource.hpp") + ", " + src("Game/Systems/AudioSystem.hpp") + """.
-<a href="../examples/audio_demo.html">Audio demo</a></p>
+<a href="../../examples/audio_demo.html">Audio demo</a></p>
 """
 
 FILESYSTEM = """
@@ -237,7 +237,7 @@ bool ok   = vfs.Exists( "textures/hero.png" );""") + """
 
 <h2>See also</h2>
 <p>Source: """ + src("Core/Filesystem/VirtualFileSystem.hpp") + ", " + src("Core/Filesystem/FileWatcher.hpp") + ", " + src("Core/Filesystem/FileIO.hpp") + """.
-<a href="../examples/file_watching.html">File watching example</a> &middot; <a href="assets.html">Assets</a></p>
+<a href="../../examples/file_watching.html">File watching example</a> &middot; <a href="assets.html">Assets</a></p>
 """
 
 ASSETS = """
@@ -292,7 +292,7 @@ display time. How frame tables are played is covered on the <a href="animation.h
 
 <h2>See also</h2>
 <p>Source: """ + src("Game/Assets/AssetManager.hpp") + ", " + src("Game/Assets/AssetPool.hpp") + ", " + src("Game/Assets/FrameTable.hpp") + """.
-<a href="../examples/texture_demo.html">Texture demo</a> &middot; <a href="../examples/animator_demo.html">Animator demo</a></p>
+<a href="../../examples/texture_demo.html">Texture demo</a> &middot; <a href="../../examples/animator_demo.html">Animator demo</a></p>
 """
 
 SCENES = """
@@ -317,6 +317,12 @@ remapping right is the hardest part of any serializer.</p>
 <p>Switching can mean destroying the old world and loading the new from disk, which is simple but slow, or keeping visited
 scenes in memory so returning is instant at the cost of RAM. Which is right depends on how big levels are and how often
 players move between them.</p>
+
+<h3>Layering scenes</h3>
+<p>Some content does not replace the level but sits on top of it: a heads-up display, a minimap, a pause menu, a dialog.
+Loading such a scene <em>additively</em> keeps the current one alive and adds the new entities next to it, so the two
+share one world and one frame. The questions are then who owns the extra scene (whoever loads it must also unload it),
+what happens to it when the main scene changes, and whether the scene underneath keeps running while it is shown.</p>
 
 <h2>How ASGE does it</h2>
 """ + SCENES_DIAGRAM + """
@@ -351,9 +357,33 @@ asge::ecs::Registry& registry = scenes.GetRegistry();   // the active scene's en
 <p><code>Game</code> owns a scene manager and exposes loading through the project API, so a typical game loads a project
 and scene instead of building one by hand.</p>
 
+<h3>Additive scenes</h3>
+<p><code>LoadSceneAdditive(virtualPath)</code> (or <code>LoadSceneAdditiveFromFile(path)</code> for a real path) loads a
+scene <em>next to</em> the active one, which stays active. Its entities live in the same <code>Registry</code>, each tagged
+with the scene's <code>SceneId</code>, so <code>EntitiesInScene(id)</code> finds them again. Additive scenes are never
+suspended into a snapshot: they survive <code>LoadScene()</code> switching the active scene, and
+<code>UnloadAdditiveScene(id)</code> destroys their entities outright. <code>AdditiveScenes()</code> lists what is loaded.
+Only the active scene is saved, edited or targeted by <code>ActiveEntities()</code>, and links between entities of
+different scenes are unsupported. Asking <code>LoadScene()</code> for a scene that is currently additive fails with
+<code>SceneError::SceneLoadedAdditively</code>. <code>RequestLoadAdditive()</code> and <code>RequestUnloadAdditive()</code>
+queue a change for the next <code>ApplyPendingTransition()</code>, and <code>Game::LoadSceneAdditive()</code> also resolves
+the new scene's assets.</p>
+""" + code_card("additive.cpp", "cpp", """scenes.LoadScene( "scenes/level1.asgescene" );          // the active scene
+scenes.LoadSceneAdditive( "scenes/hud.asgescene" );     // shown over it, same Registry
+
+scenes.LoadScene( "scenes/level2.asgescene" );          // hud stays; level1 becomes a snapshot
+scenes.UnloadAdditiveScene( "scenes/hud.asgescene" );   // entities destroyed, no snapshot""") + """
+<p>An additive scene is how ASGE builds a pause menu. A state that returns <code>true</code> from <code>PausesBelow()</code>
+and names its own scene in <code>SceneId()</code> makes <code>Game</code> skip every other scene's entities in the
+gameplay systems (movement, gravity, path following, collision, audio, animation) while it is on the stack; UI and
+rendering keep running. Together with <code>RendersBelow()</code> (draw over the screen underneath) and the default
+<code>BlocksUpdateBelow()</code> (the screen's own <code>Update()</code> stops) this freezes the level and leaves the pause
+menu live. See <a href="game-loop.html">Game loop &amp; timing</a> for how states stack.</p>
+
 <h2>See also</h2>
 <p>Source: """ + src("Game/Scene/SceneManager.hpp") + ", " + src("Game/Scene/SceneSerializer.hpp") + """.
-<a href="../examples/scene_demo.html">Scene demo</a> &middot; <a href="ecs.html">ECS</a></p>
+<a href="../../examples/scene_demo.html">Scene demo</a> &middot; <a href="game-loop.html">Game loop &amp; timing</a> &middot;
+<a href="ecs.html">ECS</a></p>
 """
 
 PHYSICS = """
@@ -417,7 +447,7 @@ collider.m_Layer      = 0b01;                      // I live on layer 1...
 collider.m_Mask       = 0b10;                      // ...and only care about layer 2""") + """
 <h2>See also</h2>
 <p>Source: """ + src("Game/Systems/PhysicsSystem.hpp") + ", " + src("Game/Components/Collider.hpp") + ", " + src("Core/Math/Geometry/Collision.hpp") + ", " + src("Core/Spatial/QuadTree.hpp") + """.
-<a href="../examples/physics_demo.html">Physics demo</a> &middot; <a href="math.html">Math</a></p>
+<a href="../../examples/physics_demo.html">Physics demo</a> &middot; <a href="math.html">Math</a></p>
 """
 
 UI = """
@@ -530,7 +560,7 @@ slide.Update( dt );
 float x = slide.Value();       // eased value; slide.IsFinished() once the duration has elapsed""") + """
 <h2>See also</h2>
 <p>Source: """ + src("Core/Math/Math.hpp") + ", " + src("Core/Math/Geometry/Collision.hpp") + ", " + src("Core/Math/Interpolation/Tween.hpp") + """.
-<a href="../examples/rotation_demo.html">Rotation demo</a> &middot; <a href="../examples/path_following_demo.html">Path following demo</a></p>
+<a href="../../examples/rotation_demo.html">Rotation demo</a> &middot; <a href="../../examples/path_following_demo.html">Path following demo</a></p>
 """
 
 PAGES = [

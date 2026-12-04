@@ -122,11 +122,16 @@ void FloatFromColor( asge::graphics::RGBA_Color inColor, float outRGBA[4] ) noex
  * Sprite/UIRect RenderSystem would ever actually draw) fall back to
  * IsDrawnAbove's own entity-index tiebreak, same as RenderSystem's sort.
  */
-asge::ecs::Entity PickEntityAt( asge::ecs::Registry& inRegistry, asge::math::Float2 inWorldPos ) noexcept
+asge::ecs::Entity PickEntityAt(
+    asge::ecs::Registry& inRegistry, asge::math::Float2 inWorldPos,
+    std::vector<AdditiveSceneEntities> const& inAdditive ) noexcept
 {
     auto picked = asge::ecs::Entity::Null();
     for ( auto entity : inRegistry.AllEntities() )
     {
+        // Additive scenes are read-only context -- never pickable.
+        if ( std::ranges::any_of( inAdditive, [&]( AdditiveSceneEntities const& inScene )
+             { return std::ranges::find( inScene.m_Entities, entity ) != inScene.m_Entities.end(); } ) ) continue;
         auto transformResult = inRegistry.GetComponent<Transform>( entity );
         if ( !transformResult ) continue;
 
@@ -433,6 +438,92 @@ void RenameActiveSceneWithGroups(
 }
 
 /**
+ * @brief Loads inScene live next to the active scene and resolves its assets.
+ *
+ * Additive scenes are display-only here: SaveScene and the entity tools only ever touch the
+ * active scene, so nothing in one is ever written back.
+ */
+bool LoadAdditiveScene(
+    ProjectScene const& inScene, asge::game::scene::SceneManager& inSceneManager,
+    asge::game::asset::AssetManager& inAssets, asge::video::IRenderer& inRenderer ) noexcept
+{
+    auto const result = inSceneManager.LoadSceneAdditiveFromFile( inScene.m_Path );
+    if ( !result ) { result.LogError(); return false; }
+    inAssets.ResolveAssets( inSceneManager.GetRegistry(), inRenderer );
+    RegisterSceneAssets( inSceneManager.GetRegistry() );
+    return true;
+}
+
+/**
+ * @brief Previews the layers the active screen shows; one that fails to load is skipped.
+ *
+ * Does nothing when the active scene is not a screen.
+ */
+void LoadActiveScreenLayers(
+    Project& ioProject, asge::game::scene::SceneManager& inSceneManager,
+    asge::game::asset::AssetManager& inAssets, asge::video::IRenderer& inRenderer ) noexcept
+{
+    if ( ioProject.m_ActiveSceneIndex < 0 || ioProject.m_ActiveSceneIndex >= static_cast<int>( ioProject.m_Scenes.size() ) ) return;
+
+    auto const& active = ioProject.m_Scenes[ioProject.m_ActiveSceneIndex];
+    if ( active.m_Kind != SceneKind::Screen ) return;
+
+    for ( auto& scene : ioProject.m_Scenes )
+    {
+        bool const attached = std::find( active.m_Layers.begin(), active.m_Layers.end(), scene.m_Name ) != active.m_Layers.end();
+        if ( scene.m_Kind == SceneKind::Layer && attached ) scene.m_Additive = LoadAdditiveScene( scene, inSceneManager, inAssets, inRenderer );
+    }
+}
+
+/**
+ * @brief Destroys every live layer preview and drops its in-memory groups; each screen's attached layers are untouched.
+ */
+void UnloadAdditiveScenes( Project& ioProject, asge::game::scene::SceneManager& inSceneManager ) noexcept
+{
+    auto const live = inSceneManager.AdditiveScenes(); // a copy, since each unload edits the original
+    for ( auto const& path : live )
+    {
+        inSceneManager.UnloadAdditiveScene( path );
+        GroupsFor( path ).clear(); // their handles may predate a snapshot restore; activating the scene re-reads the groups file
+    }
+    for ( auto& scene : ioProject.m_Scenes ) scene.m_Additive = false;
+}
+
+/**
+ * @brief Index of the first scene a project can start on (the first screen, else the first scene); -1 if none.
+ */
+int FirstPrimaryScene( Project const& inProject ) noexcept
+{
+    for ( std::size_t i = 0; i < inProject.m_Scenes.size(); ++i )
+    {
+        if ( inProject.m_Scenes[i].m_Kind == SceneKind::Screen ) return static_cast<int>( i );
+    }
+    return inProject.m_Scenes.empty() ? -1 : 0;
+}
+
+/**
+ * @brief Each live additive scene's entities with its display name, for the read-only list and picking.
+ */
+std::vector<AdditiveSceneEntities> CollectAdditiveEntities(
+    asge::game::scene::SceneManager const& inSceneManager, Project const* inProject ) noexcept
+{
+    std::vector<AdditiveSceneEntities> result;
+    for ( auto const& path : inSceneManager.AdditiveScenes() )
+    {
+        std::string name = std::filesystem::path( path ).stem().string();
+        if ( inProject )
+        {
+            for ( auto const& scene : inProject->m_Scenes )
+            {
+                if ( scene.m_Path.string() == path ) name = scene.m_Name;
+            }
+        }
+        result.push_back( { std::move( name ), inSceneManager.EntitiesInScene( path ) } );
+    }
+    return result;
+}
+
+/**
  * @brief Makes inProject.m_Scenes[inNewIndex] the active scene: saves the
  *        currently active one first if it's dirty (so switching, or
  *        creating a new scene, never silently loses edits), then
@@ -466,6 +557,8 @@ void SwitchToScene(
             if ( saveResult ) current.m_Dirty = false; else saveResult.LogError();
         }
     }
+
+    UnloadAdditiveScenes( inOutProject, inSceneManager ); // the new scene may itself be a layer shown here
 
     auto const& target = inOutProject.m_Scenes[inNewIndex];
     asge::game::scene::LoadContext loadCtx;
@@ -513,6 +606,8 @@ void SwitchToScene(
         auto const saveResult = SaveSceneWithGroups( inSceneManager, target.m_Path );
         if ( !saveResult ) saveResult.LogError();
     }
+
+    LoadActiveScreenLayers( inOutProject, inSceneManager, inAssets, inRenderer );
 }
 
 /**
@@ -533,7 +628,7 @@ CppProjectInput CppInputFor( Project const& inProject, asge::filesystem::Virtual
 {
     CppProjectInput input;
     input.m_ProjectFile = inProject.m_FilePath;
-    for ( auto const& scene : inProject.m_Scenes ) input.m_Scenes.push_back( { scene.m_Name, scene.m_Path } );
+    for ( auto const& scene : inProject.m_Scenes ) input.m_Scenes.push_back( { scene.m_Name, scene.m_Path, scene.m_Kind, scene.m_Layers } );
     for ( auto const& mount : inVfs.ListMounts() ) input.m_MountDirs.push_back( mount.m_RealDirectory );
     return input;
 }
@@ -548,7 +643,7 @@ void SyncCppProject( Project const& inProject, asge::filesystem::VirtualFileSyst
 
 bool CreateSceneInProject(
     Project& inOutProject, std::string const& inName,
-    asge::game::scene::SceneManager& inSceneManager ) noexcept
+    asge::game::scene::SceneManager& inSceneManager, SceneKind inKind = SceneKind::Screen ) noexcept
 {
     if ( inOutProject.m_ActiveSceneIndex >= 0
       && inOutProject.m_ActiveSceneIndex < static_cast<int>( inOutProject.m_Scenes.size() ) )
@@ -562,9 +657,13 @@ bool CreateSceneInProject(
     }
 
     auto const newPath = inOutProject.m_FilePath.parent_path() / ( inName + ".asgescene" );
-    inOutProject.m_Scenes.push_back( ProjectScene{ inName, newPath, false } );
+    inOutProject.m_Scenes.push_back( ProjectScene{ inName, newPath, false, false, false, inKind } );
     inOutProject.m_ActiveSceneIndex = static_cast<int>( inOutProject.m_Scenes.size() ) - 1;
 
+    // UnloadScene destroys the old scene's entities, so its groups would keep dead handles; drop
+    // them, and switching back reads the groups stored beside the scene file.
+    if ( auto const previous = inSceneManager.CurrentScenePath() ) GroupsFor( *previous ).clear();
+    UnloadAdditiveScenes( inOutProject, inSceneManager );
     inSceneManager.UnloadScene();
     inSceneManager.RenameActiveScene( newPath.string() );
     GroupsFor( newPath.string() ).clear();
@@ -733,6 +832,7 @@ int main(int, char**)
     // drawn, not just the frame the modal opens, so this can't be a local
     // recomputed only on open the way the char buffer's reset is.
     char createSceneNameBuf[128] = "";
+    SceneKind createSceneKind = SceneKind::Screen;
     std::string createScenePlaceholder;
 
     // Phase 16: Create UI Element modal's own draft fields -- reset by
@@ -960,7 +1060,7 @@ int main(int, char**)
                         }
                     }
                 }
-                if ( resumeIndex < 0 && !currentProject->m_Scenes.empty() ) resumeIndex = 0;
+                if ( resumeIndex < 0 ) resumeIndex = FirstPrimaryScene( *currentProject );
                 if ( resumeIndex >= 0 )
                 {
                     SwitchToScene(
@@ -1270,7 +1370,9 @@ int main(int, char**)
                         // math (asge::video::ScreenToWorld), not a re-derived inverse.
                         auto const worldPos = asge::video::ScreenToWorld(
                             videoSys.GetRenderer().GetCamera(), videoSys.GetRenderer().GetViewport(), screenPos);
-                        selectedEntity = PickEntityAt(sceneManager.GetRegistry(), worldPos);
+                        selectedEntity = PickEntityAt(
+                            sceneManager.GetRegistry(), worldPos,
+                            CollectAdditiveEntities(sceneManager, currentProject ? &*currentProject : nullptr));
 
                         // Selecting an entity also grabs it for an unconstrained
                         // free-drag, in case the mouse moves before releasing.
@@ -1435,6 +1537,9 @@ int main(int, char**)
                     if (path.extension().empty()) path += ".asgeproject";
                     fs::path const newDir = path.parent_path();
 
+                    // Layer previews are tagged with their old paths -- reloaded under the new ones below.
+                    UnloadAdditiveScenes(*currentProject, sceneManager);
+
                     // The active scene is the only one that can have live
                     // unsaved edits (nothing inactive is ever mutable
                     // through the UI) -- save it straight to its new
@@ -1469,6 +1574,7 @@ int main(int, char**)
                     }
 
                     currentProject->m_FilePath = path;
+                    LoadActiveScreenLayers(*currentProject, sceneManager, assets, videoSys.GetRenderer());
                     auto const saveResult = SaveProject(
                         vfs, sceneManager.GetRegistry(), *currentProject, gridSpacing, targetGameWidth, targetGameHeight, targetGameFps);
                     if (!saveResult) saveResult.LogError();
@@ -1507,6 +1613,7 @@ int main(int, char**)
                         if (!r) r.LogError();
                     }
                     sceneManager.UnloadScene();
+                    if (currentProject) UnloadAdditiveScenes(*currentProject, sceneManager);
                     sceneManager.ClearCache();
                     ClearAllGroups();
 
@@ -1525,10 +1632,10 @@ int main(int, char**)
                         PushRecentProject(prefs, path);
                         saveEditorPrefsNow();
                         UpdateWindowTitle(window, &*currentProject);
-                        if (!currentProject->m_Scenes.empty())
+                        if (int const first = FirstPrimaryScene(*currentProject); first >= 0)
                         {
                             SwitchToScene(
-                                *currentProject, 0, sceneManager, assets, videoSys.GetRenderer(), selectedEntity);
+                                *currentProject, first, sceneManager, assets, videoSys.GetRenderer(), selectedEntity);
                         }
                     }
                 }
@@ -1671,14 +1778,57 @@ int main(int, char**)
                 if (ImGui::BeginMenu("Scene", hasActiveScene))
                 {
                     auto& activeScene = currentProject->m_Scenes[currentProject->m_ActiveSceneIndex];
-                    ImGui::TextDisabled("%zu entities", sceneManager.GetRegistry().AllEntities().size());
+                    ImGui::TextDisabled("%zu entities", sceneManager.ActiveEntities().size());
                     if (ImGui::MenuItem("Rename Scene...")) openRenameSceneModal = true;
-                    if (ImGui::MenuItem("Set Main Scene", nullptr, activeScene.m_IsMain, !activeScene.m_IsMain))
+                    if (ImGui::BeginMenu("Kind"))
+                    {
+                        for (auto const kind : { SceneKind::Screen, SceneKind::Overlay, SceneKind::Layer })
+                        {
+                            bool const keepsMain = kind == SceneKind::Screen || !activeScene.m_IsMain; // the main scene stays a screen
+                            if (!ImGui::MenuItem(SceneKindName(kind), SceneKindHint(kind), activeScene.m_Kind == kind, keepsMain)) continue;
+                            activeScene.m_Kind = kind;
+                            saveProjectNow();
+                            SyncCppProject(*currentProject, vfs);
+                        }
+                        ImGui::EndMenu();
+                    }
+                    if (ImGui::MenuItem("Set Main Scene", nullptr, activeScene.m_IsMain, !activeScene.m_IsMain && activeScene.m_Kind == SceneKind::Screen))
                     {
                         for (auto& scene : currentProject->m_Scenes) scene.m_IsMain = false;
                         activeScene.m_IsMain = true;
                     }
                     if (ImGui::MenuItem("Delete Scene...")) openDeleteSceneModal = true;
+
+                    // The layers this screen shows: attaching one previews it here (read-only) and has the C++ project add it to the screen.
+                    if (ImGui::BeginMenu("Layers", activeScene.m_Kind == SceneKind::Screen))
+                    {
+                        bool anyLayer = false;
+                        for (auto& scene : currentProject->m_Scenes)
+                        {
+                            if (scene.m_Kind != SceneKind::Layer) continue;
+                            anyLayer = true;
+
+                            auto const attached = std::find(activeScene.m_Layers.begin(), activeScene.m_Layers.end(), scene.m_Name);
+                            bool const isAttached = attached != activeScene.m_Layers.end();
+                            if (!ImGui::MenuItem(scene.m_Name.c_str(), nullptr, isAttached)) continue;
+
+                            if (isAttached)
+                            {
+                                sceneManager.UnloadAdditiveScene(scene.m_Path.string());
+                                scene.m_Additive = false;
+                                activeScene.m_Layers.erase(attached);
+                            }
+                            else
+                            {
+                                activeScene.m_Layers.push_back(scene.m_Name);
+                                scene.m_Additive = LoadAdditiveScene(scene, sceneManager, assets, videoSys.GetRenderer());
+                            }
+                            saveProjectNow();
+                            SyncCppProject(*currentProject, vfs);
+                        }
+                        if (!anyLayer) ImGui::TextDisabled("No layer scenes yet (set a scene's Kind to Layer)");
+                        ImGui::EndMenu();
+                    }
                     ImGui::EndMenu();
                 }
                 ImGui::EndMenu();
@@ -1825,6 +1975,7 @@ int main(int, char**)
         if (openCreateSceneModal && currentProject)
         {
             createSceneNameBuf[0] = '\0';
+            createSceneKind = SceneKind::Screen;
             createScenePlaceholder = "Scene #" + std::to_string(currentProject->m_Scenes.size());
             ImGui::OpenPopup("Create a Scene");
         }
@@ -2106,11 +2257,18 @@ int main(int, char**)
             {
                 ImGui::InputTextWithHint(
                     "Scene Name", createScenePlaceholder.c_str(), createSceneNameBuf, sizeof(createSceneNameBuf));
+                ImGui::SeparatorText("Kind");
+                for (auto const kind : { SceneKind::Screen, SceneKind::Overlay, SceneKind::Layer })
+                {
+                    if (ImGui::RadioButton(SceneKindName(kind), createSceneKind == kind)) createSceneKind = kind;
+                    ImGui::SameLine();
+                    ImGui::TextDisabled("%s", SceneKindHint(kind));
+                }
                 if (ImGui::Button("Create"))
                 {
                     std::string const name =
                         createSceneNameBuf[0] != '\0' ? std::string(createSceneNameBuf) : createScenePlaceholder;
-                    CreateSceneInProject(*currentProject, name, sceneManager);
+                    CreateSceneInProject(*currentProject, name, sceneManager, createSceneKind);
                     SyncCppProject(*currentProject, vfs);
                     selectedEntity = asge::ecs::Entity::Null();
                     ResetEntityDisplayIds();
@@ -2214,6 +2372,10 @@ int main(int, char**)
                         {
                             std::error_code groupsEc;
                             fs::rename( GroupsFilePath( active.m_Path ), GroupsFilePath( newPath ), groupsEc ); // none yet is fine
+                            for ( auto& screen : currentProject->m_Scenes ) // screens that show it keep showing it
+                            {
+                                std::replace( screen.m_Layers.begin(), screen.m_Layers.end(), active.m_Name, newName );
+                            }
                             active.m_Name = newName;
                             active.m_Path = newPath;
                             RenameActiveSceneWithGroups( sceneManager, newPath.string() ); // keep SceneManager's own identity in sync
@@ -2257,6 +2419,10 @@ int main(int, char**)
                         sceneManager.UnloadScene();
                         GroupsFor( deletedPath.string() ).clear();
                         int const deletedIndex = currentProject->m_ActiveSceneIndex;
+                        for ( auto& screen : currentProject->m_Scenes ) // a deleted layer is no screen's layer any more
+                        {
+                            std::erase( screen.m_Layers, currentProject->m_Scenes[deletedIndex].m_Name );
+                        }
                         currentProject->m_Scenes.erase( currentProject->m_Scenes.begin() + deletedIndex );
                         currentProject->m_ActiveSceneIndex = -1; // SwitchToScene must not try to save the deleted scene
                         selectedEntity = asge::ecs::Entity::Null();
@@ -2443,7 +2609,8 @@ int main(int, char**)
         auto entityListResult = DrawEntityListPanel(
             sceneManager.GetRegistry(), selectedEntity, freshHasProject,
             GroupsFor(sceneManager.CurrentScenePath().value_or(std::string{})), dockLayout,
-            keyAction == EditorAction::CreateGroup, keyAction == EditorAction::CollapseAll);
+            keyAction == EditorAction::CreateGroup, keyAction == EditorAction::CollapseAll,
+            CollectAdditiveEntities(sceneManager, currentProject ? &*currentProject : nullptr));
         // Entity shortcuts become the same result the panel's buttons and context menu report.
         bool const hasSelection = selectedEntity != asge::ecs::Entity::Null();
         auto const keyHierarchyAction = [&]( HierarchyAction inAction )

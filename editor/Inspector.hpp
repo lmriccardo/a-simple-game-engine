@@ -71,6 +71,15 @@ struct EntityListResult
 };
 
 /**
+ * @brief One additive scene's live entities, listed read-only under the entity tree.
+ */
+struct AdditiveSceneEntities
+{
+    std::string                    m_Name;     // scene's display name
+    std::vector<asge::ecs::Entity> m_Entities; // its live entities
+};
+
+/**
  * @brief Lists every entity in inRegistry as a Hierarchy-aware tree (Phase
  *        13): a root entity (no Hierarchy, or one with no parent) per
  *        top-level node, its children nested underneath via
@@ -92,10 +101,13 @@ struct EntityListResult
  *        bottom panel; only its width can be dragged, written back to m_LeftWidth.
  * @param inCreateGroup, inCollapseAll Act as if "Create Group" / "Collapse All" was
  *        clicked this frame (their keyboard shortcuts).
+ * @param inAdditive Additive scenes' entities: left out of the tree and shown read-only,
+ *        one collapsible section per scene, below it.
  */
 EntityListResult DrawEntityListPanel(
     asge::ecs::Registry& inRegistry, asge::ecs::Entity& ioSelected, bool inHasProject,
-    EntityGroupList& ioGroups, DockLayout& ioDock, bool inCreateGroup = false, bool inCollapseAll = false ) noexcept;
+    EntityGroupList& ioGroups, DockLayout& ioDock, bool inCreateGroup = false, bool inCollapseAll = false,
+    std::vector<AdditiveSceneEntities> const& inAdditive = {} ) noexcept;
 
 /**
  * @brief Which entity-lifecycle action (if any) DrawInspectorPanel's buttons

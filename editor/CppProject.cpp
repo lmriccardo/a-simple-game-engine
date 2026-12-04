@@ -134,12 +134,13 @@ std::string StateIdHeader( std::vector<std::string> const& inNames )
     return std::string( "#pragma once\n\n" ) + kGeneratedNote + "\nenum class StateId\n{\n" + enums.str() + "};\n";
 }
 
-/** @brief SceneState.hpp: the base every scene's state derives from. */
+/** @brief SceneState.hpp: the bases every scene's state or layer derives from. */
 std::string SceneStateHeader()
 {
     return std::string( "#pragma once\n\n" ) + kGeneratedNote + R"(
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string_view>
 #include <utility>
@@ -149,37 +150,31 @@ std::string SceneStateHeader()
 
 #include "StateId.hpp"
 
-/** @brief What a scene's state needs from the game: the managers it loads through and its scene file. */
+/** @brief What a scene's state or layer needs from the game: the managers it loads through and its scene file. */
 struct SceneContext
 {
-    asge::game::scene::SceneManager& m_Scenes;
-    asge::game::asset::AssetManager& m_Assets;
-    asge::video::IRenderer&          m_Renderer;
-    std::filesystem::path            m_ScenePath;
+    asge::game::scene::SceneManager&          m_Scenes;
+    asge::game::asset::AssetManager&          m_Assets;
+    asge::video::IRenderer&                   m_Renderer;
+    std::filesystem::path                     m_ScenePath;
+    std::vector<std::filesystem::path> const& m_ProjectScenes; // every scene file of the project, to find a layer's by name
 };
 
 /**
- * @brief Base of every scene's state. Loads its scene on entry, then calls OnSceneLoaded() -- the
- *        place to find widgets by name and connect their callbacks. Each frame Update() calls
- *        OnUpdate() and then hands the game whatever Replace/Push/Pop/Quit requested, so a state
- *        change asked for in OnUpdate() or a callback takes effect the same frame. Connections made
- *        with Connect() are dropped when the state exits.
+ * @brief What states and layers share: looking up widgets and components of the loaded scene, the
+ *        game-wide resources, and connections to signals that are dropped when the owner is done.
  */
-class SceneState : public asge::game::state::IGameState<StateId>
+class SceneAccess
 {
-    std::vector<std::function<void()>>                    m_Disconnectors;
-    std::optional<asge::game::state::Transition<StateId>> m_Pending;
+    std::vector<std::function<void()>> m_Disconnectors;
 
 protected:
     SceneContext m_Context;
 
-    /** @brief Called once the scene is loaded, each time this state is entered. */
-    virtual void OnSceneLoaded() {}
+    explicit SceneAccess( SceneContext inContext ) : m_Context( std::move( inContext ) ) {}
+    ~SceneAccess() = default;
 
-    /** @brief Called every frame this state is updated, before a requested state change is handed to the game. */
-    virtual void OnUpdate( float, asge::input::InputState const& ) {}
-
-    /** @brief The registry holding this scene's entities. */
+    /** @brief The registry holding the loaded scenes' entities. */
     [[nodiscard]] asge::ecs::Registry& GetRegistry() const { return m_Context.m_Scenes.GetRegistry(); }
 
     /** @brief The entity named inName in the editor (its Name component), disabled ones included, or Entity::Null(). */
@@ -215,13 +210,84 @@ protected:
     template<typename T>
     void SetResource( T inValue ) const { GetRegistry().SetResource( std::move( inValue ) ); }
 
-    /** @brief Connects inCallback to inSignal until this state exits. */
+    /** @brief Connects inCallback to inSignal until DisconnectAll(). */
     template<typename... Args, typename Callback>
     void Connect( asge::signals::Signal<Args...>& inSignal, Callback&& inCallback )
     {
         auto connection = inSignal.Connect( std::forward<Callback>( inCallback ) );
         m_Disconnectors.push_back( [connection]() mutable { connection.Disconnect(); } );
     }
+
+    /** @brief Drops every connection made with Connect(). */
+    void DisconnectAll()
+    {
+        for ( auto& disconnect : m_Disconnectors ) disconnect();
+        m_Disconnectors.clear();
+    }
+};
+
+/**
+ * @brief Base of every layer: a scene shown inside a screen, never pushed. A screen shows it through
+ *        SceneState::AddLayer(), which the generated Game.cpp calls for every layer the editor attached,
+ *        so the layer's logic is written once and used by any screen.
+ */
+class SceneLayer : protected SceneAccess
+{
+protected:
+    /** @brief Called once the layer's scene is loaded, each time Load() runs. */
+    virtual void OnLoaded() {}
+
+    /** @brief Called by every Update(). */
+    virtual void OnUpdate( float, asge::input::InputState const& ) {}
+
+public:
+    /** @brief inOwner is the owning screen's m_Context; inStem is this layer's scene file name without its extension. */
+    SceneLayer( SceneContext inOwner, std::string_view inStem ) : SceneAccess( std::move( inOwner ) )
+    {
+        for ( auto const& scene : m_Context.m_ProjectScenes )
+        {
+            if ( scene.stem().string() == inStem ) { m_Context.m_ScenePath = scene; break; }
+        }
+    }
+
+    virtual ~SceneLayer() = default;
+
+    /** @brief Loads the layer's scene next to the screen's and calls OnLoaded(). */
+    void Load()
+    {
+        if ( auto result = m_Context.m_Scenes.LoadSceneAdditiveFromFile( m_Context.m_ScenePath ); !result ) result.LogError();
+        OnLoaded();
+    }
+
+    /** @brief Calls OnUpdate(). */
+    void Update( float inDeltaTime, asge::input::InputState const& inInput ) { OnUpdate( inDeltaTime, inInput ); }
+
+    /** @brief Drops the layer's connections and unloads its scene. */
+    void Unload()
+    {
+        DisconnectAll();
+        m_Context.m_Scenes.UnloadAdditiveScene( m_Context.m_ScenePath.string() );
+    }
+};
+
+/**
+ * @brief Base of every screen's state. Loads its scene on entry, then calls OnSceneLoaded() -- the
+ *        place to find widgets by name and connect their callbacks. Each frame Update() calls
+ *        OnUpdate() and then hands the game whatever Replace/Push/Pop/Quit requested, so a state
+ *        change asked for in OnUpdate() or a callback takes effect the same frame. Connections made
+ *        with Connect() are dropped when the state exits.
+ */
+class SceneState : public asge::game::state::IGameState<StateId>, protected SceneAccess
+{
+    std::optional<asge::game::state::Transition<StateId>> m_Pending;
+    std::vector<std::unique_ptr<SceneLayer>>              m_Layers;
+
+protected:
+    /** @brief Called once the scene is loaded, each time this state is entered. */
+    virtual void OnSceneLoaded() {}
+
+    /** @brief Called every frame this state is updated, before a requested state change is handed to the game. */
+    virtual void OnUpdate( float, asge::input::InputState const& ) {}
 
     /** @brief Asks the game to swap this state for inId's. */
     void Replace( StateId inId ) { m_Pending = { inId, asge::game::state::TransitionKind::Replace }; }
@@ -236,29 +302,61 @@ protected:
     void Quit() { m_Pending = { StateId{}, asge::game::state::TransitionKind::Quit }; }
 
 public:
-    explicit SceneState( SceneContext inContext ) : m_Context( std::move( inContext ) ) {}
+    explicit SceneState( SceneContext inContext ) : SceneAccess( std::move( inContext ) ) {}
+
+    /** @brief Shows inLayer in this screen: loaded after the screen's scene, updated before OnUpdate(), unloaded on exit. */
+    void AddLayer( std::unique_ptr<SceneLayer> inLayer ) { m_Layers.push_back( std::move( inLayer ) ); }
 
     void OnEnter() override
     {
         if ( auto result = m_Context.m_Scenes.LoadSceneFromFile( m_Context.m_ScenePath ); !result ) result.LogError();
+        for ( auto& layer : m_Layers ) layer->Load();
         OnSceneLoaded();
     }
 
     void OnExit() override
     {
-        for ( auto& disconnect : m_Disconnectors ) disconnect();
-        m_Disconnectors.clear();
+        for ( auto& layer : m_Layers ) layer->Unload();
+        DisconnectAll();
     }
 
     [[nodiscard]] std::optional<asge::game::state::Transition<StateId>>
     Update( float inDeltaTime, asge::input::InputState const& inInput ) override
     {
+        for ( auto& layer : m_Layers ) layer->Update( inDeltaTime, inInput );
         OnUpdate( inDeltaTime, inInput );
         return std::exchange( m_Pending, std::nullopt );
     }
 
     void Render( asge::video::IRenderer& ) override {}
     void OnSystemEvent( asge::event::SystemEvent const& ) override {}
+};
+
+/**
+ * @brief Base of every overlay's state: a scene pushed over a screen. Loads its scene next to the
+ *        screen's on entry and unloads it on exit, draws over what is below it and freezes the
+ *        screens below while it is on top (its own scene keeps running).
+ */
+class OverlayState : public SceneState
+{
+public:
+    using SceneState::SceneState;
+
+    void OnEnter() override
+    {
+        if ( auto result = m_Context.m_Scenes.LoadSceneAdditiveFromFile( m_Context.m_ScenePath ); !result ) result.LogError();
+        OnSceneLoaded();
+    }
+
+    void OnExit() override
+    {
+        SceneState::OnExit();
+        m_Context.m_Scenes.UnloadAdditiveScene( SceneId() );
+    }
+
+    [[nodiscard]] bool PausesBelow() const noexcept override { return true; }
+    [[nodiscard]] bool RendersBelow() const noexcept override { return true; }
+    [[nodiscard]] asge::str::String SceneId() const override { return m_Context.m_ScenePath.string(); }
 };
 )";
 }
@@ -300,13 +398,40 @@ std::string GameSource(
     std::vector<CppScene> const& inScenes, std::vector<std::string> const& inNames, std::string const& inTitle )
 {
     std::ostringstream includes, stems, cases;
+    std::set<std::string> layerIncludes;
+    std::size_t count = 0; // one StateId, stem and case per screen and overlay; layers have no state
     for ( std::size_t i = 0; i < inScenes.size(); ++i )
     {
+        if ( inScenes[i].m_Kind == SceneKind::Layer ) continue;
         includes << "#include \"states/" << inNames[i] << "State.hpp\"\n";
         stems << "    \"" << Escape( inScenes[i].m_Path.stem().string() ) << "\",\n";
-        cases << "    case StateId::" << inNames[i] << ": return std::make_unique<" << inNames[i]
-              << "State>( MakeContext( kSceneStems[" << i << "] ) );\n";
+
+        std::ostringstream layers; // AddLayer calls for the layers this screen shows
+        for ( auto const& layerName : inScenes[i].m_Layers )
+        {
+            for ( std::size_t j = 0; j < inScenes.size(); ++j )
+            {
+                if ( inScenes[j].m_Kind != SceneKind::Layer || inScenes[j].m_Name != layerName ) continue;
+                layerIncludes.insert( "#include \"states/" + inNames[j] + "Layer.hpp\"\n" );
+                layers << "        state->AddLayer( std::make_unique<" << inNames[j] << "Layer>( MakeContext( kSceneStems["
+                       << count << "] ) ) );\n";
+            }
+        }
+
+        if ( layers.str().empty() )
+        {
+            cases << "    case StateId::" << inNames[i] << ": return std::make_unique<" << inNames[i]
+                  << "State>( MakeContext( kSceneStems[" << count << "] ) );\n";
+        }
+        else
+        {
+            cases << "    case StateId::" << inNames[i] << ":\n    {\n        auto state = std::make_unique<" << inNames[i]
+                  << "State>( MakeContext( kSceneStems[" << count << "] ) );\n" << layers.str()
+                  << "        return state;\n    }\n";
+        }
+        ++count;
     }
+    for ( auto const& include : layerIncludes ) includes << include;
 
     return std::string( kGeneratedNote ) + Fill( R"(
 #include "Game.hpp"
@@ -373,7 +498,7 @@ SceneContext ProjectGame::MakeContext( std::string_view inSceneStem )
     {
         if ( scene.stem().string() == inSceneStem ) { scenePath = scene; break; }
     }
-    return SceneContext{ m_SceneManager, m_Assets, m_Renderer, scenePath };
+    return SceneContext{ m_SceneManager, m_Assets, m_Renderer, scenePath, GetProject().m_Scenes };
 }
 
 std::unique_ptr<ProjectGame::StateType> ProjectGame::CreateState( StateId inId )
@@ -383,27 +508,27 @@ std::unique_ptr<ProjectGame::StateType> ProjectGame::CreateState( StateId inId )
 @CASES@    }
     return nullptr;
 }
-)", { { "INCLUDES", includes.str() }, { "COUNT", std::to_string( inScenes.size() ) },
+)", { { "INCLUDES", includes.str() }, { "COUNT", std::to_string( count ) },
       { "STEMS", stems.str() }, { "CASES", cases.str() }, { "TITLE", Escape( inTitle ) } } );
 }
 
-/** @brief states/<Name>State.hpp: the user-owned state class for one scene. */
-std::string StateHeader( std::string const& inName )
+/** @brief states/<Name>State.hpp: the user-owned state class for one screen or overlay. */
+std::string StateHeader( std::string const& inName, SceneKind inKind )
 {
     return Fill( R"(#pragma once
 
 #include "../SceneState.hpp"
 
-class @NAME@State final : public SceneState
+class @NAME@State final : public @BASE@
 {
 public:
-    using SceneState::SceneState;
+    using @BASE@::@BASE@;
 
 protected:
     void OnSceneLoaded() override;
     void OnUpdate( float inDeltaTime, asge::input::InputState const& inInput ) override;
 };
-)", { { "NAME", inName } } );
+)", { { "NAME", inName }, { "BASE", inKind == SceneKind::Overlay ? "OverlayState" : "SceneState" } } );
 }
 
 /** @brief states/<Name>State.cpp: where a scene's widgets are wired up and its gameplay goes. */
@@ -424,6 +549,45 @@ void @NAME@State::OnSceneLoaded()
 void @NAME@State::OnUpdate( [[maybe_unused]] float inDeltaTime, [[maybe_unused]] asge::input::InputState const& inInput )
 {
     // Called every frame, before a state change requested here or by a callback is handed to the game.
+}
+)", { { "NAME", inName } } );
+}
+
+/** @brief states/<Name>Layer.hpp: the user-owned controller class for one layer. */
+std::string LayerHeader( std::string const& inName, std::string const& inStem )
+{
+    return Fill( R"(#pragma once
+
+#include "../SceneState.hpp"
+
+// A layer is never pushed: attach it to a screen in the editor (Scene > Layers) and the generated
+// Game.cpp adds it to that screen.
+class @NAME@Layer final : public SceneLayer
+{
+public:
+    explicit @NAME@Layer( SceneContext inOwner ) : SceneLayer( std::move( inOwner ), "@STEM@" ) {}
+
+protected:
+    void OnLoaded() override;
+    void OnUpdate( float inDeltaTime, asge::input::InputState const& inInput ) override;
+};
+)", { { "NAME", inName }, { "STEM", Escape( inStem ) } } );
+}
+
+/** @brief states/<Name>Layer.cpp: where a layer's widgets are found and updated. */
+std::string LayerSource( std::string const& inName )
+{
+    return Fill( R"(#include "@NAME@Layer.hpp"
+
+void @NAME@Layer::OnLoaded()
+{
+    // The layer's scene is loaded next to its screen's. Find its widgets by the name set in the editor
+    // (Find<...>( "Score" )) and connect callbacks with Connect; they are dropped by Unload().
+}
+
+void @NAME@Layer::OnUpdate( [[maybe_unused]] float inDeltaTime, [[maybe_unused]] asge::input::InputState const& inInput )
+{
+    // Called every frame the owning screen calls Update() on this layer: update labels and bars here.
 }
 )", { { "NAME", inName } } );
 }
@@ -503,7 +667,7 @@ std::string VSCodeSettings()
 )";
 }
 
-/** @brief Writes every generated file, plus each scene's state files where they don't exist yet. */
+/** @brief Writes every generated file, plus each scene's state or layer files where they don't exist yet. */
 asge::BoolResult WriteGenerated( CppProjectInput const& inInput )
 {
     if ( inInput.m_Scenes.empty() )
@@ -514,9 +678,15 @@ asge::BoolResult WriteGenerated( CppProjectInput const& inInput )
     auto const dir = CppProjectDir( inInput.m_ProjectFile );
     auto const names = UniqueNames( inInput.m_Scenes );
 
+    std::vector<std::string> stateNames; // screens and overlays, in project order: the StateId enumerators
+    for ( std::size_t i = 0; i < names.size(); ++i )
+    {
+        if ( inInput.m_Scenes[i].m_Kind != SceneKind::Layer ) stateNames.push_back( names[i] );
+    }
+
     for ( auto const& [ file, text ] : std::vector<std::pair<std::string, std::string>>{
         { "project_files.cmake", ProjectFilesCmake( inInput ) },
-        { "StateId.hpp", StateIdHeader( names ) },
+        { "StateId.hpp", StateIdHeader( stateNames ) },
         { "SceneState.hpp", SceneStateHeader() },
         { "Game.hpp", GameHeader() },
         { "Game.cpp", GameSource( inInput.m_Scenes, names, inInput.m_ProjectFile.stem().string() ) } } )
@@ -524,10 +694,17 @@ asge::BoolResult WriteGenerated( CppProjectInput const& inInput )
         if ( auto result = WriteFile( dir / file, text, true ); !result ) return result;
     }
 
-    for ( auto const& name : names )
+    for ( std::size_t i = 0; i < names.size(); ++i )
     {
-        if ( auto result = WriteFile( dir / "states" / ( name + "State.hpp" ), StateHeader( name ), false ); !result ) return result;
-        if ( auto result = WriteFile( dir / "states" / ( name + "State.cpp" ), StateSource( name ), false ); !result ) return result;
+        auto const& name = names[i];
+        auto const kind = inInput.m_Scenes[i].m_Kind;
+        auto const suffix = kind == SceneKind::Layer ? "Layer" : "State";
+        auto const header = kind == SceneKind::Layer
+            ? LayerHeader( name, inInput.m_Scenes[i].m_Path.stem().string() ) : StateHeader( name, kind );
+        auto const source = kind == SceneKind::Layer ? LayerSource( name ) : StateSource( name );
+
+        if ( auto result = WriteFile( dir / "states" / ( name + suffix + ".hpp" ), header, false ); !result ) return result;
+        if ( auto result = WriteFile( dir / "states" / ( name + suffix + ".cpp" ), source, false ); !result ) return result;
     }
     return asge::BoolResult::Ok();
 }

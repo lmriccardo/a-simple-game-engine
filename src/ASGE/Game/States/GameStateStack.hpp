@@ -142,6 +142,20 @@ public:
     }
 
     /**
+     * @brief SceneId() of the topmost state whose PausesBelow() is true.
+     *
+     * Nullopt when no state on the stack pauses the ones below.
+     */
+    [[nodiscard]] std::optional<str::String> PausingScene() const
+    {
+        for ( auto it = m_States.rbegin(); it != m_States.rend(); ++it )
+        {
+            if ( (*it)->PausesBelow() ) return (*it)->SceneId();
+        }
+        return std::nullopt;
+    }
+
+    /**
      * @brief True if the stack has no states.
      *
      * Update and Render do nothing on an empty stack.

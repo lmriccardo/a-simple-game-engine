@@ -12,6 +12,7 @@
 
 #include "Assets/AssetManager.hpp"
 #include "Project/Project.hpp"
+#include "Resources/FrozenScenes.hpp"
 #include "Resources/HitEntry.hpp"
 #include "Scene/SceneManager.hpp"
 #include "States/GameStateStack.hpp"
@@ -144,6 +145,28 @@ private:
         }
     }
 
+    /**
+     * @brief Rewrites the FrozenScenes resource from the state stack.
+     *
+     * Every live scene except the topmost pausing state's own, or none when no
+     * state pauses. Runs every frame, so loads, switches and restores are covered.
+     */
+    void RefreshFrozenScenes()
+    {
+        auto resource = m_SceneManager.GetRegistry().template GetResource<resources::FrozenScenes>();
+        if ( !resource ) return;
+
+        auto& scenes = resource.Value().get().m_Scenes;
+        scenes.clear();
+
+        auto const owner = m_States.PausingScene();
+        if ( !owner ) return;
+
+        auto const add = [&]( str::String const& inScene ) { if ( inScene != *owner ) scenes.push_back( inScene ); };
+        if ( auto const& current = m_SceneManager.CurrentScenePath() ) add( *current );
+        for ( auto const& scene : m_SceneManager.AdditiveScenes() ) add( scene );
+    }
+
 protected:
     /**
      * @brief Constructs the state for inId.
@@ -184,6 +207,7 @@ public:
     : m_Renderer( inRenderer ), m_AudioDev( inAudioDev )
     {
         m_SceneManager.GetRegistry().SetResource( resources::UIHitList{} ); // opts the scene into UI hover/click detection
+        m_SceneManager.GetRegistry().SetResource( resources::FrozenScenes{} );
     }
 
     /**
@@ -202,12 +226,27 @@ public:
     }
 
     /**
+     * @brief Loads inPath live next to the active scene and resolves its assets.
+     *
+     * See SceneManager::LoadSceneAdditive(). A failed load is returned and
+     * nothing is resolved.
+     */
+    BoolResult LoadSceneAdditive( str::String const& inPath ) noexcept
+    {
+        auto result = m_SceneManager.LoadSceneAdditive( inPath );
+        if ( !result ) return result;
+        m_Assets.ResolveAssets( m_SceneManager.GetRegistry(), m_Renderer );
+        return result;
+    }
+
+    /**
      * @brief Loads a `.asgeproject` written by the editor.
      *
      * Mounts its VFS entries (skipping missing directories with a warning)
      * and loads its main scene (the first listed one if none is set) as the
-     * active one. Fails with SceneError::EmptyProject if the project lists no
-     * scenes.
+     * active one. Overlay and layer scenes are not loaded here: the state or
+     * controller that owns them does. Fails with SceneError::EmptyProject if
+     * the project lists no scenes.
      */
     BoolResult LoadProject( filesystem::Path const& inPath ) noexcept
     {
@@ -257,6 +296,8 @@ public:
 
         if ( auto transition = m_States.Update( inDeltaTime, inInput ) )
             ApplyTransition( *transition );
+
+        RefreshFrozenScenes();
 
         auto& registry = m_SceneManager.GetRegistry();
         

@@ -601,6 +601,7 @@ enum class SceneError : std::uint8_t
 {
     NoActiveScene = 1,
     EmptyProject,
+    SceneLoadedAdditively,
 };
 
 /**
@@ -614,6 +615,7 @@ inline str::String ToErrorString(SceneError e) noexcept
     {
     case SceneError::NoActiveScene: return "no scene is currently active";
     case SceneError::EmptyProject: return "project lists no scenes to load";
+    case SceneError::SceneLoadedAdditively: return "scene is loaded additively and cannot become the primary scene";
     }
     return "unknown scene error";
 }

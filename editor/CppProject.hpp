@@ -6,11 +6,18 @@
 
 #include <ASGE/Core/Errors.hpp>
 
-/** @brief One scene of the project a C++ project gets a state for: its display name and `.asgescene` path. */
+#include "SceneKind.hpp"
+
+/**
+ * @brief One scene of the project: its display name, `.asgescene` path and kind. A screen or overlay
+ *        gets a state class, a layer gets a controller class.
+ */
 struct CppScene
 {
     std::string           m_Name;
     std::filesystem::path m_Path;
+    SceneKind             m_Kind = SceneKind::Screen; // screen, overlay or layer
+    std::vector<std::string> m_Layers; // screens only: names of the layer scenes it shows
 };
 
 /** @brief What the generator needs to know about an ASGE project. */
@@ -36,7 +43,7 @@ struct CppProjectInput
 /**
  * @brief Writes a new CMake project into `<project folder>/code`: CMakeLists.txt and main.cpp
  *        (written once, yours to edit), the generated Game/StateId/SceneState files, and one
- *        state class per scene, plus a `.vscode/settings.json` (only if missing) pointing CMake
+ *        state class per screen and overlay and one controller class per layer, plus a `.vscode/settings.json` (only if missing) pointing CMake
  *        Tools at code/. inAsgeSourceDir is where ASGE's own CMake tree lives.
  *        Fails if the project has no scenes or `code/CMakeLists.txt` already exists.
  */
@@ -46,7 +53,8 @@ asge::BoolResult CreateCppProject(
 /**
  * @brief Brings an existing C++ project in line with the ASGE project: rewrites the generated
  *        files (StateId.hpp, SceneState.hpp, Game.hpp/.cpp, project_files.cmake) and creates a
- *        state file for every scene that lacks one. Never overwrites or deletes a state file.
+ *        state or layer file for every scene that lacks one. Never overwrites or deletes one, so
+ *        a scene whose kind changed keeps the base class its file was first written with.
  */
 asge::BoolResult UpdateCppProject( CppProjectInput const& inInput ) noexcept;
 

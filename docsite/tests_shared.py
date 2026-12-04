@@ -53,12 +53,12 @@ def test_drawer_has_section_links_for_raw_pages():
 
 
 def test_sidebar_group_order():
-    ex = s.Page("engine/examples/a.html", "A", "engine", "Examples", "x")
+    ex = s.Page("engine/api/index.html", "A", "engine", "Reference", "x")
     st = s.Page("engine/getting-started.html", "GS", "engine", "Start", "x")
     th = s.Page("engine/theory/ecs.html", "ECS", "engine", "Theory", "x")
     _reset(ex, th, st)
     html = s.render_sidebar(st)
-    assert html.index("Start") < html.index("Theory") < html.index("Examples"), html
+    assert html.index("Start") < html.index("Theory") < html.index("Reference"), html
 
 
 def test_api_fixture_renders_through_shared_layout():
@@ -141,7 +141,7 @@ def test_every_theory_page_is_a_full_page():
     from content import theory
 
     pages = theory.build()
-    assert len(pages) == 14, sorted(pages)
+    assert len(pages) == 16, sorted(pages)
     for path, doc in pages.items():
         assert "In progress" not in doc and "still to come" not in doc, path
         if not path.endswith("index.html"):
