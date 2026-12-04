@@ -224,7 +224,8 @@ the render pipeline, and finally lets the states draw on top.</p>
 <h3>Game states</h3>
 <p>Screens are <code>IGameState</code> objects on a <code>GameStateStack</code>. A state's <code>Update</code>
 may return a <code>Transition</code> to <code>Push</code>, <code>Pop</code>, <code>Replace</code> or <code>Quit</code>.
-Your <code>Game</code> subclass implements <code>CreateState()</code> to build a state from its id.</p>
+Your <code>Game</code> subclass implements <code>CreateState()</code> to build a state from its id;
+<a href="building-a-game.html">Building a game</a> puts the pieces together.</p>
 
 <h3>Time</h3>
 <p>The <code>asge::time</code> namespace exposes the clock: <code>DeltaTime()</code> (scaled and pause-aware),
@@ -236,51 +237,6 @@ which is what you want for a pause menu.</p>
 <p><code>PROFILE_SCOPE("name")</code> times the enclosing scope with a <code>ScopedTimer</code> and records it into
 a named <code>TimingBucket</code> held by the <code>TimingProfiler</code> singleton.</p>
 """ + code_card("timing.cpp", "cpp", TIMING_SNIPPET) + """
-
-<h2>Building your own game</h2>
-<p>A game made with ASGE is a small program of your own that plugs three things into the engine: a <em>state id</em> enum,
-one <code>IGameState</code> per screen, and a <code>Game</code> subclass that turns an id into a state. The engine owns the
-loop, the systems and the scene manager; your code only decides which screen is showing and what it does each frame.</p>
-""" + code_card("main.cpp", "cpp", BUILD_SNIPPET) + """
-<ol>
-  <li><strong>Describe the screens.</strong> Each screen (a menu, a level, a game-over page) gets a value in your id enum
-  and a class derived from <code>IGameState&lt;StateId&gt;</code>. <code>OnEnter()</code> loads its scene,
-  <code>Update()</code> holds its logic and may return a <code>Transition</code>, and <code>OnExit()</code> cleans up.</li>
-  <li><strong>Subclass <code>Game</code>.</strong> Its constructor calls <code>LoadProject()</code> to mount the assets and
-  read the scene list of an <code>.asgeproject</code>, then <code>SetInitialState()</code>. <code>CreateState()</code> is the
-  only place that knows how to build each state.</li>
-  <li><strong>Hand it to <code>Application</code>.</strong> <code>Application&lt;MyGame&gt;</code> opens the window and runs
-  the loop above until a state asks to quit.</li>
-</ol>
-<p>Screens move through the stack: <code>Replace</code> swaps the current one (menu to level), <code>Push</code> puts one on
-top and <code>Pop</code> returns to the one below. A pause menu is a pushed state that draws over the level and freezes it;
-see <a href="scenes.html">Scenes</a> for how its scene is loaded additively.</p>
-
-<h3>Letting the editor write the boilerplate</h3>
-<p>Writing a state class per scene by hand is repetitive, so the <a href="../../editor/index.html">level editor</a> can
-generate the project: <em>C++ Project &gt; New C++ Project</em> writes a CMake project into <code>code/</code> next to the
-<code>.asgeproject</code>. What it generates depends on the <em>kind</em> chosen when each scene was created:</p>
-<table>
-  <thead><tr><th>Scene kind</th><th>Use it for</th><th>Generated</th></tr></thead>
-  <tbody>
-    <tr><td>Screen</td><td>A level, a main menu, a game-over page</td><td>A state with an id, loaded as the main scene</td></tr>
-    <tr><td>Overlay</td><td>A pause menu, a dialog, a minigame</td><td>A state that is pushed over a screen, draws over it and pauses it</td></tr>
-    <tr><td>Layer</td><td>A HUD, a minimap</td><td>A controller class, attached to the screens that show it</td></tr>
-  </tbody>
-</table>
-<p>The generated files split into two groups. <code>StateId.hpp</code>, <code>SceneState.hpp</code>,
-<code>Game.hpp</code>, <code>Game.cpp</code> and <code>project_files.cmake</code> are rewritten by <em>Update C++
-Project</em>, so they are never edited. <code>main.cpp</code>, <code>CMakeLists.txt</code> and everything under
-<code>states/</code> are yours and are never overwritten. A screen or overlay gets <code>states/&lt;Name&gt;State</code>
-with two places to write code: <code>OnSceneLoaded()</code>, called once its scene is loaded, where you look up widgets by the
-name set in the editor and connect their callbacks, and <code>OnUpdate()</code>, called every frame. Inside them
-<code>Replace()</code>, <code>Push()</code>, <code>Pop()</code> and <code>Quit()</code> request a state change that takes
-effect the same frame, and connections made with <code>Connect()</code> are dropped when the state exits.</p>
-<p>A layer is never pushed. Its scene is attached to a screen with <em>Scene &gt; Layers</em> in the editor, which previews
-it over that screen and stores the attachment in the project. The generated <code>Game.cpp</code> then calls
-<code>AddLayer()</code> on that screen's state, and the state loads the layer after its own scene, updates it before its own
-<code>OnUpdate()</code> and unloads it on exit. The layer's logic is written once, in its <code>states/&lt;Name&gt;Layer</code>
-class, and every screen that attaches it gets it without any code of its own.</p>
 
 <h2>See also</h2>
 <p>Source: """ + src("Application/Application.hpp") + ", " + src("Game/Game.hpp") + ", " + src("Core/Time/Time.hpp") + """.
@@ -411,9 +367,75 @@ returns <code>void</code>. The pool is neither copyable nor movable because work
 <a href="ecs.html">ECS</a> shows the free-list in use.</p>
 """
 
+BUILD_GAME = """
+<h1>Building a game</h1>
+<p class="lede">An engine is a library; a game is the small program of your own that plugs screens and rules into it.</p>
+
+<h2>The concept</h2>
+<p>An engine supplies the parts every game needs (a window, a loop, input, drawing, physics) but not the game itself. The
+game is whatever your code adds: which screens exist, what each one does every frame and how the player moves between them.
+That is usually modelled as a <em>state machine of screens</em>: a menu, a level and a game-over page are states, and
+player actions or game events are the transitions between them. Keeping each screen in its own object means a level never
+has to know how the menu works.</p>
+<p>The other half of a game is <em>data</em>: levels, sprites and sounds that designers change without recompiling. A
+common split is to keep layout and content in files authored in a tool and put only behaviour (what a button does, when a
+level is won) in code.</p>
+
+<h2>How ASGE does it</h2>
+<h3>A game in code</h3><p>A game made with ASGE is a small program of your own that plugs three things into the engine: a <em>state id</em> enum,
+one <code>IGameState</code> per screen, and a <code>Game</code> subclass that turns an id into a state. The engine owns the
+loop, the systems and the scene manager; your code only decides which screen is showing and what it does each frame.</p>
+""" + code_card("main.cpp", "cpp", BUILD_SNIPPET) + """
+<ol>
+  <li><strong>Describe the screens.</strong> Each screen (a menu, a level, a game-over page) gets a value in your id enum
+  and a class derived from <code>IGameState&lt;StateId&gt;</code>. <code>OnEnter()</code> loads its scene,
+  <code>Update()</code> holds its logic and may return a <code>Transition</code>, and <code>OnExit()</code> cleans up.</li>
+  <li><strong>Subclass <code>Game</code>.</strong> Its constructor calls <code>LoadProject()</code> to mount the assets and
+  read the scene list of an <code>.asgeproject</code>, then <code>SetInitialState()</code>. <code>CreateState()</code> is the
+  only place that knows how to build each state.</li>
+  <li><strong>Hand it to <code>Application</code>.</strong> <code>Application&lt;MyGame&gt;</code> opens the window and runs
+  the loop above until a state asks to quit.</li>
+</ol>
+<p>Screens move through the stack: <code>Replace</code> swaps the current one (menu to level), <code>Push</code> puts one on
+top and <code>Pop</code> returns to the one below. A pause menu is a pushed state that draws over the level and freezes it;
+see <a href="scenes.html">Scenes</a> for how its scene is loaded additively.</p>
+
+<h3>Letting the editor write the boilerplate</h3>
+<p>Writing a state class per scene by hand is repetitive, so the <a href="../../editor/index.html">level editor</a> can
+generate the project: <em>C++ Project &gt; New C++ Project</em> writes a CMake project into <code>code/</code> next to the
+<code>.asgeproject</code>. What it generates depends on the <em>kind</em> chosen when each scene was created:</p>
+<table>
+  <thead><tr><th>Scene kind</th><th>Use it for</th><th>Generated</th></tr></thead>
+  <tbody>
+    <tr><td>Screen</td><td>A level, a main menu, a game-over page</td><td>A state with an id, loaded as the main scene</td></tr>
+    <tr><td>Overlay</td><td>A pause menu, a dialog, a minigame</td><td>A state that is pushed over a screen, draws over it and pauses it</td></tr>
+    <tr><td>Layer</td><td>A HUD, a minimap</td><td>A controller class, attached to the screens that show it</td></tr>
+  </tbody>
+</table>
+<p>The generated files split into two groups. <code>StateId.hpp</code>, <code>SceneState.hpp</code>,
+<code>Game.hpp</code>, <code>Game.cpp</code> and <code>project_files.cmake</code> are rewritten by <em>Update C++
+Project</em>, so they are never edited. <code>main.cpp</code>, <code>CMakeLists.txt</code> and everything under
+<code>states/</code> are yours and are never overwritten. A screen or overlay gets <code>states/&lt;Name&gt;State</code>
+with two places to write code: <code>OnSceneLoaded()</code>, called once its scene is loaded, where you look up widgets by the
+name set in the editor and connect their callbacks, and <code>OnUpdate()</code>, called every frame. Inside them
+<code>Replace()</code>, <code>Push()</code>, <code>Pop()</code> and <code>Quit()</code> request a state change that takes
+effect the same frame, and connections made with <code>Connect()</code> are dropped when the state exits.</p>
+<p>A layer is never pushed. Its scene is attached to a screen with <em>Scene &gt; Layers</em> in the editor, which previews
+it over that screen and stores the attachment in the project. The generated <code>Game.cpp</code> then calls
+<code>AddLayer()</code> on that screen's state, and the state loads the layer after its own scene, updates it before its own
+<code>OnUpdate()</code> and unloads it on exit. The layer's logic is written once, in its <code>states/&lt;Name&gt;Layer</code>
+class, and every screen that attaches it gets it without any code of its own.</p>
+
+<h2>See also</h2>
+<p>Source: """ + src("Application/Application.hpp") + ", " + src("Game/Game.hpp") + ", " + src("Game/States/GameState.hpp") + """.
+<a href="game-loop.html">Game loop &amp; timing</a> &middot; <a href="scenes.html">Scenes</a> &middot;
+<a href="../../editor/work-with-scenes.html">Work with scenes</a></p>
+"""
+
 FULL_PAGES = [
     ("ecs", "Entity-Component-System", "Why a game object is split into identity, data and behaviour, and how ASGE's Registry stores entities and components, iterates them through views, and runs systems over them each frame.", ECS),
     ("game-loop", "Game loop & timing", "How the main loop reads input, updates the simulation with a delta time and renders, the order in which systems run every frame, and how game states, the clock and the profiler fit around it.", LOOP),
+    ("building-a-game", "Building a game", "How a game of your own plugs into the engine: a state id, one state per screen and a Game subclass handed to Application, and how the editor generates that project from screens, overlays and layers.", BUILD_GAME),
     ("events-signals", "Events & signals", "How raw SDL events are translated into engine events, and how the type-safe Signal/Connection pattern lets one part of the program announce something without knowing who is listening.", EVENTS),
     ("memory-threading", "Memory & threading", "The custom allocators (linear, pool, stack and free-list) that avoid per-frame heap traffic, when each one fits, and how the ThreadPool spreads work across cores.", MEMORY),
 ] + SYSTEM_PAGES
