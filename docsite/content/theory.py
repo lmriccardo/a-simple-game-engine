@@ -7,7 +7,9 @@ are checked against src/ASGE.
 import html
 
 from _shared import Page, code_card, register, render_page
-from content.diagrams import ECS as ECS_DIAGRAM, EVENTS as EVENTS_DIAGRAM, GAME_LOOP, LAYERS
+from content.diagrams import (
+    BUILD_KINDS, BUILD_STACK, BUILD_STATES, ECS as ECS_DIAGRAM, EVENTS as EVENTS_DIAGRAM, GAME_LOOP, LAYERS,
+)
 from content.theory_systems import PAGES as SYSTEM_PAGES
 from content.theory_systems import src
 
@@ -385,7 +387,7 @@ level is won) in code.</p>
 <h3>A game in code</h3><p>A game made with ASGE is a small program of your own that plugs three things into the engine: a <em>state id</em> enum,
 one <code>IGameState</code> per screen, and a <code>Game</code> subclass that turns an id into a state. The engine owns the
 loop, the systems and the scene manager; your code only decides which screen is showing and what it does each frame.</p>
-""" + code_card("main.cpp", "cpp", BUILD_SNIPPET) + """
+""" + code_card("main.cpp", "cpp", BUILD_SNIPPET) + BUILD_STACK + """
 <ol>
   <li><strong>Describe the screens.</strong> Each screen (a menu, a level, a game-over page) gets a value in your id enum
   and a class derived from <code>IGameState&lt;StateId&gt;</code>. <code>OnEnter()</code> loads its scene,
@@ -399,6 +401,7 @@ loop, the systems and the scene manager; your code only decides which screen is 
 <p>Screens move through the stack: <code>Replace</code> swaps the current one (menu to level), <code>Push</code> puts one on
 top and <code>Pop</code> returns to the one below. A pause menu is a pushed state that draws over the level and freezes it;
 see <a href="scenes.html">Scenes</a> for how its scene is loaded additively.</p>
+""" + BUILD_STATES + """
 
 <h3>Letting the editor write the boilerplate</h3>
 <p>Writing a state class per scene by hand is repetitive, so the <a href="../../editor/index.html">level editor</a> can
@@ -412,6 +415,7 @@ generate the project: <em>C++ Project &gt; New C++ Project</em> writes a CMake p
     <tr><td>Layer</td><td>A HUD, a minimap</td><td>A controller class, attached to the screens that show it</td></tr>
   </tbody>
 </table>
+""" + BUILD_KINDS + """
 <p>The generated files split into two groups. <code>StateId.hpp</code>, <code>SceneState.hpp</code>,
 <code>Game.hpp</code>, <code>Game.cpp</code> and <code>project_files.cmake</code> are rewritten by <em>Update C++
 Project</em>, so they are never edited. <code>main.cpp</code>, <code>CMakeLists.txt</code> and everything under

@@ -103,7 +103,20 @@ int main( int, char** )
     asge::Application&lt;MyGame&gt; app( asge::ApplicationConfig{ .s_Title = &quot;My game&quot; } );
     app.Run();
 }</code></pre>
+</div><figure class="diagram">
+<div class="diagram-scroll">
+<svg viewBox="0 0 760 360" role="img" aria-labelledby="bg-title bg-desc" style="min-width:640px">
+<title id="bg-title">What you write and what ASGE provides</title>
+<desc id="bg-desc">main.cpp creates an Application of your Game subclass. The application runs the Game each frame. Your Game subclass extends the engine's Game and creates your states on demand. The engine's state stack calls those states every frame.</desc>
+<defs>
+<marker id="bg-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="d-head"/></marker>
+<marker id="bg-arrow-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="d-head-b"/></marker>
+</defs>
+<text x="14" y="36" class="d-lane">Your code</text><text x="446" y="36" class="d-lane">ASGE</text><rect x="14" y="56" width="300" height="64" rx="6" class="d-node"/><text x="164" y="84" text-anchor="middle" class="d-name">main.cpp</text><text x="164" y="104" text-anchor="middle" class="d-sub">Application&lt;MyGame&gt; app( config );</text><rect x="446" y="56" width="300" height="64" rx="6" class="d-node"/><text x="596" y="84" text-anchor="middle" class="d-name">Application&lt;TGame&gt;</text><text x="596" y="104" text-anchor="middle" class="d-sub">window, input, audio, the loop</text><path class="d-arrow" d="M314 88H446" marker-end="url(#bg-arrow)"/><text x="380" y="80" text-anchor="middle" class="d-sub">creates</text><rect x="14" y="152" width="300" height="64" rx="6" class="d-node d-focal"/><text x="164" y="180" text-anchor="middle" class="d-name">MyGame</text><text x="164" y="200" text-anchor="middle" class="d-sub">Game&lt;StateId&gt; subclass</text><rect x="446" y="152" width="300" height="64" rx="6" class="d-node"/><text x="596" y="180" text-anchor="middle" class="d-name">Game&lt;TStateId&gt;</text><text x="596" y="200" text-anchor="middle" class="d-sub">systems, scenes, assets</text><path class="d-arrow d-b d-dash" d="M314 184H446" marker-end="url(#bg-arrow-b)"/><text x="380" y="176" text-anchor="middle" class="d-sub">extends</text><path class="d-arrow" d="M596 120V152" marker-end="url(#bg-arrow)"/><text x="604" y="140" class="d-sub">Update, Render</text><rect x="14" y="248" width="300" height="64" rx="6" class="d-node"/><text x="164" y="276" text-anchor="middle" class="d-name">MenuState, LevelState</text><text x="164" y="296" text-anchor="middle" class="d-sub">IGameState&lt;StateId&gt;</text><rect x="446" y="248" width="300" height="64" rx="6" class="d-node"/><text x="596" y="276" text-anchor="middle" class="d-name">GameStateStack</text><text x="596" y="296" text-anchor="middle" class="d-sub">Push, Pop, Replace</text><path class="d-arrow" d="M164 216V248" marker-end="url(#bg-arrow)"/><text x="172" y="236" class="d-sub">CreateState( id )</text><path class="d-arrow" d="M596 216V248" marker-end="url(#bg-arrow)"/><text x="604" y="236" class="d-sub">owns</text><path class="d-arrow" d="M446 280H314" marker-end="url(#bg-arrow)"/><text x="380" y="272" text-anchor="middle" class="d-sub">Update, Render</text><rect x="14" y="336" width="14" height="14" rx="2" class="d-node d-focal"/><text x="36" y="348" class="d-sub">the class you subclass</text><path class="d-arrow d-dash d-b" d="M300 343H336"/><text x="346" y="348" class="d-sub">inheritance</text>
+</svg>
 </div>
+<figcaption>Your code is three things: a state per screen, a <code>Game</code> subclass that builds them, and <code>main.cpp</code>. The loop, the systems and the stack are the engine's.</figcaption>
+</figure>
 <ol>
   <li><strong>Describe the screens.</strong> Each screen (a menu, a level, a game-over page) gets a value in your id enum
   and a class derived from <code>IGameState&lt;StateId&gt;</code>. <code>OnEnter()</code> loads its scene,
@@ -117,6 +130,20 @@ int main( int, char** )
 <p>Screens move through the stack: <code>Replace</code> swaps the current one (menu to level), <code>Push</code> puts one on
 top and <code>Pop</code> returns to the one below. A pause menu is a pushed state that draws over the level and freezes it;
 see <a href="scenes.html">Scenes</a> for how its scene is loaded additively.</p>
+<figure class="diagram">
+<div class="diagram-scroll">
+<svg viewBox="0 0 760 380" role="img" aria-labelledby="bs-title bs-desc" style="min-width:640px">
+<title id="bs-title">A pause overlay on the state stack</title>
+<desc id="bs-desc">PauseState is pushed on top of LevelState and popped to return. While it is on top, three flags tell the engine what happens to the level below: its gameplay systems are frozen, it is still drawn, and its own Update is not called.</desc>
+<defs>
+<marker id="bs-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="d-head"/></marker>
+<marker id="bs-arrow-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="d-head-b"/></marker>
+</defs>
+<text x="14" y="36" class="d-lane">State stack, top first</text><text x="330" y="36" class="d-lane">While PauseState is on top, the level below</text><rect x="14" y="48" width="260" height="176" rx="6" class="d-node d-focal"/><text x="144" y="132" text-anchor="middle" class="d-name">PauseState</text><text x="144" y="152" text-anchor="middle" class="d-sub">overlay pushed over a screen</text><rect x="330" y="48" width="416" height="48" rx="6" class="d-node"/><text x="538" y="68" text-anchor="middle" class="d-name">is frozen</text><text x="538" y="88" text-anchor="middle" class="d-sub">PausesBelow(): movement, physics, audio stop</text><rect x="330" y="112" width="416" height="48" rx="6" class="d-node"/><text x="538" y="132" text-anchor="middle" class="d-name">is still drawn</text><text x="538" y="152" text-anchor="middle" class="d-sub">RendersBelow(): the menu draws over it</text><rect x="330" y="176" width="416" height="48" rx="6" class="d-node"/><text x="538" y="196" text-anchor="middle" class="d-name">skips its own Update()</text><text x="538" y="216" text-anchor="middle" class="d-sub">BlocksUpdateBelow(), true by default</text><path class="d-arrow" d="M274 72H330" marker-end="url(#bs-arrow)"/><path class="d-arrow" d="M274 136H330" marker-end="url(#bs-arrow)"/><path class="d-arrow" d="M274 200H330" marker-end="url(#bs-arrow)"/><rect x="14" y="272" width="260" height="64" rx="6" class="d-node"/><text x="144" y="300" text-anchor="middle" class="d-name">LevelState</text><text x="144" y="320" text-anchor="middle" class="d-sub">the screen underneath</text><path class="d-arrow" d="M84 272V224" marker-end="url(#bs-arrow)"/><text x="92" y="254" class="d-sub">Push(Pause)</text><path class="d-arrow d-b d-dash" d="M204 224V272" marker-end="url(#bs-arrow-b)"/><text x="212" y="254" class="d-sub">Pop()</text><rect x="14" y="356" width="14" height="14" rx="2" class="d-node d-focal"/><text x="36" y="368" class="d-sub">the state on top</text><path class="d-arrow d-dash d-b" d="M300 363H336"/><text x="346" y="368" class="d-sub">return to the screen</text>
+</svg>
+</div>
+<figcaption>Both overlays and plain screens are states; what makes an overlay is these three answers. The overlay's own scene keeps running.</figcaption>
+</figure>
 
 <h3 id="letting-the-editor-write-the-boilerplate">Letting the editor write the boilerplate</h3>
 <p>Writing a state class per scene by hand is repetitive, so the <a href="../../editor/index.html">level editor</a> can
@@ -130,6 +157,20 @@ generate the project: <em>C++ Project &gt; New C++ Project</em> writes a CMake p
     <tr><td>Layer</td><td>A HUD, a minimap</td><td>A controller class, attached to the screens that show it</td></tr>
   </tbody>
 </table>
+<figure class="diagram">
+<div class="diagram-scroll">
+<svg viewBox="0 0 760 364" role="img" aria-labelledby="bk-title bk-desc" style="min-width:640px">
+<title id="bk-title">What each scene kind generates</title>
+<desc id="bk-desc">A layer scene generates a SceneLayer controller that a screen loads through AddLayer. A screen scene generates a state on SceneState. An overlay scene generates an OverlayState, which extends SceneState and is pushed over a screen.</desc>
+<defs>
+<marker id="bk-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="d-head"/></marker>
+<marker id="bk-arrow-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="d-head-b"/></marker>
+</defs>
+<text x="14" y="36" class="d-lane">Scene kind</text><text x="232" y="36" class="d-lane">Generated base</text><text x="510" y="36" class="d-lane">At runtime</text><rect x="14" y="56" width="150" height="64" rx="6" class="d-node"/><text x="89" y="84" text-anchor="middle" class="d-name">Layer</text><text x="89" y="104" text-anchor="middle" class="d-sub">HUD, minimap</text><rect x="232" y="56" width="210" height="64" rx="6" class="d-node"/><text x="337" y="84" text-anchor="middle" class="d-name">SceneLayer</text><text x="337" y="104" text-anchor="middle" class="d-sub">states/&lt;Name&gt;Layer</text><rect x="510" y="56" width="236" height="64" rx="6" class="d-node"/><text x="628" y="84" text-anchor="middle" class="d-name">Never pushed</text><text x="628" y="104" text-anchor="middle" class="d-sub">owned by a screen</text><path class="d-arrow" d="M164 88H232" marker-end="url(#bk-arrow)"/><path class="d-arrow" d="M442 88H510" marker-end="url(#bk-arrow)"/><rect x="14" y="152" width="150" height="64" rx="6" class="d-node"/><text x="89" y="180" text-anchor="middle" class="d-name">Screen</text><text x="89" y="200" text-anchor="middle" class="d-sub">level, menu</text><rect x="232" y="152" width="210" height="64" rx="6" class="d-node d-focal"/><text x="337" y="180" text-anchor="middle" class="d-name">SceneState</text><text x="337" y="200" text-anchor="middle" class="d-sub">states/&lt;Name&gt;State</text><rect x="510" y="152" width="236" height="64" rx="6" class="d-node"/><text x="628" y="180" text-anchor="middle" class="d-name">A state id</text><text x="628" y="200" text-anchor="middle" class="d-sub">Replace( id ) or main scene</text><path class="d-arrow" d="M164 184H232" marker-end="url(#bk-arrow)"/><path class="d-arrow" d="M442 184H510" marker-end="url(#bk-arrow)"/><rect x="14" y="248" width="150" height="64" rx="6" class="d-node"/><text x="89" y="276" text-anchor="middle" class="d-name">Overlay</text><text x="89" y="296" text-anchor="middle" class="d-sub">pause, dialog</text><rect x="232" y="248" width="210" height="64" rx="6" class="d-node"/><text x="337" y="276" text-anchor="middle" class="d-name">OverlayState</text><text x="337" y="296" text-anchor="middle" class="d-sub">states/&lt;Name&gt;State</text><rect x="510" y="248" width="236" height="64" rx="6" class="d-node"/><text x="628" y="276" text-anchor="middle" class="d-name">A state id</text><text x="628" y="296" text-anchor="middle" class="d-sub">Push( id ) over a screen</text><path class="d-arrow" d="M164 280H232" marker-end="url(#bk-arrow)"/><path class="d-arrow" d="M442 280H510" marker-end="url(#bk-arrow)"/><path class="d-arrow d-b" d="M337 120V152" marker-end="url(#bk-arrow-b)"/><text x="345" y="140" class="d-sub">AddLayer()</text><path class="d-arrow d-b d-dash" d="M337 248V216" marker-end="url(#bk-arrow-b)"/><text x="345" y="236" class="d-sub">extends</text><rect x="14" y="340" width="14" height="14" rx="2" class="d-node d-focal"/><text x="36" y="352" class="d-sub">the base of every screen</text><path class="d-arrow d-dash d-b" d="M300 347H336"/><text x="346" y="352" class="d-sub">extends</text>
+</svg>
+</div>
+<figcaption>The kind is chosen when the scene is created. Layers are attached to screens in the editor; the generated <code>Game.cpp</code> calls <code>AddLayer()</code> for you.</figcaption>
+</figure>
 <p>The generated files split into two groups. <code>StateId.hpp</code>, <code>SceneState.hpp</code>,
 <code>Game.hpp</code>, <code>Game.cpp</code> and <code>project_files.cmake</code> are rewritten by <em>Update C++
 Project</em>, so they are never edited. <code>main.cpp</code>, <code>CMakeLists.txt</code> and everything under
