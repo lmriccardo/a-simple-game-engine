@@ -27,6 +27,8 @@ add_library(ASGE STATIC
     # Timers or timing utils for the engine
     Core/Time/TimeUtils.cpp
     Core/Time/Time.cpp
+    Core/Time/Clock.cpp
+    Core/Time/Stopwatch.cpp
 
     # Math utilities implementation
     Core/Math/LinearAlgebra/Vector2.cpp
