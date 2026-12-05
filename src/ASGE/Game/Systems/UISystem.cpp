@@ -206,9 +206,9 @@ float AlignOffset( asge::game::components::SlotAlign inAlign, float inFree ) noe
  * @brief Moves inChild into inSlot, stretching its UIRect on the axes its UILayoutItem fills.
  *
  * inSlot is offset by inOrigin, in the parent's local space. Without a
- * UILayoutItem the child fills both axes. Sprites and auto-sized UILabels are
- * never stretched, and an unstretched axis keeps its size and is aligned by the
- * item. The rect is divided by the local scale since UIRect::m_Size is
+ * UILayoutItem the child fills both axes. Auto-sized UILabels are never
+ * stretched, and an unstretched axis keeps its size and is aligned by the
+ * item. A Sprite is stretched like any other widget: it is drawn into its UIRect. The rect is divided by the local scale since UIRect::m_Size is
  * pre-scale; a child without a UIRect is placed at the slot's start.
  */
 void ApplySlot(
@@ -222,8 +222,7 @@ void ApplySlot(
 
     auto rectR = inReg.GetComponent<gc::UIRect>( inChild );
     auto label = inReg.GetComponent<gc::UILabel>( inChild );
-    bool const selfSized = inReg.GetComponent<gc::Sprite>( inChild ).IsOk()
-                        || ( label.IsOk() && label.Value().get().m_AutoSize );
+    bool const selfSized = label.IsOk() && label.Value().get().m_AutoSize;
 
     float const sx = inTransform.m_LocalScale.x(), sy = inTransform.m_LocalScale.y();
     float drawnW = 0.0f, drawnH = 0.0f; // on-screen extent within the slot's space; 0 if it has no UIRect
@@ -267,10 +266,10 @@ void LayoutChildren( asge::ecs::Registry& inReg, asge::ecs::Entity inPanel ) noe
     auto const size = rectR.Value().get().m_Size;
 
     // Slots live in the panel's local space: inset by margin + padding on every side
-    asge::math::Float2 const inset{
-        panel.m_Margin.x() + panel.m_Padding.x(), panel.m_Margin.y() + panel.m_Padding.y() };
+    gc::Insets const inset = panel.m_Margin + panel.m_Padding;
+    asge::math::Float2 const origin{ inset.m_Left, inset.m_Top };
     asge::math::Float2 const content{
-        std::max( 0.0f, size.x() - 2.0f * inset.x() ), std::max( 0.0f, size.y() - 2.0f * inset.y() ) };
+        std::max( 0.0f, size.x() - inset.Horizontal() ), std::max( 0.0f, size.y() - inset.Vertical() ) };
 
     // Only children carrying a Transform take up a slot, in sibling order
     std::size_t index = 0;
@@ -283,7 +282,7 @@ void LayoutChildren( asge::ecs::Registry& inReg, asge::ecs::Entity inPanel ) noe
         if ( auto t = inReg.GetComponent<gc::Transform>( child ) )
         {
             if ( auto slot = SlotRect( panel.m_Layout, index, content, panel.m_Spacing ) )
-                ApplySlot( inReg, child, t.Value().get(), inset, *slot );
+                ApplySlot( inReg, child, t.Value().get(), origin, *slot );
             ++index;
         }
 

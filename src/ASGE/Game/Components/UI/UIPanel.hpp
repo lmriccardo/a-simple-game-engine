@@ -51,6 +51,33 @@ template<typename T>
 inline constexpr PanelLayout LayoutType_v = LayoutType<T>::value;
 
 /**
+ * @brief A gap on each side of a rectangle.
+ *
+ * The two-value constructor is the symmetric case: x for left and right, y
+ * for top and bottom.
+ */
+struct Insets
+{
+    float m_Left{0.0f};   // Gap on the left side
+    float m_Right{0.0f};  // Gap on the right side
+    float m_Top{0.0f};    // Gap on the top side
+    float m_Bottom{0.0f}; // Gap on the bottom side
+
+    constexpr Insets() noexcept = default;
+    constexpr Insets( float inX, float inY ) noexcept : m_Left{inX}, m_Right{inX}, m_Top{inY}, m_Bottom{inY} {}
+    constexpr Insets( float inLeft, float inRight, float inTop, float inBottom ) noexcept
+        : m_Left{inLeft}, m_Right{inRight}, m_Top{inTop}, m_Bottom{inBottom} {}
+
+    constexpr float Horizontal() const noexcept { return m_Left + m_Right; } // Total width taken by both sides
+    constexpr float Vertical() const noexcept { return m_Top + m_Bottom; }   // Total height taken by both sides
+
+    constexpr Insets operator+( Insets const& inO ) const noexcept
+    {
+        return { m_Left + inO.m_Left, m_Right + inO.m_Right, m_Top + inO.m_Top, m_Bottom + inO.m_Bottom };
+    }
+};
+
+/**
  * @brief A rectangular background container, drawn from a sibling UIRect.
  *
  * RenderSystem fills the UIRect inset by m_Margin with m_Background, then, if
@@ -63,8 +90,8 @@ struct UIPanel
     // Serialized Fields
     graphics::RGBA_Color    m_Background   { graphics::colors::s_ShadowBlack }; // Fill color
     LayoutSpec              m_Layout       { LayoutAbsolute{} };                // How children are placed
-    math::Float2            m_Padding      { 0.0f, 0.0f };                      // Inner gap before the children (x, y)
-    math::Float2            m_Margin       { 0.0f, 0.0f };                      // Outer gap before the fill (x, y)
+    Insets                  m_Padding      {};                                  // Inner gap before the children
+    Insets                  m_Margin       {};                                  // Outer gap before the fill
     math::Float2            m_Spacing      { 0.0f, 0.0f };                      // Gap between neighbouring slots (x, y)
     bool                    m_Border       { true };                            // Whether the outline is drawn
     graphics::RGBA_Color    m_BorderColor  { graphics::colors::s_LightGray };   // Outline color

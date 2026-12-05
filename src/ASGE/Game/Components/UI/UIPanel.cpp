@@ -96,10 +96,14 @@ void asge::game::scene::Serializer<asge::game::components::UIPanel>::ToToml(
     auto table = inTview.Table( str::String( kTableName ) );
 
     table.Set( "m_Background", static_cast<std::int64_t>( graphics::RGBATo32A( inValue.m_Background ) ) )
-         .Set( "m_PaddingX", inValue.m_Padding.x() )
-         .Set( "m_PaddingY", inValue.m_Padding.y() )
-         .Set( "m_MarginX", inValue.m_Margin.x() )
-         .Set( "m_MarginY", inValue.m_Margin.y() )
+         .Set( "m_PaddingLeft", inValue.m_Padding.m_Left )
+         .Set( "m_PaddingRight", inValue.m_Padding.m_Right )
+         .Set( "m_PaddingTop", inValue.m_Padding.m_Top )
+         .Set( "m_PaddingBottom", inValue.m_Padding.m_Bottom )
+         .Set( "m_MarginLeft", inValue.m_Margin.m_Left )
+         .Set( "m_MarginRight", inValue.m_Margin.m_Right )
+         .Set( "m_MarginTop", inValue.m_Margin.m_Top )
+         .Set( "m_MarginBottom", inValue.m_Margin.m_Bottom )
          .Set( "m_SpacingX", inValue.m_Spacing.x() )
          .Set( "m_SpacingY", inValue.m_Spacing.y() )
          .Set( "m_Border", inValue.m_Border )
@@ -122,16 +126,20 @@ asge::game::scene::Serializer<asge::game::components::UIPanel>::FromToml(
     bColor = static_cast<std::int64_t>( graphics::RGBATo32A( result.m_BorderColor ) );
     result.m_BorderColor = graphics::C32AToRGBA( static_cast<graphics::Color32A>( table.Get("m_BorderColor", bColor) ) );
    
-    result.m_Padding = math::Float2{
-        table.Get( "m_PaddingX", result.m_Padding.x() ), table.Get( "m_PaddingY", result.m_Padding.y() )
+    // Older scenes stored one x/y pair per inset; it seeds both sides of that axis
+    auto readInsets = [&]( char const* inName ) noexcept
+    {
+        std::string const n{ inName };
+        float const x = table.Get( n + "X", 0.0f ), y = table.Get( n + "Y", 0.0f );
+        return components::Insets{
+            table.Get( n + "Left", x ), table.Get( n + "Right", x ),
+            table.Get( n + "Top", y ), table.Get( n + "Bottom", y ) };
     };
+    result.m_Padding = readInsets( "m_Padding" );
+    result.m_Margin = readInsets( "m_Margin" );
 
     result.m_Spacing = math::Float2{
         table.Get( "m_SpacingX", result.m_Spacing.x() ), table.Get( "m_SpacingY", result.m_Spacing.y() )
-    };
-
-    result.m_Margin = math::Float2{
-        table.Get( "m_MarginX", result.m_Margin.x() ), table.Get( "m_MarginY", result.m_Margin.y() )
     };
 
     result.m_Border = table.Get( "m_Border", result.m_Border );
