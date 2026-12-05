@@ -938,6 +938,49 @@ TEST(RenderSystemTest, Slice_Unrotated_DrawsNineGridWithShrunkOverlappingMargins
     EXPECT_FLOAT_EQ(renderer.m_LastNineMargins[2], 15.5f); // 24+24 > 31 -> scaled by 31/48, 1px center kept
 }
 
+TEST(RenderSystemTest, Sprite_WithUIRect_DrawsIntoTheUIRectNotTheTextureSize)
+{
+    Registry registry;
+    FakeTexture texture(asge::math::Int2{ 32, 32 });
+    RecordingRenderer renderer;
+
+    auto entity = registry.CreateEntity();
+    ASSERT_TRUE(entity.IsOk());
+    ASSERT_TRUE(registry.AddComponent(entity.Value(), Transform{ .m_WorldCoordinates = {10.0f, 20.0f} }).IsOk());
+    ASSERT_TRUE(registry.AddComponent(entity.Value(), UIRect{ .m_Size = {200.0f, 100.0f} }).IsOk());
+    ASSERT_TRUE(registry.AddComponent(entity.Value(),
+        Sprite{ .m_Texture = &texture, .m_Slice = asge::game::components::SliceBorders{ 4.0f, 4.0f, 4.0f, 4.0f } }).IsOk());
+
+    asge::game::systems::RenderSystem(registry, renderer);
+
+    EXPECT_EQ(renderer.m_NineGridCalls, 1);
+    EXPECT_FLOAT_EQ(renderer.m_LastNineDst.m_Width, 200.0f);
+    EXPECT_FLOAT_EQ(renderer.m_LastNineDst.m_Height, 100.0f);
+}
+
+TEST(RenderSystemTest, Sprite_OnUIPanel_IsInsetByThePanelMargin)
+{
+    Registry registry;
+    FakeTexture texture(asge::math::Int2{ 32, 32 });
+    RecordingRenderer renderer;
+
+    auto entity = registry.CreateEntity();
+    ASSERT_TRUE(entity.IsOk());
+    ASSERT_TRUE(registry.AddComponent(entity.Value(), Transform{ .m_WorldCoordinates = {10.0f, 20.0f} }).IsOk());
+    ASSERT_TRUE(registry.AddComponent(entity.Value(), UIRect{ .m_Size = {200.0f, 100.0f} }).IsOk());
+    ASSERT_TRUE(registry.AddComponent(entity.Value(), asge::game::components::UIPanel{ .m_Margin = {8.0f, 4.0f} }).IsOk());
+    ASSERT_TRUE(registry.AddComponent(entity.Value(), Sprite{ .m_Texture = &texture }).IsOk());
+
+    asge::game::systems::RenderSystem(registry, renderer);
+
+    ASSERT_EQ(renderer.m_Calls.size(), 1u);
+    auto const& dst = renderer.m_Calls[0].m_DestRect;
+    EXPECT_FLOAT_EQ(dst.m_X, 18.0f);
+    EXPECT_FLOAT_EQ(dst.m_Y, 24.0f);
+    EXPECT_FLOAT_EQ(dst.m_Width, 184.0f);
+    EXPECT_FLOAT_EQ(dst.m_Height, 92.0f);
+}
+
 TEST(RenderSystemTest, Slice_Rotated_FallsBackToPlainAffineDraw)
 {
     Registry registry;

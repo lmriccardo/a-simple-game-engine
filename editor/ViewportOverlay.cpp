@@ -24,7 +24,7 @@ asge::math::Rect GetEntityWorldBounds(
     asge::ecs::Registry& inRegistry, asge::ecs::Entity inEntity, Transform const& inTransform ) noexcept
 {
     asge::math::Rect bounds{ inTransform.m_WorldCoordinates.x(), inTransform.m_WorldCoordinates.y(), 1.0f, 1.0f };
-    if ( auto spriteResult = inRegistry.GetComponent<Sprite>( inEntity ) )
+    if ( auto spriteResult = inRegistry.GetComponent<Sprite>( inEntity ); spriteResult && !inRegistry.GetComponent<UIRect>( inEntity ) )
     {
         if ( auto dst = SpriteGetDstRect( spriteResult.Value().get(), inTransform ) ) bounds = *dst;
     }

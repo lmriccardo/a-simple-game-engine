@@ -206,9 +206,9 @@ float AlignOffset( asge::game::components::SlotAlign inAlign, float inFree ) noe
  * @brief Moves inChild into inSlot, stretching its UIRect on the axes its UILayoutItem fills.
  *
  * inSlot is offset by inOrigin, in the parent's local space. Without a
- * UILayoutItem the child fills both axes. Sprites and auto-sized UILabels are
- * never stretched, and an unstretched axis keeps its size and is aligned by the
- * item. The rect is divided by the local scale since UIRect::m_Size is
+ * UILayoutItem the child fills both axes. Auto-sized UILabels are never
+ * stretched, and an unstretched axis keeps its size and is aligned by the
+ * item. A Sprite is stretched like any other widget: it is drawn into its UIRect. The rect is divided by the local scale since UIRect::m_Size is
  * pre-scale; a child without a UIRect is placed at the slot's start.
  */
 void ApplySlot(
@@ -222,8 +222,7 @@ void ApplySlot(
 
     auto rectR = inReg.GetComponent<gc::UIRect>( inChild );
     auto label = inReg.GetComponent<gc::UILabel>( inChild );
-    bool const selfSized = inReg.GetComponent<gc::Sprite>( inChild ).IsOk()
-                        || ( label.IsOk() && label.Value().get().m_AutoSize );
+    bool const selfSized = label.IsOk() && label.Value().get().m_AutoSize;
 
     float const sx = inTransform.m_LocalScale.x(), sy = inTransform.m_LocalScale.y();
     float drawnW = 0.0f, drawnH = 0.0f; // on-screen extent within the slot's space; 0 if it has no UIRect

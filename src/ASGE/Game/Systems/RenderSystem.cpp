@@ -211,12 +211,14 @@ std::optional<math::Rect> ComputeDstRect( UIRect const& inR, Transform const& in
 /**
  * @brief Destination rect of whatever visual the entity has.
  *
- * Used to compute an owner's bottom edge.
+ * A UIRect wins over a Sprite on the same entity: it is the widget's real
+ * footprint, and the Sprite is only drawn into it. Used to compute an
+ * owner's bottom edge.
  */
 std::optional<math::Rect> GetAnyDstRect( ecs::Registry const& inReg, ecs::Entity inE, Transform const& inT ) noexcept
 {
-    if ( auto s = inReg.GetComponent<Sprite>( inE ) ) return ComputeDstRect( s.Value().get(), inT );
     if ( auto r = inReg.GetComponent<UIRect>( inE ) ) return ComputeDstRect( r.Value().get(), inT );
+    if ( auto s = inReg.GetComponent<Sprite>( inE ) ) return ComputeDstRect( s.Value().get(), inT );
     return std::nullopt;
 }
 
@@ -253,8 +255,14 @@ void Collect( ecs::Registry& inReg, math::Rect const& inVisible, std::vector<Dra
         if ( ShouldExclude<T>( inReg, entity ) ) continue;
 
         auto const& t = transform.get();
-        auto const  dst = ComputeDstRect( visual.get(), t );
+        auto dst = ComputeDstRect( visual.get(), t );
         if ( !dst ) continue;
+
+        // A Sprite on a UI widget is drawn into the widget's UIRect, not at its own size
+        if constexpr ( std::is_same_v<T, Sprite> )
+        {
+            if ( auto r = inReg.GetComponent<UIRect>( entity ) ) dst = ComputeDstRect( r.Value().get(), t );
+        }
 
         RenderInfoResolved const render = ResolveRenderInfo( inReg, entity );
         if ( !render.m_ScreenSpace && !math::AabbOverlap( *dst, inVisible ) ) continue;
@@ -298,12 +306,21 @@ graphics::RGBA_Color PickStateColor(
  * @brief Draws a Sprite's texture into inItem.m_DstRect.
  *
  * Routes through the affine overloads when the entity's Transform is rotated.
+ * On a UIPanel entity the rect is inset by UIPanel::m_Margin.
  */
 void Draw(
-    [[maybe_unused]] ecs::Registry const& inReg,
+    ecs::Registry const& inReg,
     video::IRenderer& inRenderer, DrawItem const& inItem, Sprite const& inSprite )
 {
     video::ITexture* texture = inSprite.m_Texture;
+
+    // On a UIPanel the sprite stands in for the background fill, so it honors the panel's margin too
+    math::Rect dstRect = inItem.m_DstRect;
+    if ( auto panel = inReg.GetComponent<UIPanel>( inItem.m_Entity ) )
+    {
+        auto const& m = panel.Value().get().m_Margin;
+        dstRect = math::Rect{ dstRect.m_X + m.x(), dstRect.m_Y + m.y(), dstRect.m_Width - 2.0f * m.x(), dstRect.m_Height - 2.0f * m.y() };
+    }
     auto const& src = inSprite.m_SourceRect;
 
     // Textures are shared through the AssetManager cache, so the tint is only
@@ -337,14 +354,14 @@ void Draw(
             float l = b.m_Left, r = b.m_Right, t = b.m_Top, bt = b.m_Bottom;
             fit( l, r, region.m_Width );
             fit( t, bt, region.m_Height );
-            inRenderer.DrawTexture9Grid( *texture, region, l, r, t, bt, inItem.m_DstRect );
+            inRenderer.DrawTexture9Grid( *texture, region, l, r, t, bt, dstRect );
         }
-        else if ( src.has_value() ) inRenderer.DrawTexture( *texture, *src, inItem.m_DstRect );
-        else inRenderer.DrawTexture( *texture, inItem.m_DstRect );
+        else if ( src.has_value() ) inRenderer.DrawTexture( *texture, *src, dstRect );
+        else inRenderer.DrawTexture( *texture, dstRect );
     }
     else
     {
-        auto const corners = SpriteGetDrawCorners( inItem.m_DstRect, inItem.m_Transform->m_WorldRotation );
+        auto const corners = SpriteGetDrawCorners( dstRect, inItem.m_Transform->m_WorldRotation );
         if ( src.has_value() )
             inRenderer.DrawTextureAffine( *texture, *src, corners.m_Origin, corners.m_Right, corners.m_Down );
         else

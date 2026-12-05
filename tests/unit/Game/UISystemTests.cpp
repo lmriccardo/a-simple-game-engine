@@ -702,7 +702,7 @@ TEST(UILayoutSystemTest, ChildWithLocalScale_GetsPreScaleRectSoItStillFillsTheSl
     EXPECT_FLOAT_EQ( RectOf(registry, child).m_Size.y(), 25.0f );  // 25 * 4 = 100
 }
 
-TEST(UILayoutSystemTest, SpriteChild_IsMovedButKeepsItsOwnRectSize)
+TEST(UILayoutSystemTest, SpriteChild_IsStretchedToItsSlotLikeAnyOtherWidget)
 {
     Registry registry;
     auto const panel = AddPanel( registry, LayoutHStack{ .m_Cols = 2 } );
@@ -713,8 +713,8 @@ TEST(UILayoutSystemTest, SpriteChild_IsMovedButKeepsItsOwnRectSize)
     asge::game::systems::UILayoutSystem( registry );
 
     EXPECT_FLOAT_EQ( TransformOf(registry, sprite).m_LocalCoordinates.x(), 100.0f );
-    EXPECT_FLOAT_EQ( RectOf(registry, sprite).m_Size.x(), 5.0f );
-    EXPECT_FLOAT_EQ( RectOf(registry, sprite).m_Size.y(), 5.0f );
+    EXPECT_FLOAT_EQ( RectOf(registry, sprite).m_Size.x(), 100.0f );
+    EXPECT_GT( RectOf(registry, sprite).m_Size.y(), 5.0f );
 }
 
 TEST(UILayoutSystemTest, AutoSizedLabel_KeepsItsSizeButAFixedSizeLabelIsResized)
@@ -868,13 +868,13 @@ TEST(UILayoutItemLayoutTest, FillingAxisIgnoresItsAlignment)
     EXPECT_FLOAT_EQ( TransformOf(registry, child).m_LocalCoordinates.y(), 0.0f );
 }
 
-TEST(UILayoutItemLayoutTest, SpriteWithFillRequested_IsStillNeverStretchedButIsAligned)
+TEST(UILayoutItemLayoutTest, SpriteWithFillDisabled_KeepsItsSizeAndIsAligned)
 {
     Registry registry;
     auto const panel = AddPanel( registry, LayoutHStack{ .m_Cols = 1 } );
     auto const sprite = AddSizedChildTo( registry, panel );
     ASSERT_TRUE( registry.AddComponent( sprite, Sprite{} ).IsOk() );
-    SetItem( registry, sprite, UILayoutItem{ .m_AlignX = SlotAlign::Center, .m_AlignY = SlotAlign::Center } );
+    SetItem( registry, sprite, UILayoutItem{ .m_FillX = false, .m_FillY = false, .m_AlignX = SlotAlign::Center, .m_AlignY = SlotAlign::Center } );
 
     asge::game::systems::UILayoutSystem( registry );
 
