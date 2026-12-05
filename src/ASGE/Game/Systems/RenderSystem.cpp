@@ -21,6 +21,7 @@
 #include <ASGE/Game/Components/UI/UICheckbox.hpp>
 #include <ASGE/Game/Components/UI/UISlider.hpp>
 #include <ASGE/Game/Components/UI/UIPanel.hpp>
+#include <ASGE/Game/Components/UI/UIStateAppearance.hpp>
 #include <ASGE/Game/Components/UI/UIProgressBar.hpp>
 #include <ASGE/Game/Resources/ActiveCamera.hpp>
 #include <ASGE/Game/Resources/HitEntry.hpp>
@@ -72,48 +73,6 @@ struct DrawItem
 };
 
 static constexpr RenderInfo kDefaultRenderInfo = RenderInfo{}; // Fallback for entities with no RenderInfo component of their own
-
-/**
- * @brief Maps a visual component type T to the component types that exclude it.
- *
- * If any of them is also on the entity, T is not collected or drawn for it.
- * Defaults to none.
- */
-template<typename T> struct should_collect_trait { using Excludes = std::tuple<>; };
-/**
- * @brief A UIRect is skipped in favor of a Sprite on the same entity.
- *
- * Lets a scene author swap one for the other without both drawing on top of
- * each other.
- */
-template<> struct should_collect_trait<UIRect> { using Excludes = std::tuple<Sprite>; };
-
-/**
- * @brief Checks inE against each type in should_collect_trait<T>::Excludes.
- *
- * Looks each one up via GetComponent, folded with ||.
- */
-template<typename T, std::size_t ...Is>
-bool ShouldExcludeImpl(
-    ecs::Registry const& inReg, ecs::Entity const& inE, std::index_sequence<Is...>) noexcept
-{
-    using Excludes = should_collect_trait<T>::Excludes;
-    return ( ( static_cast<bool>( inReg.GetComponent<std::tuple_element_t<Is, Excludes>>(inE) ) ) || ... );
-}
-
-/**
- * @brief True if inE has any of the component types should_collect_trait<T>::Excludes lists.
- *
- * That means Collect<T> should skip it.
- */
-template<typename T>
-bool ShouldExclude( ecs::Registry const& inReg, ecs::Entity const& inE ) noexcept
-{
-    using Excludes = should_collect_trait<T>::Excludes;
-    static constexpr std::size_t Size = std::tuple_size_v<Excludes>;
-    if ( Size == 0 ) return false;
-    return ShouldExcludeImpl<T>( inReg, inE, std::make_index_sequence<Size>{} );
-}
 
 /**
  * @brief Resolves inTarget's effective RenderInfoResolved.
@@ -262,8 +221,6 @@ void Collect( ecs::Registry& inReg, math::Rect const& inVisible, std::vector<Dra
 {
     for ( auto [ entity, transform, visual ] : inReg.View<Transform, T>() )
     {
-        if ( ShouldExclude<T>( inReg, entity ) ) continue;
-
         auto const& t = transform.get();
         auto dst = ComputeDstRect( visual.get(), t );
         if ( !dst ) continue;
@@ -295,6 +252,30 @@ void Collect( ecs::Registry& inReg, math::Rect const& inVisible, std::vector<Dra
 // ---- Drawing: one overload per visual type ------------------------------------
 
 /**
+ * @brief True when inE has a Sprite, which then replaces the widget's own background fill.
+ *
+ * Only the fill is replaced: text, check mark, slider thumb and fill, progress
+ * fill and borders still draw over the sprite.
+ */
+bool HasSpriteBackground( ecs::Registry const& inReg, ecs::Entity inE ) noexcept
+{
+    return static_cast<bool>( inReg.GetComponent<Sprite>( inE ) );
+}
+
+/**
+ * @brief True when inE's UIStateAppearance has any checked look.
+ *
+ * Such a checkbox shows "checked" through its sprite, so the built-in check mark is not drawn.
+ */
+bool HasCheckedLook( ecs::Registry const& inReg, ecs::Entity inE ) noexcept
+{
+    auto a = inReg.GetComponent<UIStateAppearance>( inE );
+    if ( !a ) return false;
+    for ( auto const& look : a.Value().get().m_CheckedLooks ) if ( look ) return true;
+    return false;
+}
+
+/**
  * @brief Picks inColors' pressed, hover or normal color by inE's sibling Interactable.
  *
  * Shared by UIButton and UICheckbox's box fill.
@@ -316,7 +297,9 @@ graphics::RGBA_Color PickStateColor(
  * @brief Draws a Sprite's texture into inItem.m_DstRect.
  *
  * Routes through the affine overloads when the entity's Transform is rotated.
- * On a UIPanel entity the rect is inset by UIPanel::m_Margin.
+ * On a UIPanel entity the rect is inset by UIPanel::m_Margin. On a widget
+ * the Sprite is its background: the UIRect draw that follows skips the widget's
+ * fill (see HasSpriteBackground) and paints the rest over it.
  */
 void Draw(
     ecs::Registry const& inReg,
@@ -384,12 +367,14 @@ void Draw(
 /**
  * @brief Draws a UIButton's fill rect.
  *
- * The color is picked by PickStateColor from m_Colors.
+ * The color is picked by PickStateColor from m_Colors. Skipped when a Sprite is the background.
  */
 void Draw(
     ecs::Registry const& inReg, video::IRenderer& inRenderer, 
     DrawItem const& inItem, UIButton const& inButton)
 {
+    if ( HasSpriteBackground( inReg, inItem.m_Entity ) ) return;
+
     auto const color = PickStateColor( inReg, inItem.m_Entity, inButton.m_Colors );
     inRenderer.DrawRect( inItem.m_DstRect, color, true );
 }
@@ -401,12 +386,17 @@ void Draw(
  * Font::Measure's real pixel size, then offset down by GetAscent() since
  * DrawString's position is the baseline. str::Justify is not used: it pads by
  * character count, not by the pixel width a proportional font draws at.
+ * A sibling UIStateAppearance shifts the text by its current m_TextOffset.
  */
 void Draw(
-    [[maybe_unused]] ecs::Registry const& inReg, video::IRenderer& inRenderer,
+    ecs::Registry const& inReg, video::IRenderer& inRenderer,
     DrawItem const& inItem, UILabel const& inLabel)
 {
     if ( inLabel.m_Text.empty() || inLabel.m_Font == nullptr || inLabel.m_Texture == nullptr ) return;
+
+    // A button's current state can shift its text (e.g. pressed = 1px lower)
+    math::Float2 textOffset{};
+    if ( auto state = inReg.GetComponent<UIStateAppearance>( inItem.m_Entity ) ) textOffset = state.Value().get().m_TextOffset;
 
     // Wrapping only inserts '\n', so each line below is aligned on its own.
     str::String const text = inLabel.m_WordWrap
@@ -415,7 +405,7 @@ void Draw(
 
     math::Float2 const textSize = inLabel.m_Font->Measure( text );
 
-    float penY = inItem.m_DstRect.m_Y;
+    float penY = inItem.m_DstRect.m_Y + textOffset.y();
     if ( inLabel.m_VerticalAlign == VerticalAlign::Center || inLabel.m_VerticalAlign == VerticalAlign::Bottom )
     {
         float const slack = inItem.m_DstRect.m_Height - textSize.y();
@@ -429,7 +419,7 @@ void Draw(
         if ( end == str::String::npos ) end = text.size();
         auto const line = std::string_view( text ).substr( start, end - start );
 
-        float penX = inItem.m_DstRect.m_X;
+        float penX = inItem.m_DstRect.m_X + textOffset.x();
         if ( inLabel.m_Align == str::TextAlign::Center || inLabel.m_Align == str::TextAlign::Right )
         {
             float const slack = inItem.m_DstRect.m_Width - inLabel.m_Font->Measure( line ).x();
@@ -446,17 +436,22 @@ void Draw(
  * @brief Draws a UICheckbox's box and, if checked, its check mark.
  *
  * The box color is picked from m_BoxColors like UIButton's. The check is a
- * filled square in m_CheckColor, inset 15% of the box on each side.
+ * filled square in m_CheckColor, inset 15% of the box on each side. A Sprite
+ * replaces the box, and a checked look on its UIStateAppearance replaces the check.
  */
 void Draw(
     ecs::Registry const& inReg, video::IRenderer& inRenderer,
     DrawItem const& inItem, UICheckbox const& inCheckbox)
 {
     math::Rect const& box = inItem.m_DstRect;
-    auto const color = PickStateColor( inReg, inItem.m_Entity, inCheckbox.m_BoxColors );
-    inRenderer.DrawRect( box, color, true );
+    bool const sprite = HasSpriteBackground( inReg, inItem.m_Entity );
+    if ( !sprite )
+    {
+        auto const color = PickStateColor( inReg, inItem.m_Entity, inCheckbox.m_BoxColors );
+        inRenderer.DrawRect( box, color, true );
+    }
 
-    if ( !inCheckbox.m_Checked ) return;
+    if ( !inCheckbox.m_Checked || ( sprite && HasCheckedLook( inReg, inItem.m_Entity ) ) ) return;
 
     // Check mark: inner square, inset 15% of the box on each side
     float const insetX = box.m_Width  * 0.15f;
@@ -473,7 +468,8 @@ void Draw(
 /**
  * @brief Draws a UISlider's track, its filled part and its thumb.
  *
- * The thumb position comes from GetThumbPosition().
+ * The thumb position comes from GetThumbPosition(). A Sprite replaces the empty
+ * track outline.
  */
 void Draw(
     ecs::Registry const& inReg, video::IRenderer& inRenderer,
@@ -493,7 +489,7 @@ void Draw(
     math::Rect const empty{ filled_end, box.m_Y + insetY, empty_w, tracked_h };
 
     inRenderer.DrawRect( filled, inSlider.m_TrackColor, true );
-    inRenderer.DrawRect( empty, inSlider.m_TrackColor, false );
+    if ( !HasSpriteBackground( inReg, inItem.m_Entity ) ) inRenderer.DrawRect( empty, inSlider.m_TrackColor, false );
 
     // Then we need to draw the circle with origin at thumb pos and r = h / 2
     float const radius = box.m_Height / 2.0f;
@@ -504,6 +500,8 @@ void Draw(
 
 /**
  * @brief Draws a UIPanel's background, inset by its margin, and its border if set.
+ *
+ * A Sprite replaces the background.
  */
 void Draw(
     ecs::Registry const& inReg, video::IRenderer& inRenderer,
@@ -511,7 +509,7 @@ void Draw(
 {
     math::Rect const dstBox = InsetRect( inItem.m_DstRect, inPanel.m_Margin );
 
-    inRenderer.DrawRect( dstBox, inPanel.m_Background, true );
+    if ( !HasSpriteBackground( inReg, inItem.m_Entity ) ) inRenderer.DrawRect( dstBox, inPanel.m_Background, true );
 
     if ( inPanel.m_Border )
     {
@@ -531,8 +529,8 @@ void Draw(
     math::Rect const& box = inItem.m_DstRect;
     float const progress = math::Normalize01( inBar.m_CurrValue, inBar.m_Min, inBar.m_Max );
 
-    // 1. Background: the full box
-    inRenderer.DrawRect( box, inBar.m_BackgroundColor, true );
+    // 1. Background: the full box, unless a Sprite stands in for it
+    if ( !HasSpriteBackground( inReg, inItem.m_Entity ) ) inRenderer.DrawRect( box, inBar.m_BackgroundColor, true );
 
     // 2. Fill: a sub-rect of the box, sized by progress along the fill direction
     math::Rect fill = box;
@@ -555,6 +553,8 @@ void Draw(
 
 /**
  * @brief Draws a UIRect by dispatching to whichever UIWidgets it also carries.
+ *
+ * Also runs for an entity with a Sprite, which only replaces each widget's background.
  *
  * UIButton and UICheckbox pick their fill from a sibling Interactable (a
  * missing one just means never hovered or held). Does nothing if it carries

@@ -17,30 +17,24 @@ FEATURES = [
 ]
 
 ROADMAP = [
-    ("Tier 0: Foundation", [
-        ("Core Engine", "done", "phase-1/01.1-core-engine.md"),
-        ("Rendering Primitives", "done", "phase-1/02.1-rendering-primitives.md"),
-    ]),
-    ("Tier 1: MVP-critical", [
-        ("Entity-Component-System", "done", "phase-1/03.1-entity-component-system.md"),
-        ("Input System", "done", "phase-1/04.1-input-system.md"),
-        ("Asset Pipeline", "done", "phase-1/05.1-asset-pipeline.md"),
-        ("Scene Management", "done", "phase-1/06.1-scene-management.md"),
-    ]),
-    ("Tier 2: Makes it feel like a game", [
-        ("Physics", "done", "phase-1/07.1-physics-system.md"),
-        ("Audio", "done", "phase-1/08.1-audio-system.md"),
-        ("UI Framework", "done", "phase-1/09.1-ui-framework.md"),
-    ]),
-    ("Tier 3: Revisit once Tier 1-2 exist", [
-        ("Rendering System (2D camera, compositing)", "progress", "phase-1/10.1-rendering-system.md"),
-        ("Scripting & Events", "todo", "phase-2/11.2-scripting-and-events.md"),
-    ]),
-    ("Tier 4: Explicitly deferred", [
-        ("Networking", "todo", "phase-2/12.2-networking.md"),
-        ("Optimization", "progress", "phase-1/13.1-optimization.md"),
-        ("Documentation", "progress", "phase-1/14.1-documentation.md"),
-    ]),
+    ("Core Engine", "done", "phase-1/01.1-core-engine.md"),
+    ("Rendering Primitives", "done", "phase-1/02.1-rendering-primitives.md"),
+    ("Entity-Component-System", "done", "phase-1/03.1-entity-component-system.md"),
+    ("Input System", "done", "phase-1/04.1-input-system.md"),
+    ("Asset Pipeline", "done", "phase-1/05.1-asset-pipeline.md"),
+    ("Scene Management", "done", "phase-1/06.1-scene-management.md"),
+    ("Physics", "done", "phase-1/07.1-physics-system.md"),
+    ("Audio", "done", "phase-1/08.1-audio-system.md"),
+    ("UI Framework", "done", "phase-1/09.1-ui-framework.md"),
+    ("Rendering System (2D camera, compositing)", "done", "phase-1/10.1-rendering-system.md"),
+    ("UI Styling and States", "done", "phase-3/09.3-ui-framework.md"),
+    ("Optimization", "progress", "phase-1/13.1-optimization.md"),
+    ("Documentation", "progress", "phase-1/14.1-documentation.md"),
+    ("GPU Rendering (SDL_GPU, shaders)", "todo", "phase-2/10.2-rendering-system.md"),
+    ("Broad Phase (spatial grid, dynamic AABB tree)", "todo", "phase-2/07.2-physics-system.md"),
+    ("AI (behaviour trees, pathfinding)", "todo", "phase-2/15.2-ai.md"),
+    ("Scripting & Events", "todo", "phase-2/11.2-scripting-and-events.md"),
+    ("Networking", "todo", "phase-2/12.2-networking.md"),
 ]
 
 BADGE_LABEL = {"done": "Done", "progress": "In progress", "todo": "Planned"}
@@ -53,9 +47,11 @@ def build_index():
     )
 
     roadmap_html = ""
-    for tier_name, items in ROADMAP:
-        roadmap_html += f'<h3 class="roadmap-tier">{html.escape(tier_name)}</h3><div class="roadmap-list">'
-        for name, status, doc_path in items:
+    for status in ("done", "progress", "todo"):
+        roadmap_html += f'<h3 class="roadmap-tier">{BADGE_LABEL[status]}</h3><div class="roadmap-list">'
+        for name, item_status, doc_path in ROADMAP:
+            if item_status != status:
+                continue
             badge = f'<span class="badge badge-{status}">{BADGE_LABEL[status]}</span>'
             link = f"{GITHUB_URL}/blob/main/docs/roadmap/{doc_path}"
             roadmap_html += (
@@ -126,7 +122,7 @@ def build_index():
   <div class="container">
     <div class="section-head">
       <h2>Roadmap</h2>
-      <p>Worked through in tiers, in priority order. Each system has its own
+      <p>What is built, what is underway and what is planned. Each system has its own
       <a href="{GITHUB_URL}/blob/main/docs/roadmap/README.md" target="_blank" rel="noopener">phase docs</a>.</p>
     </div>
     {roadmap_html}

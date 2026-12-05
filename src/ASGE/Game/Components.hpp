@@ -20,6 +20,7 @@
 #include "Components/RenderInfo.hpp"
 #include "Components/UI/Common.hpp"
 #include "Components/UI/UIButton.hpp"
+#include "Components/UI/UIStateAppearance.hpp"
 #include "Components/UI/UILabel.hpp"
 #include "Components/UI/UICheckbox.hpp"
 #include "Components/UI/UISlider.hpp"
@@ -46,7 +47,7 @@ using SerializableComponents = std::tuple<
     AudioSource, Camera, Path, PathFollow, Name, ecs::components::Hierarchy,
     ecs::markers::Disable, UIButton, RenderInfo, UIRect, Interactable,
     UILabel, UICheckbox, UISlider, UIPanel, UILayoutItem, UIProgressBar,
-    Animator
+    Animator, UIStateAppearance
 >;
 
 /**
@@ -55,6 +56,6 @@ using SerializableComponents = std::tuple<
  * Part of SerializableComponents, so a scene file round-trips them too.
  */
 using UIComponents = std::tuple<
-    UIButton, UIRect, Interactable, UILabel, UICheckbox, UISlider, UIPanel, UILayoutItem>;
+    UIButton, UIRect, Interactable, UILabel, UICheckbox, UISlider, UIPanel, UILayoutItem, UIStateAppearance>;
 
 }

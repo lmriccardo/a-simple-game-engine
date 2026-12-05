@@ -782,6 +782,34 @@ attached to the screens that show it. Plan:
       per screen (`[[ScreenLayers]]`) and the generated `Game.cpp` adds them,
       so a screen needs no hand-written load, update or unload calls.
 
+## Phase 25 - UI Widget Styling and States
+
+**Goal**: Style UI widgets with sprites and give buttons and checkboxes a
+look per interaction state, all authored in the editor: nine-sliced
+backgrounds, per-side panel insets, per-state sprites, and a progress bar
+that can be created like every other widget.
+
+- [x] `Create UI Element` gained Progress Bar (fill direction, range, start,
+      step, colours), built through `UI::CreateProgressBar`, and
+      `UIProgressBar` got an Inspector section whose Preview slider shows the
+      fill without play mode.
+- [x] Sprite's Inspector section gained Nine-slice margins, clamped to leave
+      one pixel of centre. A Sprite on a widget now draws into its `UIRect`
+      and replaces only the background fill.
+- [x] `UIPanel` Margin and Padding are symmetric by default, with a
+      `Per side` checkbox for left/right/top/bottom; older scenes load into
+      both sides.
+- [x] `UIStateAppearance` Inspector section: per state (and per checked state
+      of a checkbox) an Override with a sprite mode (base, texture path or
+      crop), tint, text colour and text offset, plus a warning for crop
+      states on an entity whose `Animator` drives the crop.
+- [x] `Pick Crops...` panel: the sheet once, a list of states beside it, drag
+      to assign each state's crop with optional auto-advance. It shares
+      `DrawRectCanvas` with the Sprite's own crop picker.
+- [x] A `Preview` selector shows a state in the viewport without play mode.
+      It is undone before every scene save so an override is never written
+      out as the widget's own look.
+
 ## Explicitly deferred — do not build until a concrete need forces it
 
 Consistent with "no speculative abstraction, no second consumer, no

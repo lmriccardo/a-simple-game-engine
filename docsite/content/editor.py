@@ -129,7 +129,7 @@ TASKS = [
 <p>A fixed, explicit set rather than generic reflection; each has a hand-written editor next to its <code>Serializer&lt;T&gt;</code>.</p>
 {kv_table([
     ("Name / Transform", "Display name; position, rotation, scale."),
-    ("Sprite", "Virtual texture path (picked from known assets, not typed), layer, Y-sort."),
+    ("Sprite", "Virtual texture path (picked from known assets, not typed), crop with a <strong>Pick...</strong> picker, tint, blend mode and <strong>Nine-slice</strong> margins."),
     ("Collider", "Rect or circle shape, drawable on the viewport: <a href='add-a-collider.html'>Add a collider</a>."),
     ("Camera", "Zoom and follow-smoothing; previewed live in the viewport."),
     ("AudioSource", "Clip path (picked from known audio), volume, loop."),
@@ -138,7 +138,7 @@ TASKS = [
     ("PathFollow", "Speed, H/V offset and align-rotation for an entity that rides its parent's Path."),
     ("Velocity / Rigidbody", "Plain physics data: linear velocity, mass and drag."),
     ("RenderInfo", "Layer, Y-sort, screen space and sort inheritance. Added automatically, once, whenever a Sprite is."),
-    ("UI components", "UIRect, UIButton, UILabel, UICheckbox, UISlider, UIPanel and UILayoutItem."),
+    ("UI components", "UIRect, UIButton, UILabel, UICheckbox, UISlider, UIProgressBar, UIPanel and UILayoutItem. UIStateAppearance is added from the list: <a href='arrange-the-ui.html'>Arrange the UI</a>."),
 ], ("Component", "Fields"))}
 <h2>Parent entities</h2>
 <p>The Entities panel is a tree: roots at the top level, children nested behind a collapsible arrow. A selected child shows a read-only <em>Parent</em> line. A child's transform is relative to its parent, so moving the parent moves everything under it.</p>
@@ -165,16 +165,19 @@ TASKS = [
   <li>Pick a type, then fill in its details. <strong>Back</strong> returns to the type list; <strong>Discard</strong> closes without creating.</li>
   <li>In the <strong>Panel Parent</strong> section at the end of every form, choose a panel (default <code>(none)</code>) to create the widget as that panel's child. A panel can parent another panel, which is how you nest layouts.</li>
 </ol>
+{shot("create-ui-widget.png", "The type list of the Create UI Element dialog")}
 {kv_table([
     ("Button", "Name, position, size, enabled flag, Color / Hover / Pressed colours, optional caption."),
     ("Label", "Text, font, size, alignment and colour. Auto Size fits the rect to the text; turn it off for a fixed size."),
     ("Checkbox", "Box colours, the check colour and whether it starts checked."),
     ("Slider", "Min, Max and starting Value, the track colour and the thumb's Color / Hover / Pressed colours."),
-    ("Panel", "Background and border colours, margin, padding, spacing and a layout for its children."),
+    ("Progress Bar", "Fill direction, Min, Max and Start, the default step, and the background, fill and border colours."),
+    ("Panel", "Background and border colours, margin, padding, spacing and a layout for its children. Margin and padding are the same on every side until you tick <em>Per side</em> in the Inspector."),
 ], ("Type", "Settings"))}
-<p>Every type also takes a Name, a Position and a <em>Screen Space</em> flag (on by default, so HUD elements stay put while the viewport pans and zooms). Fonts are picked from those known to the asset explorer. Afterwards each widget's components appear as Inspector sections (UIRect, Interactable, UIButton, UILabel, UICheckbox, UISlider, UIPanel) without an <strong>x</strong>: delete the whole entity instead. You can also drag an entity's row onto a panel in the Entities tree to move it in later.</p>
+<p>Every type also takes a Name, a Position and a <em>Screen Space</em> flag (on by default, so HUD elements stay put while the viewport pans and zooms). Fonts are picked from those known to the asset explorer. Afterwards each widget's components appear as Inspector sections (UIRect, Interactable, UIButton, UILabel, UICheckbox, UISlider, UIProgressBar, UIPanel) without an <strong>x</strong>: delete the whole entity instead. You can also drag an entity's row onto a panel in the Entities tree to move it in later.</p>
 <h2>Panel layouts</h2>
-<p>A panel's <strong>Layout</strong> decides where its children go, applied live in the viewport.</p>
+<p>A panel's <strong>Layout</strong> decides where its children go, applied live in the viewport. Margin and padding are one value for all four sides until you tick <em>Per side</em>.</p>
+{shot("panel-layouts.png", "A UIPanel in the Inspector: per-side padding and the Layout dropdown")}
 {kv_table([
     ("Absolute", "Children keep whatever position and size they have."),
     ("Grid (Rows, Columns)", "Equal cells, filled row by row in sibling order."),
@@ -184,16 +187,29 @@ TASKS = [
 <p>Slots sit inside the panel's rect, inset by its Margin and Padding, with Spacing between neighbours. A child takes the next slot in sibling order (the order in the Entities tree) and only children with a Transform count; children past the last slot keep their own position.</p>
 <h2>Per-child options</h2>
 <p>By default a child stretches to fill its slot on both axes. Add a <code>UILayoutItem</code> from the Inspector's Add Component list to change that.</p>
+{shot("per-child-options.png", "A UILayoutItem section: fill and alignment per axis")}
 {kv_table([
     ("Fill X / Fill Y", "Stretch the child to the slot on that axis; off keeps the child's own size."),
     ("Align X / Align Y", "Where a non-filling axis sits in the slot: Start, Center or End."),
 ], ("Field", "What it does"))}
-<p>Sprites draw at their texture's size and auto-sized labels fit their text, so neither is ever stretched, even with Fill on, but both can be aligned.</p>
+<p>Auto-sized labels fit their text, so they are never stretched, even with Fill on, but they can be aligned. A sprite on a widget is drawn into the widget's rect, so it follows the slot like the widget does.</p>
+<h2>Sprites and states on a widget</h2>
+<p>Give a widget a <code>Sprite</code> and it becomes the widget's background; text, check mark, slider thumb and progress fill still draw over it. Tick <strong>Nine-slice</strong> in the Sprite section to keep the borders crisp when the widget is resized. To change the look with the state, add a <code>UIStateAppearance</code> to a button or checkbox from Add Component.</p>
+{shot("widget-with-sprite.png", "A button with a cropped, nine-sliced Sprite behind its UIButton and UILabel")}
+{shot("ui-state-appearance-component.png", "The UIStateAppearance section with its Preview selector and the four states")}
+<ol>
+  <li>In the <strong>UIStateAppearance</strong> section, open a state (Normal, Hover, Pressed, Disabled; a checkbox also has the four <em>Checked</em> states) and tick <strong>Override</strong>.</li>
+  <li>Choose what the state changes the sprite to: <strong>Texture path</strong> (a separate file per state) or <strong>Source rect (crop)</strong> (one sheet). Only the field for that mode is shown. You can also set a tint, a text colour and a text offset.</li>
+  <li>For crops, click <strong>Pick Crops...</strong>. The panel shows the sheet once with every state listed beside it; drag on the sheet to assign the crop to the selected state, and with <em>Auto-advance</em> on it moves to the next state. <strong>Clear crop</strong> goes back to the base look.
+    {shot("pick-crops-ui-state.png", "Pick State Crops: one crop per state, each outlined on the sheet")}</li>
+  <li>Use the <strong>Preview</strong> selector (Off, Normal, Hover, Pressed, Disabled) to see a state in the viewport without playing the game. The preview is never saved; set it to Off before editing the sprite itself.</li>
+</ol>
+<p>Crop states are ignored while an Animator drives the sprite's crop, and the section warns you if both are present.</p>
 <h2>Good to know</h2>
 <ul>
   <li><strong>The layout wins.</strong> A child of a Grid/VStack/HStack panel has its position (and size, unless a UILayoutItem says otherwise) recomputed every frame, so dragging it or editing its Transform won't stick. Edit the panel, or set it to Absolute.</li>
   <li><strong>Duplicate keeps the layout.</strong> Duplicating a child puts the copy in the same panel as its next slot; duplicating a panel copies everything inside it.</li>
-  <li><strong>Not interactive here.</strong> The editor only draws UI: buttons, checkboxes and sliders react to clicks only when run in a game.</li>
+  <li><strong>Not interactive here.</strong> The editor only draws UI: buttons, checkboxes and sliders react to clicks only when run in a game. Use a widget's <em>Preview</em> selector to see its states.</li>
   <li><strong>Panels sit behind.</strong> New panels draw on a layer behind ordinary widgets so their contents stay visible.</li>
 </ul>
 <p>Previous: <a href="add-entities-and-components.html">Add entities and components</a> &middot; Next: <a href="import-and-inspect-assets.html">Import and inspect assets</a>.</p>
@@ -205,17 +221,17 @@ TASKS = [
 <p class="lede">Assets are addressed by virtual path everywhere in ASGE. The bottom panel keeps the mounts that back those paths, a file explorer for what they hold, and the Log side by side.</p>
 {shot("bottom-panel.png", "The bottom panel: mountpoints, the asset explorer and the Log")}
 <h2>The bottom panel</h2>
-<p>It has three columns, <strong>Mounts</strong>, the asset explorer and the <strong>Log</strong>, separated by splitters you can drag. Drag the panel's top edge to change its height, and use the arrow at its top-left to minimize it down to its header row and back.</p>
+<p>It has three columns, <strong>Mounts</strong>, the asset explorer and the <strong>Log</strong>, separated by splitters you can drag. Drag the panel's top edge to change its height (the Entities and Inspector panels resize from their inner edges), and use the arrow at its top-left to minimize it down to its header row and back.</p>
 <h2>Steps</h2>
 <ol>
   <li>In the <strong>Mounts</strong> column, click <strong>+ Add mount</strong>, type a name and pick a real directory with <strong>Browse...</strong>. That makes a virtual root. Click a mountpoint to browse it; hover it to see the real directories behind it, or right-click it to unmount one. A root the scene uses but nothing mounts is listed in yellow with a <strong>Set...</strong> button.</li>
   <li>The explorer shows the selected mountpoint one folder at a time. Click a folder to open it, and use the up arrow or the path crumbs above to go back, all the way to the mountpoint. Each item shows its name under its icon, and textures show a thumbnail.</li>
   <li>Use <strong>Load Asset...</strong> to bring in a texture, animation clip, audio clip or <code>.ttf</code> font. The explorer lists everything the editor knows about: assets some entity references, plus those you loaded explicitly (so an unused import still shows up). Right-click an asset you loaded to <strong>Remove from list</strong>.</li>
-  <li>Click a file to open the <strong>Asset Inspector</strong>: absolute path, mountpoint and file size, plus a preview for the kind.</li>
+  <li>Click a file to open the <strong>Asset Inspector</strong>: absolute path, mountpoint and file size, plus a preview for the kind. A texture preview fills the window at its aspect ratio, so resize the window to see more detail.</li>
 </ol>
 {shot("asset-inspector-texture.png", "The Asset Inspector showing a texture")}
 {kv_table([
-    ("Texture", "Pixel dimensions and a scaled thumbnail."),
+    ("Texture", "Pixel dimensions and a preview scaled to fit the window."),
     ("Audio clip", "Duration, size, and working Play/Pause and Rewind controls."),
     ("Animation clip", "Every FrameTable field plus a live, cycling preview of its sliced frames."),
     ("Font", "A sample string rendered with the font's own glyph metrics. Fonts feed a label's Font Path; changing a label's font size re-bakes it."),

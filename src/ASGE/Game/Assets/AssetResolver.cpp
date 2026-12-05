@@ -22,6 +22,30 @@ void asge::game::asset::Resolver<asge::game::components::Sprite>::operator()(
     inSprite.m_ResolvedVirtualPath = inSprite.m_VirtualPath;
 }
 
+void asge::game::asset::Resolver<asge::game::components::UIStateAppearance>::operator()(
+    AssetManager &inAssetManager, ecs::Registry &inRegistry,
+    video::IRenderer &inRenderer, C& inAppearance) const noexcept
+{
+    for ( auto* looks : { &inAppearance.m_Looks, &inAppearance.m_CheckedLooks } )
+    for ( auto& slot : *looks )
+    {
+        if ( !slot || slot->m_VirtualPath == slot->m_ResolvedPath ) continue;
+
+        auto& look = *slot;
+        if ( look.m_VirtualPath.empty() )
+        {
+            look.m_Texture = nullptr;
+            look.m_ResolvedPath.clear();
+            continue;
+        }
+
+        auto texture = inAssetManager.GetTexture( look.m_VirtualPath, inRenderer );
+        if ( !texture ) { texture.LogError(); continue; }
+        look.m_Texture = texture.Value();
+        look.m_ResolvedPath = look.m_VirtualPath;
+    }
+}
+
 void asge::game::asset::Resolver<asge::game::components::Animator>::operator()(
     AssetManager &inAssetManager, ecs::Registry &inRegistry,
     video::IRenderer &inRenderer, C &inAnimator) const noexcept

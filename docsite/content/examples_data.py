@@ -235,6 +235,20 @@ EXAMPLES = [
         source_files=["Game.hpp", "Game.cpp"],
     ),
     dict(
+        slug="ui_states_demo", title="UI states", tagline="Sprite buttons, checkbox, slider and progress bar with per-state looks",
+        tags=["UI", "Input"], kind="window", playable=False,
+        description=[
+            "Shows <code>UIStateAppearance</code> on sprite widgets. One nine-sliced button swaps between four "
+            "texture files for normal, hover, pressed and disabled; a second takes a crop of a single sheet "
+            "for each state instead. The pressed look also moves the caption down a pixel.",
+            "A checkbox uses checked looks (unchecked, checked and their hover variants are separate sprites), "
+            "and a slider and a progress bar use sprites as their track and background while their thumb, "
+            "fill and border still draw over them.",
+        ],
+        controls=[("Mouse", "Hover, press and drag the widgets"), ("SPACE", "Enable/disable the widgets")],
+        source_files=["Game.hpp", "Game.cpp"],
+    ),
+    dict(
         slug="audio_demo", title="Audio", tagline="One-shot and looping playback",
         tags=["Audio"], kind="window", playable=False,
         description=[

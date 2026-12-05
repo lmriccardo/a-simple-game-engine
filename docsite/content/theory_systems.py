@@ -492,6 +492,19 @@ auto button = asge::game::ui::CreateButton( registry, desc );   // Result<ecs::E
   <li><code>UILayoutSystem</code> places each panel's children. A panel's layout is <code>Absolute</code> (children keep their position), <code>Grid</code> (rows and columns), <code>VStack</code> or <code>HStack</code>; a child may carry a <code>UILayoutItem</code> to choose whether it fills its slot and how it aligns.</li>
   <li>Widgets are children of panels through the normal entity <code>Hierarchy</code>; a screen-space flag keeps HUD elements fixed while the camera moves.</li>
 </ul>
+<h3>Sprites and per-state looks</h3>
+<ul>
+  <li>A <code>Sprite</code> on a widget replaces only its background: it is drawn into the widget's <code>UIRect</code> (a panel insets it by its margin), while label text, a check mark, a slider's filled part and thumb, a progress bar's fill and borders still draw over it. Turn on a sprite's nine-slice margins and the background stretches to any size with its corners intact.</li>
+  <li>Add a <code>UIStateAppearance</code> to a button or checkbox to change that look with the state. <code>UIStateSystem</code> picks the state from the <code>Interactable</code> (disabled, pressed, hover, else normal) and applies the matching <code>UIStateLook</code>: a different texture file, a crop of one shared sheet, a tint, a text colour or a text offset. A state without a look shows the base. A checkbox has a second set of looks for while it is checked.</li>
+</ul>
+""" + code_card("button.toml", "toml", """# tables of the button entity
+[UIStateAppearance.Hover]
+m_VirtualPath = "/ui/button_hover.png"
+
+[UIStateAppearance.Pressed]
+m_VirtualPath = "/ui/button_pressed.png"
+m_TextOffsetX = 0.0
+m_TextOffsetY = 1.0""") + """
 <h3>Progress bars and the debug overlay</h3>
 <ul>
   <li><code>UIProgressBar</code> fills between <code>m_Min</code> and <code>m_Max</code> in a <code>FillDirection</code>. Call <code>Step(bar)</code> (or <code>Step(bar, amount)</code>) to advance it: the value is clamped, <code>m_OnValueChange</code> fires with the new value, and <code>m_OnMaxReached</code> fires once it is full.</li>

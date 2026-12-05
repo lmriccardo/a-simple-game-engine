@@ -14,6 +14,7 @@
 #include <SDL3/SDL_audio.h>
 
 #include <algorithm>
+#include <cfloat>
 #include <cctype>
 #include <cstdio>
 #include <filesystem>
@@ -150,6 +151,18 @@ struct AnimationPreviewState
 // clip gives no duration of its own.
 constexpr float kAnimationPreviewFrameDuration = 0.15f;
 
+/**
+ * @brief Scale that fits an inW x inH preview in the window's free space, keeping the aspect ratio.
+ *
+ * Scales up too when inUpscale is set. inReserveY keeps that much height free for the controls drawn below the image;
+ * the fit height never goes under 128 px, so a short window scrolls instead of shrinking it to nothing.
+ */
+float PreviewScale( float inW, float inH, float inReserveY, bool inUpscale ) noexcept
+{
+    ImVec2 const avail = ImGui::GetContentRegionAvail();
+    return std::min( { inUpscale ? FLT_MAX : 1.0f, avail.x / std::max( inW, 1.0f ), std::max( avail.y - inReserveY, 128.0f ) / std::max( inH, 1.0f ) } );
+}
+
 /** @brief A small transport-control button drawn as a play triangle or pause bars (no icon font in this project) -- returns true the frame it's clicked. */
 bool PlayPauseIconButton( char const* inId, bool inPlaying ) noexcept
 {
@@ -245,7 +258,7 @@ void DrawAssetInspectorPanel(
 
     bool open = true;
     ImGui::SetNextWindowPos( ImVec2( 300.0f, 30.0f ), ImGuiCond_FirstUseEver );
-    ImGui::SetNextWindowSize( ImVec2( 260.0f, 260.0f ), ImGuiCond_FirstUseEver );
+    ImGui::SetNextWindowSize( ImVec2( 420.0f, 520.0f ), ImGuiCond_FirstUseEver );
     ImGui::Begin( "Asset Inspector", &open );
 
     auto const resolved = inVfs.Resolve( inSelectedAsset.m_VirtualPath );
@@ -316,9 +329,7 @@ void DrawAssetInspectorPanel(
         if ( texture )
         {
             auto const size = texture->Size();
-            float const maxDim = 128.0f;
-            float const largest = static_cast<float>( std::max( size.x(), size.y() ) );
-            float const scale = largest > maxDim ? maxDim / largest : 1.0f;
+            float const scale = PreviewScale( static_cast<float>( size.x() ), static_cast<float>( size.y() ), 40.0f, true );
             ImGui::Image(
                 texture->NativeHandle(),
                 ImVec2( static_cast<float>( size.x() ) * scale, static_cast<float>( size.y() ) * scale ) );
@@ -455,9 +466,7 @@ void DrawAssetInspectorPanel(
                         ( frame.m_X + frame.m_Width ) / static_cast<float>( texSize.x() ),
                         ( frame.m_Y + frame.m_Height ) / static_cast<float>( texSize.y() ) );
 
-                    float const maxDim = 128.0f;
-                    float const largest = std::max( frame.m_Width, frame.m_Height );
-                    float const scale = largest > maxDim ? maxDim / largest : 1.0f;
+                    float const scale = PreviewScale( frame.m_Width, frame.m_Height, 0.0f, false );
                     ImGui::Image(
                         originTexture->NativeHandle(),
                         ImVec2( frame.m_Width * scale, frame.m_Height * scale ), uv0, uv1 );

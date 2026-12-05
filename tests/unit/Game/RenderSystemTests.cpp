@@ -15,6 +15,8 @@
 #include <ASGE/Game/Components/UI/UICheckbox.hpp>
 #include <ASGE/Game/Components/UI/UISlider.hpp>
 #include <ASGE/Game/Components/UI/UIPanel.hpp>
+#include <ASGE/Game/Components/UI/UIStateAppearance.hpp>
+#include <ASGE/Game/Components/UI/UIProgressBar.hpp>
 #include <ASGE/Game/Components/UI/Common.hpp>
 #include <ASGE/Game/Resources/ActiveCamera.hpp>
 #include <ASGE/Game/Resources/ScreenFade.hpp>
@@ -998,6 +1000,98 @@ TEST(RenderSystemTest, Slice_Rotated_FallsBackToPlainAffineDraw)
     EXPECT_EQ(renderer.m_NineGridCalls, 0);
     ASSERT_EQ(renderer.m_Calls.size(), 1u);
     EXPECT_TRUE(renderer.m_Calls[0].m_WasAffine);
+}
+
+// ─── RenderSystem — Sprite as a widget's background ─────────────────────────────
+
+namespace
+{
+/** @brief An entity with Transform, a 100x40 UIRect and a Sprite, ready for a widget to be added. */
+asge::ecs::Entity AddSpriteWidget( Registry& inRegistry, FakeTexture& inTexture )
+{
+    auto entity = inRegistry.CreateEntity();
+    EXPECT_TRUE(entity.IsOk());
+    EXPECT_TRUE(inRegistry.AddComponent(entity.Value(), Transform{ .m_WorldCoordinates = {10.0f, 20.0f} }).IsOk());
+    EXPECT_TRUE(inRegistry.AddComponent(entity.Value(), UIRect{ .m_Size = {100.0f, 40.0f} }).IsOk());
+    EXPECT_TRUE(inRegistry.AddComponent(entity.Value(), Sprite{ .m_Texture = &inTexture }).IsOk());
+    return entity.Value();
+}
+
+int CountFilled( RecordingRenderer const& inRenderer )
+{
+    int n = 0;
+    for ( auto const& r : inRenderer.m_RectCalls ) n += r.m_Fill ? 1 : 0;
+    return n;
+}
+}
+
+TEST(RenderSystemTest, SpriteButton_DrawsTheSpriteAndNoFlatFill)
+{
+    Registry registry;
+    FakeTexture texture(asge::math::Int2{ 32, 32 });
+    RecordingRenderer renderer;
+    auto const e = AddSpriteWidget( registry, texture );
+    ASSERT_TRUE(registry.AddComponent(e, UIButton{}).IsOk());
+
+    asge::game::systems::RenderSystem(registry, renderer);
+
+    EXPECT_EQ(renderer.m_Calls.size(), 1u);
+    EXPECT_TRUE(renderer.m_RectCalls.empty());
+}
+
+TEST(RenderSystemTest, SpritePanel_ReplacesTheBackgroundButKeepsTheBorder)
+{
+    Registry registry;
+    FakeTexture texture(asge::math::Int2{ 32, 32 });
+    RecordingRenderer renderer;
+    auto const e = AddSpriteWidget( registry, texture );
+    ASSERT_TRUE(registry.AddComponent(e, UIPanel{ .m_Border = true }).IsOk());
+
+    asge::game::systems::RenderSystem(registry, renderer);
+
+    EXPECT_EQ(renderer.m_Calls.size(), 1u);
+    ASSERT_EQ(renderer.m_RectCalls.size(), 1u);
+    EXPECT_FALSE(renderer.m_RectCalls[0].m_Fill); // the border outline
+}
+
+TEST(RenderSystemTest, SpriteCheckbox_KeepsTheCheckMarkUnlessACheckedLookExists)
+{
+    using asge::game::components::UIState;
+    using asge::game::components::UIStateAppearance;
+    using asge::game::components::UIStateLook;
+
+    Registry registry;
+    FakeTexture texture(asge::math::Int2{ 32, 32 });
+    RecordingRenderer renderer;
+    auto const e = AddSpriteWidget( registry, texture );
+    ASSERT_TRUE(registry.AddComponent(e, UICheckbox{ .m_Checked = true }).IsOk());
+
+    asge::game::systems::RenderSystem(registry, renderer);
+    EXPECT_EQ(CountFilled( renderer ), 1); // the built-in check mark, no box fill
+
+    UIStateAppearance appearance;
+    appearance.m_CheckedLooks[static_cast<std::size_t>( UIState::Normal )] = UIStateLook{};
+    ASSERT_TRUE(registry.AddComponent(e, appearance).IsOk());
+    renderer.m_RectCalls.clear();
+
+    asge::game::systems::RenderSystem(registry, renderer);
+    EXPECT_EQ(CountFilled( renderer ), 0); // the sprite's checked look carries the check
+}
+
+TEST(RenderSystemTest, SpriteProgressBar_ReplacesTheBackgroundButKeepsFillAndBorder)
+{
+    Registry registry;
+    FakeTexture texture(asge::math::Int2{ 32, 32 });
+    RecordingRenderer renderer;
+    auto const e = AddSpriteWidget( registry, texture );
+    asge::game::components::UIProgressBar bar;
+    bar.m_CurrValue = bar.m_Max;
+    ASSERT_TRUE(registry.AddComponent(e, bar).IsOk());
+
+    asge::game::systems::RenderSystem(registry, renderer);
+
+    EXPECT_EQ(renderer.m_RectCalls.size(), 2u); // fill + border
+    EXPECT_EQ(CountFilled( renderer ), 1);      // only the fill is solid
 }
 
 // ─── RenderSystem — rotation ─────────────────────────────────────────────────────

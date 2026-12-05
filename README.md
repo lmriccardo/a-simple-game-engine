@@ -34,8 +34,12 @@ ASGE is under active development, worked through a
 - ✅ Scene management
 - ✅ Physics
 - ✅ Audio
-- ✅ UI
-- 🚧 Rendering tint, additive glow, fade, and more — see
+- ✅ UI (buttons, labels, checkboxes, sliders, progress bars, panels with layouts)
+- ✅ Rendering system (2D camera, layer ordering, sprite animation, tint, glow, fade)
+- ✅ UI styling (sprite-driven widgets with nine-slice, per-state looks for buttons
+  and checkboxes, authored in the editor)
+- 📋 Planned: a collision broad phase (spatial grid, dynamic AABB tree), AI
+  (behaviour trees, pathfinding) and a GPU rendering backend — see
   [docs/roadmap](docs/roadmap/README.md) for the full plan.
 
 Separately, an in-development [level editor](docs/level_editor_roadmap/roadmap.md)
@@ -242,7 +246,8 @@ particular, for drawing a texture and reading keyboard/mouse input — the
 two things a real game needs beyond the empty overrides above — see
 [examples/texture_demo](examples/texture_demo) (`IRenderer::DrawTexture`)
 and [examples/moving_box](examples/moving_box)
-(`InputState::IsKeyDown`/`IsKeyPressed`).
+(`InputState::IsKeyDown`/`IsKeyPressed`). For sprite-styled widgets with
+per-state looks, see [examples/ui_states_demo](examples/ui_states_demo).
 
 ## Level editor
 
@@ -259,8 +264,11 @@ cmake --build --preset windows --target asge-editor   # or the linux / macos equ
 
 Currently supports loading/saving scene files; selecting entities from the
 viewport or an entity list; editing every serializable component type; a
-world-space grid and collider-bounds overlays in the viewport; and
-repositioning entities via free-drag or a translate gizmo. See
+world-space grid and collider-bounds overlays in the viewport; repositioning
+entities via free-drag or a translate gizmo; building UI (buttons, labels,
+checkboxes, sliders, progress bars and panels with layouts) and styling it with
+nine-sliced sprites and per-state looks; and animation, path and prefab
+authoring. See
 [docs/level_editor_roadmap/roadmap.md](docs/level_editor_roadmap/roadmap.md)
 for the phased build-out and what's still ahead.
 
