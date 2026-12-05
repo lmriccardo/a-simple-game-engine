@@ -18,7 +18,7 @@ class Stopwatch
 private:
     Timepoint m_Start   {};     // When the current run began; valid only while running
     Duration  m_Accum   {};     // Time from earlier, already stopped runs
-    bool      m_Running {false};
+    bool      m_Running {false};    // True between Start() and Stop()
 
 public:
     /** @brief Starts or resumes counting; does nothing if already running */

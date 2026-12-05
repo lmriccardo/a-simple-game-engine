@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <iomanip>
 
 float asge::time::TimeStructToSeconds(TimeStruct inTimeStruct) noexcept
 {

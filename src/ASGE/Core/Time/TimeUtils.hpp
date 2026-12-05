@@ -19,9 +19,9 @@ using Duration    = SteadyClock::duration;
 
 struct TimeStruct
 {
-    float m_Hours;
-    float m_Minutes;
-    float m_Seconds;
+    float m_Hours;      // Hours; not wrapped at 24
+    float m_Minutes;    // Minutes in [0, 60)
+    float m_Seconds;    // Seconds in [0, 60)
 };
 
 inline constexpr float k_SecondsPerMinute    = 60.0f;

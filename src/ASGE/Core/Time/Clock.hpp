@@ -67,7 +67,6 @@ public:
     /** @brief Total in-game seconds since day 0 00:00:00 */
     float TotalSeconds() const noexcept;
 
-    /** @brief Returns true if the clock is paused, false Otherwise */
     /** @brief True if this clock was paused with Pause(); says nothing about time::Pause() */
     bool IsPaused() const noexcept;
 };
