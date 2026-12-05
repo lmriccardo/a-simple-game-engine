@@ -129,3 +129,16 @@ TEST(ClockTest, CrossingMidnightRollsTheDayOver)
     EXPECT_GE( c.Day(), 1u );
     EXPECT_LT( c.TimeOfDay().m_Hours, 24.0f );
 }
+
+TEST(TimeUtilsTest, TsToStringFormatsZeroPaddedHhMmSs)
+{
+    EXPECT_EQ( asge::time::TsToString( TimeStruct{ 0.0f, 0.0f, 0.0f } ), "00:00:00" );
+    EXPECT_EQ( asge::time::TsToString( TimeStruct{ 7.0f, 5.0f, 9.0f } ), "07:05:09" );
+    EXPECT_EQ( asge::time::TsToString( TimeStruct{ 23.0f, 59.0f, 59.0f } ), "23:59:59" );
+}
+
+TEST(TimeUtilsTest, TsToStringTruncatesFractionalSecondsAndDoesNotWrapHours)
+{
+    EXPECT_EQ( asge::time::TsToString( TimeStruct{ 1.0f, 2.0f, 3.9f } ), "01:02:03" );
+    EXPECT_EQ( asge::time::TsToString( TimeStruct{ 30.0f, 0.0f, 0.0f } ), "30:00:00" );
+}

@@ -2,9 +2,10 @@
 
 #include <chrono>
 #include <ctime>
-#include <iomanip>
 #include <sstream>
 #include <cstdint>
+
+#include <ASGE/Core/Strings.hpp>
 
 namespace asge::time
 {
@@ -40,6 +41,9 @@ void UpdateTimeStruct( TimeStruct& inTimeStruct, float inSeconds ) noexcept;
 
 /** @brief Computes how many days have passed from day 0 (0, 0, 0) */
 unsigned int NumberOfDayPassed( TimeStruct inTimeStruct ) noexcept;
+
+/** @brief Converts time struct into string hh:mm:ss */
+str::String TsToString( TimeStruct inTimeStruct ) noexcept;
 
 /**
  * @brief Get the current time as a chrono time point.

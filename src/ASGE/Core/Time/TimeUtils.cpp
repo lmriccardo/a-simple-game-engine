@@ -1,5 +1,8 @@
 #include "TimeUtils.hpp"
 
+#include <cmath>
+#include <cstdio>
+
 float asge::time::TimeStructToSeconds(TimeStruct inTimeStruct) noexcept
 {
     return inTimeStruct.m_Hours   * k_SecondsPerHour
@@ -29,6 +32,18 @@ void asge::time::UpdateTimeStruct(TimeStruct &inTimeStruct, float inSeconds) noe
 unsigned int asge::time::NumberOfDayPassed(TimeStruct inTimeStruct) noexcept
 {
     return static_cast<unsigned int>( TimeStructToSeconds(inTimeStruct) / k_SecondsPerDay );
+}
+
+asge::str::String asge::time::TsToString(TimeStruct inTimeStruct) noexcept
+{
+    // Truncate to whole seconds; hours are not wrapped at 24, so a total of
+    // 30 hours prints as 30:00:00.
+    char buf[32];
+    std::snprintf( buf, sizeof(buf), "%02d:%02d:%02d",
+        static_cast<int>( inTimeStruct.m_Hours ),
+        static_cast<int>( inTimeStruct.m_Minutes ),
+        static_cast<int>( inTimeStruct.m_Seconds ) );
+    return buf;
 }
 
 std::tm asge::time::LocalTime(Timestamp const &inTimestamp) noexcept
