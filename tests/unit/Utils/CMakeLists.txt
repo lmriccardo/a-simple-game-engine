@@ -2,6 +2,7 @@ add_executable(ASGE_UtilsTests
     FunctoolsTests.cpp
     StringsTests.cpp
     TimeSystemTests.cpp
+    ClockTests.cpp
 )
 
 target_link_libraries(ASGE_UtilsTests
