@@ -135,7 +135,7 @@ public:
     }
 
     void DrawTexture9Grid(
-        ITexture const&, float, float, float, float, asge::math::Rect const&
+        ITexture const&, asge::math::Rect const&, float, float, float, float, asge::math::Rect const&
     ) const noexcept override
     {
         ++s_DrawTexture9GridCalls;

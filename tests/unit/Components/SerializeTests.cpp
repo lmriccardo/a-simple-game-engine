@@ -207,6 +207,26 @@ TEST(SpriteSerializerTest, RoundTrip_WithSourceRectRestoresItsFields)
     EXPECT_FLOAT_EQ(restored.m_SourceRect->m_Height, 8.0f);
 }
 
+TEST(SpriteSerializerTest, RoundTrip_SliceIsWrittenOnlyWhenSetAndRestored)
+{
+    TOMLBuilder plain;
+    Serializer<Sprite>::ToToml(Sprite{}, plain, asge::game::scene::SaveContext{});
+    EXPECT_EQ(plain.ToString().find("Slice"), std::string::npos);
+    EXPECT_FALSE(Serializer<Sprite>::FromToml(plain, asge::game::scene::LoadContext{}).m_Slice.has_value());
+
+    TOMLBuilder builder;
+    Sprite sprite{};
+    sprite.m_Slice = asge::game::components::SliceBorders{ 4.0f, 5.0f, 6.0f, 7.0f };
+    Serializer<Sprite>::ToToml(sprite, builder, asge::game::scene::SaveContext{});
+
+    Sprite const restored = Serializer<Sprite>::FromToml(builder, asge::game::scene::LoadContext{});
+    ASSERT_TRUE(restored.m_Slice.has_value());
+    EXPECT_FLOAT_EQ(restored.m_Slice->m_Left, 4.0f);
+    EXPECT_FLOAT_EQ(restored.m_Slice->m_Right, 5.0f);
+    EXPECT_FLOAT_EQ(restored.m_Slice->m_Top, 6.0f);
+    EXPECT_FLOAT_EQ(restored.m_Slice->m_Bottom, 7.0f);
+}
+
 // ─── Collider ─────────────────────────────────────────────────────────────
 
 TEST(ColliderSerializerTest, ToToml_WritesShapeDiscriminatorAndResolution)

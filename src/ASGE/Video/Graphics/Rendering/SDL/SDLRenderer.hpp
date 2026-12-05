@@ -139,8 +139,9 @@ public:
      * The destination goes through TransformRect and the camera zoom is passed
      * to SDL_RenderTexture9Grid as the border scale. SDL errors are logged.
      */
+    using IRenderer::DrawTexture9Grid;
     void DrawTexture9Grid(
-        ITexture const& inTexture, float inLeft, float inRight, float inTop,
+        ITexture const& inTexture, math::Rect const& inSrcRect, float inLeft, float inRight, float inTop,
         float inBottom, math::Rect const& inDestRect
     ) const noexcept override;
 

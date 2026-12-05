@@ -370,6 +370,23 @@ bool DrawInspector( Sprite& inSprite, std::vector<std::string> const& inKnownTex
     if ( inAnimationOwned ) ImGui::TextDisabled( "Source Rect is driven by the Animator." );
     DrawColorField( "Tint", inSprite.m_Tint ); // not an asset change, so not part of the return
 
+    bool slice = inSprite.m_Slice.has_value();
+    if ( ImGui::Checkbox( "Nine-slice", &slice ) ) inSprite.m_Slice = slice ? std::optional<SliceBorders>{ SliceBorders{} } : std::nullopt;
+    if ( inSprite.m_Slice )
+    {
+        auto& b = *inSprite.m_Slice;
+        auto const tex = inSprite.m_Texture ? inSprite.m_Texture->Size() : asge::math::Int2{ 4096, 4096 };
+        float const w = inSprite.m_SourceRect ? inSprite.m_SourceRect->m_Width  : static_cast<float>( tex.x() );
+        float const h = inSprite.m_SourceRect ? inSprite.m_SourceRect->m_Height : static_cast<float>( tex.y() );
+        ImGui::DragFloat2( "Margin L/R", &b.m_Left, 0.5f, 0.0f, 4096.0f, "%.0f" );
+        ImGui::DragFloat2( "Margin T/B", &b.m_Top, 0.5f, 0.0f, 4096.0f, "%.0f" );
+        // Keep 1px of center: each margin may use whatever the opposite one leaves
+        b.m_Left   = std::clamp( b.m_Left,   0.0f, std::max( w - 1.0f - b.m_Right,  0.0f ) );
+        b.m_Right  = std::clamp( b.m_Right,  0.0f, std::max( w - 1.0f - b.m_Left,   0.0f ) );
+        b.m_Top    = std::clamp( b.m_Top,    0.0f, std::max( h - 1.0f - b.m_Bottom, 0.0f ) );
+        b.m_Bottom = std::clamp( b.m_Bottom, 0.0f, std::max( h - 1.0f - b.m_Top,    0.0f ) );
+    }
+
     static char const* const kBlendNames[]{ "None", "Alpha", "Additive (glow)", "Modulate" };
     int blendIndex = static_cast<int>( inSprite.m_BlendMode );
     if ( ImGui::Combo( "Blend", &blendIndex, kBlendNames, 4 ) )

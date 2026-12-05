@@ -1,4 +1,5 @@
-﻿#include <ASGE/Game/Systems/RenderSystem.hpp>
+﻿#include <array>
+#include <ASGE/Game/Systems/RenderSystem.hpp>
 #include <ASGE/Game/Components/Animator.hpp>
 #include <ASGE/Game/Systems/AnimatorSystem.hpp>
 #include <ASGE/Game/Assets/AssetManager.hpp>
@@ -117,6 +118,9 @@ public:
     // UISlider's thumb draws via DrawCircle.
     struct CircleCall { asge::math::Int2 m_Center; int m_Radius; asge::graphics::RGBA_Color m_Color; bool m_Fill; };
 
+    mutable int m_NineGridCalls{0};
+    mutable asge::math::Rect m_LastNineSrc{}, m_LastNineDst{};
+    mutable std::array<float, 4> m_LastNineMargins{};
     mutable std::vector<CircleCall> m_CircleCalls;
     mutable std::vector<DrawCall> m_Calls;
     mutable std::vector<RectCall> m_RectCalls;
@@ -151,8 +155,11 @@ public:
         m_Calls.push_back({ inDestRect, true, false, false, {}, {}, {}, m_Camera });
     }
 
-    void DrawTexture9Grid(asge::video::ITexture const&, float, float, float, float,
-        asge::math::Rect const&) const noexcept override {}
+    void DrawTexture9Grid(asge::video::ITexture const&, asge::math::Rect const& inSrc, float inL, float inR, float inT,
+        float inB, asge::math::Rect const& inDst) const noexcept override
+    {
+        ++m_NineGridCalls; m_LastNineSrc = inSrc; m_LastNineDst = inDst; m_LastNineMargins = { inL, inR, inT, inB };
+    }
     void DrawTextureTiled(asge::video::ITexture const&, float, asge::math::Rect const&) const noexcept override {}
     void DrawTextureAffine(asge::video::ITexture const&, asge::math::Float2 const& inOrigin,
         asge::math::Float2 const& inRight, asge::math::Float2 const& inDown) const noexcept override
@@ -905,6 +912,49 @@ TEST(RenderSystemTest, Culling_FollowsTheRendererSCurrentCameraNotJustItsDefault
 
     ASSERT_EQ(renderer.m_Calls.size(), 1u);
     EXPECT_FLOAT_EQ(renderer.m_Calls[0].m_DestRect.m_X, 2050.0f);
+}
+
+// ─── RenderSystem — nine-slice ───────────────────────────────────────────────────
+
+TEST(RenderSystemTest, Slice_Unrotated_DrawsNineGridWithShrunkOverlappingMargins)
+{
+    Registry registry;
+    FakeTexture texture(asge::math::Int2{ 32, 32 });
+    RecordingRenderer renderer;
+
+    auto entity = registry.CreateEntity();
+    ASSERT_TRUE(entity.IsOk());
+    ASSERT_TRUE(registry.AddComponent(entity.Value(), Transform{ .m_WorldCoordinates = {10.0f, 20.0f}, .m_WorldScale = {2.0f, 2.0f} }).IsOk());
+    ASSERT_TRUE(registry.AddComponent(entity.Value(),
+        Sprite{ .m_Texture = &texture, .m_Slice = asge::game::components::SliceBorders{ 4.0f, 4.0f, 24.0f, 24.0f } }).IsOk());
+
+    asge::game::systems::RenderSystem(registry, renderer);
+
+    EXPECT_EQ(renderer.m_NineGridCalls, 1);
+    EXPECT_TRUE(renderer.m_Calls.empty());
+    EXPECT_FLOAT_EQ(renderer.m_LastNineSrc.m_Width, 32.0f);
+    EXPECT_FLOAT_EQ(renderer.m_LastNineDst.m_Width, 64.0f);
+    EXPECT_FLOAT_EQ(renderer.m_LastNineMargins[0], 4.0f);
+    EXPECT_FLOAT_EQ(renderer.m_LastNineMargins[2], 15.5f); // 24+24 > 31 -> scaled by 31/48, 1px center kept
+}
+
+TEST(RenderSystemTest, Slice_Rotated_FallsBackToPlainAffineDraw)
+{
+    Registry registry;
+    FakeTexture texture(asge::math::Int2{ 32, 32 });
+    RecordingRenderer renderer;
+
+    auto entity = registry.CreateEntity();
+    ASSERT_TRUE(entity.IsOk());
+    ASSERT_TRUE(registry.AddComponent(entity.Value(), Transform{ .m_WorldRotation = 1.0f }).IsOk());
+    ASSERT_TRUE(registry.AddComponent(entity.Value(),
+        Sprite{ .m_Texture = &texture, .m_Slice = asge::game::components::SliceBorders{ 4.0f, 4.0f, 4.0f, 4.0f } }).IsOk());
+
+    asge::game::systems::RenderSystem(registry, renderer);
+
+    EXPECT_EQ(renderer.m_NineGridCalls, 0);
+    ASSERT_EQ(renderer.m_Calls.size(), 1u);
+    EXPECT_TRUE(renderer.m_Calls[0].m_WasAffine);
 }
 
 // ─── RenderSystem — rotation ─────────────────────────────────────────────────────

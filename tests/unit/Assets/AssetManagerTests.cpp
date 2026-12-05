@@ -428,7 +428,7 @@ public:
     void DrawTexture(asge::video::ITexture const&, asge::math::Float2 const&) const noexcept override {}
     void DrawTexture(asge::video::ITexture const&, asge::math::Rect const&,
         asge::math::Rect const&) const noexcept override {}
-    void DrawTexture9Grid(asge::video::ITexture const&, float, float, float, float,
+    void DrawTexture9Grid(asge::video::ITexture const&, asge::math::Rect const&, float, float, float, float,
         asge::math::Rect const&) const noexcept override {}
     void DrawTextureTiled(asge::video::ITexture const&, float, asge::math::Rect const&) const noexcept override {}
     void DrawTextureAffine(asge::video::ITexture const&, asge::math::Float2 const&,
