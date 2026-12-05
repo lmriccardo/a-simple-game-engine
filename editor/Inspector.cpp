@@ -19,6 +19,7 @@
 #include <ASGE/Game/Components/UI/UILabel.hpp>
 #include <ASGE/Game/Components/UI/UICheckbox.hpp>
 #include <ASGE/Game/Components/UI/UISlider.hpp>
+#include <ASGE/Game/Components/UI/UIProgressBar.hpp>
 #include <ASGE/Game/Components/UI/UIPanel.hpp>
 #include <ASGE/Game/Components/UI/UILayoutItem.hpp>
 #include <ASGE/Core/ECS/Markers.hpp>
@@ -96,7 +97,9 @@ void BeginDocked( char const* inName, float& ioWidth, float inOtherWidth, float 
     float const maxWidth = std::max( inMinWidth, display.x - inOtherWidth - kMinViewportWidth );
     ioWidth = std::clamp( ioWidth, inMinWidth, maxWidth );
 
-    ImGui::SetNextWindowPos( ImVec2( inRight ? display.x - ioWidth : 0.0f, top ), ImGuiCond_Always );
+    // Anchored by the screen-edge side (pivot) so the opposite, inner edge stays draggable:
+    // ImGui disables resizing from the edge a window is anchored by
+    ImGui::SetNextWindowPos( ImVec2( inRight ? display.x : 0.0f, top ), ImGuiCond_Always, ImVec2( inRight ? 1.0f : 0.0f, 0.0f ) );
     ImGui::SetNextWindowSize( ImVec2( ioWidth, height ), ImGuiCond_Always );
     ImGui::SetNextWindowSizeConstraints( ImVec2( inMinWidth, height ), ImVec2( maxWidth, height ) );
     ImGui::Begin( inName, nullptr,
@@ -815,6 +818,27 @@ bool DrawInspector( UISlider& inSlider ) noexcept
     return changed;
 }
 
+// m_CurrValue is runtime-only (never saved), but is edited here too so the
+// viewport shows the fill; m_Start is where it begins when the scene loads.
+// m_OnValueChange/m_OnMaxReached are runtime signals -- nothing to expose.
+bool DrawInspector( UIProgressBar& inBar ) noexcept
+{
+    static char const* const kDirectionNames[]{ "Left to Right", "Right to Left", "Top to Bottom", "Bottom to Top" };
+    int direction = static_cast<int>( inBar.m_Direction );
+    bool changed = ImGui::Combo( "Fill Direction", &direction, kDirectionNames, 4 );
+    inBar.m_Direction = static_cast<asge::game::components::FillDirection>( direction );
+
+    if ( ImGui::DragFloat( "Min", &inBar.m_Min, 0.05f ) ) changed = true;
+    if ( ImGui::DragFloat( "Max", &inBar.m_Max, 0.05f ) ) changed = true;
+    if ( ImGui::SliderFloat( "Start", &inBar.m_Start, inBar.m_Min, inBar.m_Max ) ) { inBar.m_CurrValue = inBar.m_Start; changed = true; }
+    if ( ImGui::SliderFloat( "Preview", &inBar.m_CurrValue, inBar.m_Min, inBar.m_Max ) ) changed = true;
+    if ( ImGui::DragFloat( "Default Step", &inBar.m_DefaultStep, 0.01f ) ) changed = true;
+    if ( DrawColorField( "Background", inBar.m_BackgroundColor ) ) changed = true;
+    if ( DrawColorField( "Fill", inBar.m_FillColor ) ) changed = true;
+    if ( DrawColorField( "Border", inBar.m_BorderColor ) ) changed = true;
+    return changed;
+}
+
 // Switching the layout type replaces m_Layout's whole variant alternative
 // (rows/cols reset to that type's defaults); Grid/VStack/HStack then expose
 // their own row/column counts. The panel lays out its Hierarchy children (see
@@ -1486,6 +1510,7 @@ std::string GetEntityLabel( asge::ecs::Registry& inRegistry, asge::ecs::Entity i
     if ( inRegistry.HasComponent<UIButton>( inEntity ) ) prefix = "Button";
     else if ( inRegistry.HasComponent<UICheckbox>( inEntity ) ) prefix = "Checkbox";
     else if ( inRegistry.HasComponent<UISlider>( inEntity ) ) prefix = "Slider";
+    else if ( inRegistry.HasComponent<UIProgressBar>( inEntity ) ) prefix = "ProgressBar";
     else if ( inRegistry.HasComponent<UIPanel>( inEntity ) ) prefix = "Panel";
     else if ( inRegistry.HasComponent<UILabel>( inEntity ) ) prefix = "Label";
 
@@ -1827,6 +1852,8 @@ InspectorResult DrawInspectorPanel(
     fieldChanged |= uiCheckboxChanged;
     bool const uiSliderChanged = DrawSection<UISlider>( inRegistry, inSelected, "UISlider" );
     fieldChanged |= uiSliderChanged;
+    bool const uiProgressBarChanged = DrawSection<UIProgressBar>( inRegistry, inSelected, "UIProgressBar" );
+    fieldChanged |= uiProgressBarChanged;
     bool const uiPanelChanged = DrawSection<UIPanel>( inRegistry, inSelected, "UIPanel" );
     fieldChanged |= uiPanelChanged;
     bool const uiLayoutItemChanged = DrawSection<UILayoutItem>( inRegistry, inSelected, "UILayoutItem" );

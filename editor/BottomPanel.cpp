@@ -66,9 +66,8 @@ AssetBrowserResult DrawBottomPanel(
     // Minimized: just the header row. Otherwise g_Layout.m_Height, which the user can
     // drag (the width stays locked to the window's, so only the top edge moves).
     float const minimizedHeight = ImGui::GetFrameHeight() + style.WindowPadding.y * 2.0f;
-    float const height = BottomPanelHeight();
-
-    ImGui::SetNextWindowPos( ImVec2( 0.0f, io.DisplaySize.y - height ), ImGuiCond_Always );
+    // Anchored by the bottom-left corner so the top edge stays draggable (ImGui disables the anchored edges)
+    ImGui::SetNextWindowPos( ImVec2( 0.0f, io.DisplaySize.y ), ImGuiCond_Always, ImVec2( 0.0f, 1.0f ) );
     if ( g_Layout.m_Minimized )
     {
         ImGui::SetNextWindowSize( ImVec2( width, minimizedHeight ), ImGuiCond_Always );

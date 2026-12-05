@@ -80,7 +80,7 @@ constexpr SDL_DialogFileFilter kSceneFileFilters[]{ { "Scene (*.asgescene)", "as
 constexpr SDL_DialogFileFilter kPrefabFileFilters[]{ { "Prefab (*.asgeprefab)", "asgeprefab" } };
 
 /** @brief Phase 16: which UI widget "Create UI Element"'s Type Selection modal picked. */
-enum class UIElementType { Button, Label, Checkbox, Slider, Panel };
+enum class UIElementType { Button, Label, Checkbox, Slider, Panel, ProgressBar };
 
 /** @brief Phase 17: default footprint for each UI widget type, seeding the Creation modal's Size field. */
 asge::math::Float2 DefaultUISize( UIElementType inType ) noexcept
@@ -90,6 +90,7 @@ asge::math::Float2 DefaultUISize( UIElementType inType ) noexcept
     case UIElementType::Checkbox: return asge::game::ui::consts::kCheckboxSize;
     case UIElementType::Slider:   return asge::game::ui::consts::kSliderSize;
     case UIElementType::Panel:    return asge::game::ui::consts::kPanelSize;
+    case UIElementType::ProgressBar: return asge::game::ui::consts::kProgressBarSize;
     case UIElementType::Button:
     case UIElementType::Label:    break;
     }
@@ -862,6 +863,9 @@ int main(int, char**)
     float uiCreateCheckColor[4]{};              // Checkbox only
     float uiCreateMin = 0.0f, uiCreateMax = 1.0f, uiCreateValue = 0.0f; // Slider only
     float uiCreateTrackColor[4]{};              // Slider only
+    int uiCreateFillDirection = 0;              // ProgressBar only (components::FillDirection), from here down
+    float uiCreateBarMin = 0.0f, uiCreateBarMax = 1.0f, uiCreateBarStart = 0.0f, uiCreateBarStep = 0.1f;
+    float uiCreateBarBackground[4]{}, uiCreateBarFill[4]{}, uiCreateBarBorder[4]{};
     float uiCreateBackground[4]{};              // Panel only, from here down
     bool uiCreateBorder = true;
     float uiCreateBorderColor[4]{};
@@ -2711,6 +2715,11 @@ int main(int, char**)
             FloatFromColor(asge::game::ui::consts::kDefaultColor, uiCreateCheckColor);
             uiCreateMin = 0.0f; uiCreateMax = 1.0f; uiCreateValue = 0.0f;
             FloatFromColor(asge::graphics::colors::s_Gray, uiCreateTrackColor);
+            uiCreateFillDirection = 0;
+            uiCreateBarMin = 0.0f; uiCreateBarMax = 1.0f; uiCreateBarStart = 0.0f; uiCreateBarStep = 0.1f;
+            FloatFromColor(asge::graphics::colors::s_DarkGray, uiCreateBarBackground);
+            FloatFromColor(asge::graphics::colors::s_Magenta, uiCreateBarFill);
+            FloatFromColor(asge::graphics::colors::s_LightGray, uiCreateBarBorder);
             FloatFromColor(asge::graphics::colors::s_ShadowBlack, uiCreateBackground);
             uiCreateBorder = true;
             FloatFromColor(asge::graphics::colors::s_LightGray, uiCreateBorderColor);
@@ -2751,6 +2760,12 @@ int main(int, char**)
                 wantOpenUICreate = true;
                 ImGui::CloseCurrentPopup();
             }
+            if (ImGui::Selectable("Progress Bar"))
+            {
+                resetUICreateDraft(UIElementType::ProgressBar);
+                wantOpenUICreate = true;
+                ImGui::CloseCurrentPopup();
+            }
             if (ImGui::Selectable("Panel"))
             {
                 resetUICreateDraft(UIElementType::Panel);
@@ -2772,7 +2787,8 @@ int main(int, char**)
             bool const isCheckbox = uiCreateType == UIElementType::Checkbox;
             bool const isSlider = uiCreateType == UIElementType::Slider;
             bool const isPanel = uiCreateType == UIElementType::Panel;
-            static char const* const kTypeNames[]{ "Button", "Label", "Checkbox", "Slider", "Panel" };
+            bool const isProgressBar = uiCreateType == UIElementType::ProgressBar;
+            static char const* const kTypeNames[]{ "Button", "Label", "Checkbox", "Slider", "Panel", "Progress Bar" };
             ImGui::Text("Type: %s", kTypeNames[static_cast<int>(uiCreateType)]);
             ImGui::InputTextWithHint("Name", "(unnamed)", uiCreateNameBuf, sizeof(uiCreateNameBuf));
             ImGui::DragFloat2("Position", uiCreatePos);
@@ -2809,6 +2825,19 @@ int main(int, char**)
                 ImGui::DragFloat("Max", &uiCreateMax, 0.05f);
                 ImGui::SliderFloat("Value", &uiCreateValue, uiCreateMin, uiCreateMax);
                 ImGui::ColorEdit4("Track Color", uiCreateTrackColor);
+            }
+
+            if (isProgressBar)
+            {
+                static char const* const kDirectionNames[]{ "Left to Right", "Right to Left", "Top to Bottom", "Bottom to Top" };
+                ImGui::Combo("Fill Direction", &uiCreateFillDirection, kDirectionNames, 4);
+                ImGui::DragFloat("Min", &uiCreateBarMin, 0.05f);
+                ImGui::DragFloat("Max", &uiCreateBarMax, 0.05f);
+                ImGui::SliderFloat("Start", &uiCreateBarStart, uiCreateBarMin, uiCreateBarMax);
+                ImGui::DragFloat("Default Step", &uiCreateBarStep, 0.01f);
+                ImGui::ColorEdit4("Background", uiCreateBarBackground);
+                ImGui::ColorEdit4("Fill", uiCreateBarFill);
+                ImGui::ColorEdit4("Border", uiCreateBarBorder);
             }
 
             if (isPanel)
@@ -2957,6 +2986,16 @@ int main(int, char**)
                             .m_Name = uiCreateNameBuf, .m_Enabled = uiCreateEnabled, .m_Position = position,
                             .m_Size = size, .m_Min = uiCreateMin, .m_Max = uiCreateMax, .m_Value = uiCreateValue,
                             .m_TrackColor = ColorFromFloat4(uiCreateTrackColor), .m_ThumbColor = stateColors,
+                            .m_ScreenSpace = uiCreateScreenSpace });
+                    case UIElementType::ProgressBar:
+                        return CreateProgressBar(registry, ProgressBarDesc{
+                            .m_Name = uiCreateNameBuf, .m_Position = position, .m_Size = size,
+                            .m_Direction = static_cast<asge::game::components::FillDirection>(uiCreateFillDirection),
+                            .m_Min = uiCreateBarMin, .m_Max = uiCreateBarMax, .m_Start = uiCreateBarStart,
+                            .m_DefaultStep = uiCreateBarStep,
+                            .m_BackgroundColor = ColorFromFloat4(uiCreateBarBackground),
+                            .m_FillColor = ColorFromFloat4(uiCreateBarFill),
+                            .m_BorderColor = ColorFromFloat4(uiCreateBarBorder),
                             .m_ScreenSpace = uiCreateScreenSpace });
                     case UIElementType::Panel:
                         break;
