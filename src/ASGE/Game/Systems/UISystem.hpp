@@ -1,6 +1,8 @@
 #pragma once
 
+#include <optional>
 #include <ASGE/Core/ECS/Registry.hpp>
+#include <ASGE/Game/Components/UI/UIStateAppearance.hpp>
 #include <ASGE/Video/Graphics/Camera.hpp>
 #include <ASGE/Input/InputState.hpp>
 
@@ -30,6 +32,24 @@ void UIInteractionSystem(
  * sprite's source rect. Run after UIInteractionSystem and before drawing.
  */
 void UIStateSystem( ecs::Registry& inReg ) noexcept;
+
+/**
+ * @brief Shows inEntity in a fixed interaction state, or back to its base look.
+ *
+ * For tools: applies inState's look (a checkbox uses its current checked state)
+ * the way UIStateSystem would, or restores the base look when inState is empty.
+ * Calling it again with the same state refreshes it, e.g. after the look was edited.
+ * Does nothing for an entity without a UIStateAppearance.
+ */
+void PreviewUIState( ecs::Registry& inReg, ecs::Entity inEntity, std::optional<components::UIState> inState ) noexcept;
+
+/**
+ * @brief Restores every UIStateAppearance entity to its base look.
+ *
+ * Undoes PreviewUIState across the registry, e.g. before saving a scene so no
+ * preview override is written out as the widget's own look.
+ */
+void ClearUIStatePreviews( ecs::Registry& inReg ) noexcept;
 
 /**
  * @brief Places and resizes each UIPanel's children into the slots of its layout.

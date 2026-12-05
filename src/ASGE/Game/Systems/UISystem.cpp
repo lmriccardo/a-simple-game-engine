@@ -295,10 +295,78 @@ void LayoutChildren( asge::ecs::Registry& inReg, asge::ecs::Entity inPanel ) noe
 
 }
 
+namespace
+{
+
+namespace gc = asge::game::components;
+
+/** @brief Puts inEntity's sprite and label back to the base look captured in inA, then clears inA's applied state. */
+void ResetToBase( asge::ecs::Registry& inReg, asge::ecs::Entity inEntity, gc::UIStateAppearance& inA ) noexcept
+{
+    if ( auto sprite = inReg.GetComponent<gc::Sprite>( inEntity ) )
+    {
+        auto& s = sprite.Value().get();
+        auto const animator = inReg.GetComponent<gc::Animator>( inEntity );
+        s.m_VirtualPath = inA.m_BasePath;
+        s.m_ResolvedVirtualPath = inA.m_BaseResolvedPath;
+        s.m_Texture = inA.m_BaseTexture;
+        s.m_Tint = inA.m_BaseTint;
+        if ( !( animator && animator.Value().get().m_OwnsRect ) ) s.m_SourceRect = inA.m_BaseRect;
+    }
+    if ( auto label = inReg.GetComponent<gc::UILabel>( inEntity ) ) label.Value().get().m_Color = inA.m_BaseTextColor;
+    inA.m_TextOffset = {};
+}
+
+/** @brief Resets inEntity to its base look (capturing it first when nothing was applied yet), then applies inState's look. */
+void ApplyState( asge::ecs::Registry& inReg, asge::ecs::Entity inEntity, gc::UIStateAppearance& inA,
+                 gc::UIState inState, bool inChecked ) noexcept
+{
+    auto sprite = inReg.GetComponent<gc::Sprite>( inEntity );
+    auto label = inReg.GetComponent<gc::UILabel>( inEntity );
+
+    // First time: remember what the widget looks like before any override
+    if ( !inA.m_Applied )
+    {
+        if ( sprite )
+        {
+            auto const& s = sprite.Value().get();
+            inA.m_BasePath = s.m_VirtualPath;
+            inA.m_BaseResolvedPath = s.m_ResolvedVirtualPath;
+            inA.m_BaseTexture = s.m_Texture;
+            inA.m_BaseRect = s.m_SourceRect;
+            inA.m_BaseTint = s.m_Tint;
+        }
+        if ( label ) inA.m_BaseTextColor = label.Value().get().m_Color;
+    }
+
+    inA.m_Applied = inState;
+    inA.m_AppliedChecked = inChecked;
+    ResetToBase( inReg, inEntity, inA );
+
+    auto const* look = gc::GetLook( inA, inState, inChecked );
+    if ( !look ) return;
+
+    if ( sprite )
+    {
+        auto& s = sprite.Value().get();
+        auto const animator = inReg.GetComponent<gc::Animator>( inEntity );
+        // The path, resolved path and texture move together so Resolver<Sprite> sees nothing to redo
+        if ( look->m_Texture )
+        {
+            s.m_VirtualPath = s.m_ResolvedVirtualPath = look->m_VirtualPath;
+            s.m_Texture = look->m_Texture;
+        }
+        if ( look->m_SourceRect && !( animator && animator.Value().get().m_OwnsRect ) ) s.m_SourceRect = look->m_SourceRect;
+        if ( look->m_Tint ) s.m_Tint = *look->m_Tint;
+    }
+    inA.m_TextOffset = look->m_TextOffset;
+    if ( label && look->m_TextColor ) label.Value().get().m_Color = *look->m_TextColor;
+}
+
+}
+
 void asge::game::systems::UIStateSystem( ecs::Registry& inReg ) noexcept
 {
-    namespace gc = asge::game::components;
-
     for ( auto [ entity, interactable, appearance ] : inReg.View<gc::Interactable, gc::UIStateAppearance>() )
     {
         auto const checkbox = inReg.GetComponent<gc::UICheckbox>( entity );
@@ -312,57 +380,34 @@ void asge::game::systems::UIStateSystem( ecs::Registry& inReg ) noexcept
             : ( i.m_Held && i.m_Hovered ) ? gc::UIState::Pressed
             : i.m_Hovered ? gc::UIState::Hover : gc::UIState::Normal;
 
-        auto sprite = inReg.GetComponent<gc::Sprite>( entity );
-        auto label = inReg.GetComponent<gc::UILabel>( entity );
+        if ( a.m_Applied && *a.m_Applied == state && a.m_AppliedChecked == checked ) continue;
+        ApplyState( inReg, entity, a, state, checked );
+    }
+}
 
-        // First frame: remember what the widget looks like before any override
-        if ( !a.m_Applied )
-        {
-            if ( sprite )
-            {
-                auto const& s = sprite.Value().get();
-                a.m_BasePath = s.m_VirtualPath;
-                a.m_BaseResolvedPath = s.m_ResolvedVirtualPath;
-                a.m_BaseTexture = s.m_Texture;
-                a.m_BaseRect = s.m_SourceRect;
-                a.m_BaseTint = s.m_Tint;
-            }
-            if ( label ) a.m_BaseTextColor = label.Value().get().m_Color;
-        }
-        else if ( *a.m_Applied == state && a.m_AppliedChecked == checked ) continue;
+void asge::game::systems::PreviewUIState( ecs::Registry& inReg, ecs::Entity inEntity,
+                                          std::optional<components::UIState> inState ) noexcept
+{
+    auto appearance = inReg.GetComponent<gc::UIStateAppearance>( inEntity );
+    if ( !appearance ) return;
+    auto& a = appearance.Value().get();
 
-        a.m_Applied = state;
-        a.m_AppliedChecked = checked;
+    if ( !inState )
+    {
+        if ( a.m_Applied ) ResetToBase( inReg, inEntity, a );
+        a.m_Applied.reset();
+        return;
+    }
 
-        if ( sprite )
-        {
-            auto& s = sprite.Value().get();
-            auto const animator = inReg.GetComponent<gc::Animator>( entity );
-            bool const cropOwned = animator && animator.Value().get().m_OwnsRect;
+    auto const checkbox = inReg.GetComponent<gc::UICheckbox>( inEntity );
+    ApplyState( inReg, inEntity, a, *inState, checkbox && checkbox.Value().get().m_Checked );
+}
 
-            s.m_VirtualPath = a.m_BasePath;
-            s.m_ResolvedVirtualPath = a.m_BaseResolvedPath;
-            s.m_Texture = a.m_BaseTexture;
-            s.m_Tint = a.m_BaseTint;
-            if ( !cropOwned ) s.m_SourceRect = a.m_BaseRect;
-
-            if ( auto* look = gc::GetLook( a, state, checked ) )
-            {
-                // The path, resolved path and texture move together so Resolver<Sprite> sees nothing to redo
-                if ( look->m_Texture )
-                {
-                    s.m_VirtualPath = s.m_ResolvedVirtualPath = look->m_VirtualPath;
-                    s.m_Texture = look->m_Texture;
-                }
-                if ( look->m_SourceRect && !cropOwned ) s.m_SourceRect = look->m_SourceRect;
-                if ( look->m_Tint ) s.m_Tint = *look->m_Tint;
-            }
-        }
-
-        auto const* look = gc::GetLook( a, state, checked );
-        a.m_TextOffset = look ? look->m_TextOffset : asge::math::Float2{};
-        if ( label )
-            label.Value().get().m_Color = ( look && look->m_TextColor ) ? *look->m_TextColor : a.m_BaseTextColor;
+void asge::game::systems::ClearUIStatePreviews( ecs::Registry& inReg ) noexcept
+{
+    for ( auto [ entity, appearance ] : inReg.View<gc::UIStateAppearance>() )
+    {
+        PreviewUIState( inReg, entity, std::nullopt );
     }
 }
 
