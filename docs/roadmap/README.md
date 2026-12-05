@@ -62,7 +62,7 @@ has its own Phase 1 doc, it's just not scheduled.
    overlays) — moved up from its original position. This is nearly free right now:
    immediate-mode UI is just `DrawRect` + `DrawString`, both of which already
    exist. A debug overlay (FPS, entity inspector) also pays for itself immediately
-   as a dev tool, not just an MVP feature.
+   as a dev tool, not just an MVP feature. — ✅ complete
 
 ### Tier 3 — Revisit once Tier 1-2 exist and something demands it
 10. **[Rendering System (2D)](phase-1/10.1-rendering-system.md)** — Phase 1
@@ -77,6 +77,9 @@ has its own Phase 1 doc, it's just not scheduled.
     (`asge::signals::Signal`) already exists; this phase is building the
     game-event bus on top of it. Managed scripting (Lua/C#/Python,
     [Phase 3](phase-3/11.3-scripting-and-events.md)) is well past that.
+15. **[AI](phase-2/15.2-ai.md)** — path following already exists; behaviour trees
+    (a shared, data-driven decision tree each agent ticks), graph-search
+    pathfinding and perception are the follow-ons. Not MVP (no `phase-1` doc).
 
 ### Tier 4 — Explicitly deferred
 12. **[Networking](phase-2/12.2-networking.md)** — not MVP (no `phase-1` doc: the
@@ -105,5 +108,6 @@ docs/roadmap/
   phase-3/04.3-input-system.md                  - touch
   phase-1/10.1-rendering-system.md              - camera, fixed-function effects
   phase-2/10.2-rendering-system.md              - SDL_GPU decision gate onward
+  phase-2/15.2-ai.md                            - behaviour trees, pathfinding
   ... one phase-N/<system-number>.<N>-<name>.md per system per phase it has
 ```
