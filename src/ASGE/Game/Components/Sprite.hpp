@@ -13,6 +13,20 @@ namespace asge::game::components
 {
 
 /**
+ * @brief Nine-slice margins of a Sprite, in texture pixels.
+ *
+ * Measured inward from each edge of the drawn region (m_SourceRect, or the
+ * whole texture).
+ */
+struct SliceBorders
+{
+    float m_Left{0.0f};   // Margin widths in texture pixels
+    float m_Right{0.0f};
+    float m_Top{0.0f};
+    float m_Bottom{0.0f};
+};
+
+/**
  * @brief A drawable texture reference, drawn each frame via RenderSystem.
  *
  * Non-owning: m_Texture must outlive every entity holding a Sprite that
@@ -34,6 +48,11 @@ namespace asge::game::components
  * found (a hand-set rect, or whole-texture nullopt) once the Animator stops
  * or finishes a restoring state. While nothing plays, the Sprite's own m_SourceRect
  * is what is drawn.
+ *
+ * m_Slice turns the sprite into a nine-slice: corners keep their native
+ * size, edges and center stretch to the destination rect, so scaling the
+ * entity resizes a panel without distorting its border. A rotated sprite
+ * falls back to a plain stretched draw.
  */
 struct Sprite
 {
@@ -42,6 +61,7 @@ struct Sprite
     std::string                 m_VirtualPath{};    // Serialized. VFS path m_Texture was (or will be) loaded from
     graphics::RGBA_Color        m_Tint{};           // Serialized. Color modulation; the alpha channel fades the sprite (white = untouched)
     video::BlendMode            m_BlendMode{ video::BlendMode::Alpha }; // Serialized. How it combines with what is behind it; Additive makes a glow
+    std::optional<SliceBorders> m_Slice{};          // Serialized. Nine-slice margins; nullopt = plain sprite. Ignored while rotated
     std::string                 m_ResolvedVirtualPath{}; // Runtime-only: the path m_Texture was actually last resolved from
 };
 

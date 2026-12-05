@@ -92,9 +92,25 @@ public:
      * remaining space of inDestRect, keeping borders crisp at any size.
      * Typical use: UI panels, buttons, dialog boxes.
      */
-    virtual void DrawTexture9Grid(
+    void DrawTexture9Grid(
         ITexture const& inTexture, float inLeft, float inRight, float inTop, float inBottom,
-        math::Rect const& inDestRect) const noexcept = 0;
+        math::Rect const& inDestRect) const noexcept
+    {
+        auto const size = inTexture.Size();
+        DrawTexture9Grid(inTexture, math::Rect{ 0.0f, 0.0f, static_cast<float>( size.x() ), static_cast<float>( size.y() ) },
+            inLeft, inRight, inTop, inBottom, inDestRect);
+    }
+
+    /**
+     * @brief Draw a sub-region of a texture using nine-slice (9-grid) scaling
+     *
+     * Same as the whole-texture overload, but the 3x3 grid is laid over
+     * inSrcRect only (margins are relative to it). Used for sliced sprites
+     * cropped from an atlas.
+     */
+    virtual void DrawTexture9Grid(
+        ITexture const& inTexture, math::Rect const& inSrcRect, float inLeft, float inRight, float inTop,
+        float inBottom, math::Rect const& inDestRect) const noexcept = 0;
 
     /**
      * @brief Draw a texture repeated (tiled) to fill a destination rectangle

@@ -39,6 +39,15 @@ void asge::game::scene::Serializer<asge::game::components::Sprite>::ToToml(
     sprite.Set("m_Tint", static_cast<std::int64_t>(graphics::RGBATo32A( inSprite.m_Tint )));
     sprite.Set("m_BlendMode", static_cast<std::int64_t>( inSprite.m_BlendMode ));
 
+    if ( inSprite.m_Slice )
+    {
+        sprite.Table("Slice")
+              .Set("l", inSprite.m_Slice->m_Left)
+              .Set("r", inSprite.m_Slice->m_Right)
+              .Set("t", inSprite.m_Slice->m_Top)
+              .Set("b", inSprite.m_Slice->m_Bottom);
+    }
+
     if ( inSprite.m_SourceRect )
     {
         sprite.Table("SourceRect")
@@ -77,6 +86,12 @@ asge::game::components::Sprite asge::game::scene::Serializer<asge::game::compone
             rect.Get("w", 0.0f),
             rect.Get("h", 0.0f)
         };
+    }
+
+    if ( sprite.HasTable("Slice") )
+    {
+        auto s = sprite.Table("Slice");
+        result.m_Slice = components::SliceBorders{ s.Get("l", 0.0f), s.Get("r", 0.0f), s.Get("t", 0.0f), s.Get("b", 0.0f) };
     }
 
     return result;

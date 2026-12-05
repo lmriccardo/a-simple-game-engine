@@ -260,15 +260,16 @@ void asge::video::SDLRenderer::DrawTextureAffine(
 }
 
 void asge::video::SDLRenderer::DrawTexture9Grid(
-    ITexture const &inTexture, float inLeft, float inRight, float inTop, 
+    ITexture const &inTexture, math::Rect const &inSrcRect, float inLeft, float inRight, float inTop,
     float inBottom, math::Rect const &inDestRect
 ) const noexcept
 {
     auto* texture = static_cast<SDL_Texture*>(inTexture.NativeHandle());
+    SDL_FRect src{ inSrcRect.m_X, inSrcRect.m_Y, inSrcRect.m_Width, inSrcRect.m_Height };
 
     math::Rect const screenDest = TransformRect(m_Camera, inDestRect);
     SDL_FRect dst{ screenDest.m_X, screenDest.m_Y, screenDest.m_Width, screenDest.m_Height };
-    auto r = SDL_RenderTexture9Grid(m_Renderer, texture, nullptr, inLeft, inRight, inTop, inBottom, m_Camera.m_Zoom, &dst);
+    auto r = SDL_RenderTexture9Grid(m_Renderer, texture, &src, inLeft, inRight, inTop, inBottom, m_Camera.m_Zoom, &dst);
     if ( !r )
     {
         LogError( make_error_code( errors::RenderError::RenderTextureFailed ), SDL_GetError() );

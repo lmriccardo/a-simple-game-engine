@@ -323,7 +323,23 @@ void Draw(
 
     if ( inItem.m_Transform->m_WorldRotation == 0.0f )
     {
-        if ( src.has_value() ) inRenderer.DrawTexture( *texture, *src, inItem.m_DstRect );
+        if ( inSprite.m_Slice )
+        {
+            auto const& b = *inSprite.m_Slice;
+            auto const size = texture->Size();
+            math::Rect const region = src.value_or( math::Rect{ 0.0f, 0.0f, static_cast<float>( size.x() ), static_cast<float>( size.y() ) } );
+            // Margins that don't fit would overlap: shrink both proportionally, keeping 1px of center
+            auto fit = []( float& inA, float& inB, float inSpan ) noexcept
+            {
+                float const room = std::max( inSpan - 1.0f, 0.0f );
+                if ( inA + inB > room && inA + inB > 0.0f ) { float const k = room / ( inA + inB ); inA *= k; inB *= k; }
+            };
+            float l = b.m_Left, r = b.m_Right, t = b.m_Top, bt = b.m_Bottom;
+            fit( l, r, region.m_Width );
+            fit( t, bt, region.m_Height );
+            inRenderer.DrawTexture9Grid( *texture, region, l, r, t, bt, inItem.m_DstRect );
+        }
+        else if ( src.has_value() ) inRenderer.DrawTexture( *texture, *src, inItem.m_DstRect );
         else inRenderer.DrawTexture( *texture, inItem.m_DstRect );
     }
     else
