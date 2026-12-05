@@ -422,6 +422,7 @@ asge::BoolResult SaveSceneWithGroups(
     asge::game::scene::SceneManager& inSceneManager, std::filesystem::path const& inPath ) noexcept
 {
     asge::game::scene::SaveContext ctx;
+    asge::game::systems::ClearUIStatePreviews( inSceneManager.GetRegistry() ); // a previewed look must not be saved as the widget's own
     auto result = inSceneManager.SaveScene( inPath, &ctx );
     if ( !result ) return result;
 

@@ -22,6 +22,8 @@
 #include <ASGE/Game/Components/UI/UIProgressBar.hpp>
 #include <ASGE/Game/Components/UI/UIPanel.hpp>
 #include <ASGE/Game/Components/UI/UILayoutItem.hpp>
+#include <ASGE/Game/Components/UI/UIStateAppearance.hpp>
+#include <ASGE/Game/Systems/UISystem.hpp>
 #include <ASGE/Core/ECS/Markers.hpp>
 
 #include <imgui.h>
@@ -32,7 +34,9 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdint>
+#include <array>
 #include <cstring>
+#include <optional>
 #include <initializer_list>
 #include <string>
 #include <type_traits>
@@ -208,50 +212,27 @@ bool SpriteCropOwnedByAnimator( asge::ecs::Registry& inRegistry, asge::ecs::Enti
     return anim && anim.Value().get().m_OwnsRect;
 }
 
-/**
- * @brief Draws a "Pick..." button that opens a modal showing inSprite's texture, where dragging selects its
- *        source rect: snapped to a cell grid by default, or free-form. Returns true when Apply wrote a rect.
- */
-bool DrawSourceRectPicker( Sprite& inSprite, bool inDisabled ) noexcept
+/** @brief Selection state shared by the source-rect picking widgets (Sprite's Pick... and the UI state crops panel). */
+struct RectPickerState
 {
-    struct PickerState
-    {
-        int m_CellW{32};
-        int m_CellH{32};
-        bool m_Free{false};
-        bool m_HasRect{false};
-        ImVec2 m_Anchor{};
-        asge::math::Rect m_Rect{};
-    };
-    static PickerState s;
-    constexpr char const* kPopup = "Pick Source Rect";
+    int m_CellW{32};
+    int m_CellH{32};
+    bool m_Free{false};
+    bool m_HasRect{false};
+    ImVec2 m_Anchor{};
+    asge::math::Rect m_Rect{};
+};
 
-    ImGui::BeginDisabled( inDisabled || !inSprite.m_Texture );
-    if ( ImGui::Button( "Pick..." ) )
-    {
-        s.m_HasRect = inSprite.m_SourceRect.has_value();
-        if ( s.m_HasRect )
-        {
-            s.m_Rect = *inSprite.m_SourceRect;
-            s.m_CellW = std::max( 1, static_cast<int>( s.m_Rect.m_Width ) );
-            s.m_CellH = std::max( 1, static_cast<int>( s.m_Rect.m_Height ) );
-        }
-        ImGui::OpenPopup( kPopup );
-    }
-    ImGui::EndDisabled();
-
-    bool applied = false;
-    if ( !ImGui::BeginPopupModal( kPopup, nullptr, ImGuiWindowFlags_AlwaysAutoResize ) ) return false;
-
-    if ( !inSprite.m_Texture )
-    {
-        ImGui::TextDisabled( "(texture unavailable)" );
-        if ( ImGui::Button( "Close" ) ) ImGui::CloseCurrentPopup();
-        ImGui::EndPopup();
-        return false;
-    }
-
-    auto const size = inSprite.m_Texture->Size();
+/**
+ * @brief Draws inTexture with a grid/free drag selection into ioPicker.m_Rect.
+ *
+ * Returns true on frames the rect was changed by dragging, and sets outReleased on the frame the drag ended.
+ * inOverlay(drawList, imagePos, scale) draws anything extra over the image, below the selection.
+ */
+template<typename Overlay>
+bool DrawRectCanvas( asge::video::ITexture& inTexture, RectPickerState& s, bool& outReleased, Overlay&& inOverlay ) noexcept
+{
+    auto const size = inTexture.Size();
     float const texW = static_cast<float>( size.x() );
     float const texH = static_cast<float>( size.y() );
     // Same preview sizing as the asset inspector's Create Clip dialog.
@@ -261,12 +242,13 @@ bool DrawSourceRectPicker( Sprite& inSprite, bool inDisabled ) noexcept
     ImVec2 const imageSize( texW * scale, texH * scale );
 
     ImVec2 const imagePos = ImGui::GetCursorScreenPos();
-    ImGui::Image( inSprite.m_Texture->NativeHandle(), imageSize );
+    ImGui::Image( inTexture.NativeHandle(), imageSize );
     ImGui::SetCursorScreenPos( imagePos );
     ImGui::InvisibleButton( "##pick", imageSize );
     // Read now: IsItem*() refers to the last widget drawn, which the controls below would replace.
     bool const pressed = ImGui::IsItemActivated();
     bool const dragging = ImGui::IsItemActive();
+    outReleased = ImGui::IsItemDeactivated();
 
     ImGui::Checkbox( "Free drag (no grid snap)", &s.m_Free );
     ImGui::BeginDisabled( s.m_Free );
@@ -315,6 +297,7 @@ bool DrawSourceRectPicker( Sprite& inSprite, bool inDisabled ) noexcept
         for ( float y = 0.0f; y <= texH; y += static_cast<float>( s.m_CellH ) )
             drawList->AddLine( ImVec2( imagePos.x, imagePos.y + y * scale ), ImVec2( imagePos.x + imageSize.x, imagePos.y + y * scale ), kGridColor );
     }
+    inOverlay( drawList, imagePos, scale );
     if ( s.m_HasRect )
     {
         ImVec2 const p0( imagePos.x + s.m_Rect.m_X * scale, imagePos.y + s.m_Rect.m_Y * scale );
@@ -325,6 +308,45 @@ bool DrawSourceRectPicker( Sprite& inSprite, bool inDisabled ) noexcept
     {
         ImGui::TextDisabled( "Drag on the image to select" );
     }
+    return dragging;
+}
+
+/**
+ * @brief Draws a "Pick..." button that opens a modal showing inSprite's texture, where dragging selects its
+ *        source rect: snapped to a cell grid by default, or free-form. Returns true when Apply wrote a rect.
+ */
+bool DrawSourceRectPicker( Sprite& inSprite, bool inDisabled ) noexcept
+{
+    static RectPickerState s;
+    constexpr char const* kPopup = "Pick Source Rect";
+
+    ImGui::BeginDisabled( inDisabled || !inSprite.m_Texture );
+    if ( ImGui::Button( "Pick..." ) )
+    {
+        s.m_HasRect = inSprite.m_SourceRect.has_value();
+        if ( s.m_HasRect )
+        {
+            s.m_Rect = *inSprite.m_SourceRect;
+            s.m_CellW = std::max( 1, static_cast<int>( s.m_Rect.m_Width ) );
+            s.m_CellH = std::max( 1, static_cast<int>( s.m_Rect.m_Height ) );
+        }
+        ImGui::OpenPopup( kPopup );
+    }
+    ImGui::EndDisabled();
+
+    bool applied = false;
+    if ( !ImGui::BeginPopupModal( kPopup, nullptr, ImGuiWindowFlags_AlwaysAutoResize ) ) return false;
+
+    if ( !inSprite.m_Texture )
+    {
+        ImGui::TextDisabled( "(texture unavailable)" );
+        if ( ImGui::Button( "Close" ) ) ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+        return false;
+    }
+
+    bool released = false;
+    DrawRectCanvas( *inSprite.m_Texture, s, released, []( ImDrawList*, ImVec2, float ) noexcept {} );
 
     if ( ImGui::Button( "Cancel" ) ) ImGui::CloseCurrentPopup();
     ImGui::SameLine();
@@ -839,6 +861,232 @@ bool DrawInspector( UIProgressBar& inBar ) noexcept
     return changed;
 }
 
+std::vector<std::string> const* g_StateKnownTextures = nullptr; // set by the UIStateAppearance inspector for DrawStateLook
+
+// "Pick Crops..." modal: the sheet once, a list of the widget's states beside it. Dragging assigns the
+// rect to the selected state (replacing a texture-path swap) and, if Auto-advance is on, moves to the
+// next state. Returns true when a state lost its texture path (needs ResolveAssets); crop edits set ioFieldChanged.
+bool DrawStateCropPicker( UIStateAppearance& ioAppearance, asge::video::ITexture* inTexture, bool inChecked, bool& ioFieldChanged ) noexcept
+{
+    static RectPickerState s;
+    static int selected = 0;
+    static bool autoAdvance = true;
+    constexpr char const* kPopup = "Pick State Crops";
+    static char const* const kStates[]{ "Normal", "Hover", "Pressed", "Disabled" };
+    int const count = inChecked ? 8 : 4;
+    auto const lookAt = [&]( int i ) noexcept -> std::optional<UIStateLook>&
+    { return i < 4 ? ioAppearance.m_Looks[static_cast<std::size_t>( i )] : ioAppearance.m_CheckedLooks[static_cast<std::size_t>( i - 4 )]; };
+    auto const select = [&]( int i ) noexcept
+    {
+        selected = i;
+        auto const& look = lookAt( i );
+        s.m_HasRect = look && look->m_SourceRect;
+        if ( s.m_HasRect )
+        {
+            s.m_Rect = *look->m_SourceRect;
+            s.m_CellW = std::max( 1, static_cast<int>( s.m_Rect.m_Width ) );
+            s.m_CellH = std::max( 1, static_cast<int>( s.m_Rect.m_Height ) );
+        }
+    };
+
+    ImGui::BeginDisabled( !inTexture );
+    if ( ImGui::Button( "Pick Crops..." ) ) { select( 0 ); ImGui::OpenPopup( kPopup ); }
+    ImGui::EndDisabled();
+    if ( !inTexture ) { ImGui::SameLine(); ImGui::TextDisabled( "(needs a Sprite with a texture)" ); }
+
+    if ( !ImGui::BeginPopupModal( kPopup, nullptr, ImGuiWindowFlags_AlwaysAutoResize ) ) return false;
+    if ( !inTexture || selected >= count )
+    {
+        if ( ImGui::Button( "Close" ) ) ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+        return false;
+    }
+
+    bool pathChanged = false;
+    auto const stateName = [&]( int i ) noexcept
+    {
+        char buf[32];
+        std::snprintf( buf, sizeof(buf), "%s%s", i < 4 ? "" : "Checked ", kStates[i % 4] );
+        return std::string( buf );
+    };
+
+    ImGui::BeginGroup();
+    for ( int i = 0; i < count; ++i )
+    {
+        auto const& look = lookAt( i );
+        char row[96];
+        if ( look && look->m_SourceRect )
+            std::snprintf( row, sizeof(row), "%s  [%.0f,%.0f %.0fx%.0f]", stateName( i ).c_str(),
+                look->m_SourceRect->m_X, look->m_SourceRect->m_Y, look->m_SourceRect->m_Width, look->m_SourceRect->m_Height );
+        else std::snprintf( row, sizeof(row), "%s  (base)", stateName( i ).c_str() );
+        ImGui::PushID( i );
+        if ( ImGui::Selectable( row, selected == i, 0, ImVec2( 220.0f, 0.0f ) ) ) select( i );
+        ImGui::PopID();
+    }
+    ImGui::Checkbox( "Auto-advance", &autoAdvance );
+    if ( ImGui::Button( "Clear crop" ) )
+    {
+        if ( auto& look = lookAt( selected ) ) look->m_SourceRect.reset();
+        s.m_HasRect = false;
+        ioFieldChanged = true;
+    }
+    if ( ImGui::Button( "Done" ) ) ImGui::CloseCurrentPopup();
+    ImGui::EndGroup();
+    ImGui::SameLine();
+
+    bool released = false;
+    bool const dragging = DrawRectCanvas( *inTexture, s, released,
+        [&]( ImDrawList* inDraw, ImVec2 inPos, float inScale ) noexcept
+        {
+            for ( int i = 0; i < count; ++i )
+            {
+                auto const& look = lookAt( i );
+                if ( i == selected || !look || !look->m_SourceRect ) continue;
+                auto const& r = *look->m_SourceRect;
+                ImVec2 const p0( inPos.x + r.m_X * inScale, inPos.y + r.m_Y * inScale );
+                inDraw->AddRect( p0, ImVec2( p0.x + r.m_Width * inScale, p0.y + r.m_Height * inScale ), IM_COL32( 80, 200, 255, 255 ) );
+                inDraw->AddText( ImVec2( p0.x + 2.0f, p0.y + 1.0f ), IM_COL32( 80, 200, 255, 255 ), stateName( i ).c_str() );
+            }
+        } );
+    if ( dragging )
+    {
+        auto& look = lookAt( selected );
+        if ( !look ) look.emplace();
+        if ( !look->m_VirtualPath.empty() )
+        {
+            look->m_VirtualPath.clear();
+            look->m_Texture = nullptr;
+            look->m_ResolvedPath.clear();
+            pathChanged = true;
+        }
+        look->m_SourceRect = s.m_Rect;
+        ioFieldChanged = true;
+    }
+    if ( released && autoAdvance && selected + 1 < count ) select( selected + 1 );
+
+    ImGui::EndPopup();
+    return pathChanged;
+}
+
+// One state's override: none (falls back to the base look), or any mix of a texture
+// path / crop (one or the other), tint, text color and text offset. Returns true when
+// the texture path changed (needs ResolveAssets); other edits go to ioFieldChanged.
+bool DrawStateLook( std::optional<UIStateLook>& ioLook, Sprite const* inSprite, bool& ioFieldChanged ) noexcept
+{
+    bool pathChanged = false;
+    bool has = ioLook.has_value();
+    if ( ImGui::Checkbox( "Override", &has ) )
+    {
+        ioLook = has ? std::optional<UIStateLook>{ UIStateLook{} } : std::nullopt;
+        pathChanged = true; // dropping/adding a texture swap must re-resolve
+        ioFieldChanged = true;
+    }
+    if ( !ioLook ) return pathChanged;
+    auto& look = *ioLook;
+
+    static char const* const kModes[]{ "Base", "Texture path", "Source rect (crop)" };
+    int mode = !look.m_VirtualPath.empty() ? 1 : look.m_SourceRect ? 2 : 0;
+    if ( ImGui::Combo( "Sprite", &mode, kModes, 3 ) )
+    {
+        look.m_VirtualPath.clear();
+        look.m_Texture = nullptr;
+        look.m_ResolvedPath.clear();
+        look.m_SourceRect.reset();
+        if ( mode == 2 )
+        {
+            auto const size = ( inSprite && inSprite->m_Texture ) ? inSprite->m_Texture->Size() : asge::math::Int2{ 0, 0 };
+            look.m_SourceRect = asge::math::Rect{ 0.0f, 0.0f, static_cast<float>( size.x() ), static_cast<float>( size.y() ) };
+        }
+        pathChanged = true;
+        ioFieldChanged = true;
+    }
+    if ( mode == 1 && DrawAssetPathCombo( "Texture", look.m_VirtualPath, *g_StateKnownTextures ) )
+    {
+        look.m_Texture = nullptr;
+        look.m_ResolvedPath.clear();
+        pathChanged = true;
+        ioFieldChanged = true;
+    }
+    if ( mode == 2 && look.m_SourceRect )
+    {
+        ioFieldChanged |= ImGui::DragFloat2( "Source XY", &look.m_SourceRect->m_X, 1.0f, 0.0f, 0.0f, "%.0f" );
+        ioFieldChanged |= ImGui::DragFloat2( "Source WH", &look.m_SourceRect->m_Width, 1.0f, 0.0f, 0.0f, "%.0f" );
+    }
+
+    bool tint = look.m_Tint.has_value();
+    if ( ImGui::Checkbox( "Tint##on", &tint ) ) { look.m_Tint = tint ? std::optional<asge::graphics::RGBA_Color>{ asge::graphics::RGBA_Color{ 255, 255, 255, 255 } } : std::nullopt; ioFieldChanged = true; }
+    if ( look.m_Tint ) { ImGui::SameLine(); ioFieldChanged |= DrawColorField( "##tint", *look.m_Tint ); }
+
+    bool text = look.m_TextColor.has_value();
+    if ( ImGui::Checkbox( "Text Color##on", &text ) ) { look.m_TextColor = text ? std::optional<asge::graphics::RGBA_Color>{ asge::graphics::RGBA_Color{ 255, 255, 255, 255 } } : std::nullopt; ioFieldChanged = true; }
+    if ( look.m_TextColor ) { ImGui::SameLine(); ioFieldChanged |= DrawColorField( "##textcolor", *look.m_TextColor ); }
+
+    float offset[2]{ look.m_TextOffset.x(), look.m_TextOffset.y() };
+    if ( ImGui::DragFloat2( "Text Offset", offset, 0.5f ) ) { look.m_TextOffset = { offset[0], offset[1] }; ioFieldChanged = true; }
+    return pathChanged;
+}
+
+// Per-state looks of a button/checkbox (see components::UIStateAppearance). "Preview" shows a
+// state on the entity in the viewport without play mode; it is runtime-only, undone before every
+// save (ClearUIStatePreviews) and reapplied each frame so look edits show live.
+// Returns true when a texture path changed; other edits set outFieldChanged.
+bool DrawInspector( UIStateAppearance& inAppearance, asge::ecs::Registry& inRegistry, asge::ecs::Entity inEntity,
+                    std::vector<std::string> const& inKnownTextures, bool& outFieldChanged ) noexcept
+{
+    namespace sys = asge::game::systems;
+    bool pathChanged = false;
+    auto const sprite = inRegistry.GetComponent<Sprite>( inEntity );
+    Sprite const* spritePtr = sprite ? &sprite.Value().get() : nullptr;
+    auto const checkbox = inRegistry.GetComponent<UICheckbox>( inEntity );
+    bool const supported = inRegistry.HasComponent<Interactable>( inEntity )
+        && ( checkbox || inRegistry.HasComponent<UIButton>( inEntity ) );
+    if ( !supported ) ImGui::TextDisabled( "Needs a button or checkbox with an Interactable." );
+    if ( !spritePtr ) ImGui::TextDisabled( "No Sprite: only text color/offset apply." );
+
+    static char const* const kPreview[]{ "Off", "Normal", "Hover", "Pressed", "Disabled" };
+    int preview = inAppearance.m_Applied ? static_cast<int>( *inAppearance.m_Applied ) + 1 : 0;
+    if ( ImGui::Combo( "Preview", &preview, kPreview, 5 ) )
+    {
+        sys::PreviewUIState( inRegistry, inEntity,
+            preview == 0 ? std::nullopt : std::optional<UIState>( static_cast<UIState>( preview - 1 ) ) );
+    }
+    else if ( inAppearance.m_Applied ) sys::PreviewUIState( inRegistry, inEntity, inAppearance.m_Applied ); // live refresh
+    if ( inAppearance.m_Applied ) ImGui::TextDisabled( "Previewing: Sprite/Label show this state, set Off to edit the base." );
+
+    pathChanged |= DrawStateCropPicker( inAppearance,
+        inAppearance.m_Applied ? inAppearance.m_BaseTexture : ( spritePtr ? spritePtr->m_Texture : nullptr ),
+        static_cast<bool>( checkbox ), outFieldChanged );
+
+    g_StateKnownTextures = &inKnownTextures;
+    static char const* const kStates[]{ "Normal", "Hover", "Pressed", "Disabled" };
+    auto drawLooks = [&]( std::array<std::optional<UIStateLook>, 4>& inLooks, char const* inPrefix ) noexcept
+    {
+        for ( std::size_t i = 0; i < 4; ++i )
+        {
+            char label[32];
+            std::snprintf( label, sizeof(label), "%s%s", inPrefix, kStates[i] );
+            ImGui::PushID( label );
+            if ( ImGui::TreeNode( label ) )
+            {
+                pathChanged |= DrawStateLook( inLooks[i], spritePtr, outFieldChanged );
+                ImGui::TreePop();
+            }
+            ImGui::PopID();
+        }
+    };
+    drawLooks( inAppearance.m_Looks, "" );
+    if ( checkbox ) drawLooks( inAppearance.m_CheckedLooks, "Checked " );
+
+    if ( inRegistry.HasComponent<Animator>( inEntity ) )
+    {
+        bool crops = false;
+        for ( auto const* looks : { &inAppearance.m_Looks, &inAppearance.m_CheckedLooks } )
+            for ( auto const& l : *looks ) crops |= l && l->m_SourceRect;
+        if ( crops ) ImGui::TextColored( ImVec4( 1.0f, 0.75f, 0.2f, 1.0f ), "Crop states are ignored while the Animator drives the crop." );
+    }
+    return pathChanged;
+}
+
 // Switching the layout type replaces m_Layout's whole variant alternative
 // (rows/cols reset to that type's defaults); Grid/VStack/HStack then expose
 // their own row/column counts. The panel lays out its Hierarchy children (see
@@ -1004,6 +1252,7 @@ ComponentEntry const kComponentEntries[]{
     MakeComponentEntry<Path>( "Path" ),
     MakeComponentEntry<PathFollow>( "PathFollow" ),
     MakeComponentEntry<UILayoutItem>( "UILayoutItem" ),
+    MakeComponentEntry<UIStateAppearance>( "UIStateAppearance" ),
 };
 
 // Linear scan over kComponentEntries by name -- only ever called once per
@@ -1856,6 +2105,10 @@ InspectorResult DrawInspectorPanel(
     fieldChanged |= uiProgressBarChanged;
     bool const uiPanelChanged = DrawSection<UIPanel>( inRegistry, inSelected, "UIPanel" );
     fieldChanged |= uiPanelChanged;
+    bool uiStateFieldChanged = false;
+    bool const uiStateChanged = DrawSection<UIStateAppearance>(
+        inRegistry, inSelected, "UIStateAppearance", inRegistry, inSelected, inKnownTextures, uiStateFieldChanged );
+    componentsChanged |= uiStateChanged; fieldChanged |= uiStateChanged || uiStateFieldChanged;
     bool const uiLayoutItemChanged = DrawSection<UILayoutItem>( inRegistry, inSelected, "UILayoutItem" );
     fieldChanged |= uiLayoutItemChanged;
 
