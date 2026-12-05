@@ -4,9 +4,9 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>UI components · ASGE</title>
-<meta name="description" content="UIRect, Interactable, UIButton, UILabel, UICheckbox, UISlider, UIProgressBar, UIPanel, UILayoutItem, UIDebugOverlay."/>
+<meta name="description" content="UIRect, Interactable, UIButton, UILabel, UICheckbox, UISlider, UIProgressBar, UIPanel, UIStateAppearance, UILayoutItem, UIDebugOverlay."/>
 <meta property="og:title" content="UI components · ASGE"/>
-<meta property="og:description" content="UIRect, Interactable, UIButton, UILabel, UICheckbox, UISlider, UIProgressBar, UIPanel, UILayoutItem, UIDebugOverlay."/>
+<meta property="og:description" content="UIRect, Interactable, UIButton, UILabel, UICheckbox, UISlider, UIProgressBar, UIPanel, UIStateAppearance, UILayoutItem, UIDebugOverlay."/>
 <link rel="icon" type="image/svg+xml" href="../../assets/img/favicon.svg"/>
 <link rel="stylesheet" href="../../assets/css/style.css"/>
 
@@ -63,7 +63,7 @@
 <table><tr><th>Field</th><th>Default</th><th>Meaning</th></tr><tr><td><code>m_Enabled</code></td><td>true</td><td>False opts the widget out of hit-testing (greyed out).</td></tr><tr><td><code>m_Hovered / m_Held / m_Clicked</code></td><td>false</td><td>Runtime state. Not saved.</td></tr></table>
 
 <h2 id="uibutton">UIButton</h2>
-<p>A clickable button that changes colour with hover and press.</p>
+<p>A clickable button that changes colour with hover and press. Add a <code>UIStateAppearance</code> to give each state its own sprite instead.</p>
 <p>TOML table: <code>[UIButton]</code> &middot; Used by: UIInteractionSystem, RenderSystem &middot; Source: <a href="https://github.com/lmriccardo/a-simple-game-engine/blob/main/src/ASGE/Game/Components/UI/UIButton.hpp" target="_blank" rel="noopener"><code>Game/Components/UI/UIButton.hpp</code></a></p>
 <table><tr><th>Field</th><th>Default</th><th>Meaning</th></tr><tr><td><code>m_Colors</code></td><td>light button palette</td><td>Normal, hover and pressed fill colours.</td></tr><tr><td><code>m_OnClick</code></td><td>signal</td><td>Fired by UIInteractionSystem on click.</td></tr></table>
 
@@ -73,7 +73,7 @@
 <table><tr><th>Field</th><th>Default</th><th>Meaning</th></tr><tr><td><code>m_Text</code></td><td>"Placeholder"</td><td>The string.</td></tr><tr><td><code>m_FontPath</code></td><td>empty</td><td>VFS path of the font.</td></tr><tr><td><code>m_FontPixelHeight</code></td><td>16</td><td>Font size in pixels.</td></tr><tr><td><code>m_Color</code></td><td>black</td><td>Text colour.</td></tr><tr><td><code>m_Align / m_VerticalAlign</code></td><td>Left / Center</td><td>Horizontal (<code>Left</code>, <code>Center</code>, <code>Right</code>) and vertical (<code>Top</code>, <code>Center</code>, <code>Bottom</code>) alignment.</td></tr><tr><td><code>m_AutoSize</code></td><td>true</td><td>Fit the rect to the text.</td></tr><tr><td><code>m_WordWrap</code></td><td>false</td><td>Wrap to the rect's width; needs AutoSize off.</td></tr></table>
 
 <h2 id="uicheckbox">UICheckbox</h2>
-<p>A toggle box.</p>
+<p>A toggle box. Add a <code>UIStateAppearance</code> to give the box (and its checked look) sprites.</p>
 <p>TOML table: <code>[UICheckbox]</code> &middot; Used by: UIInteractionSystem, RenderSystem &middot; Source: <a href="https://github.com/lmriccardo/a-simple-game-engine/blob/main/src/ASGE/Game/Components/UI/UICheckbox.hpp" target="_blank" rel="noopener"><code>Game/Components/UI/UICheckbox.hpp</code></a></p>
 <table><tr><th>Field</th><th>Default</th><th>Meaning</th></tr><tr><td><code>m_BoxColors</code></td><td>light button palette</td><td>Box fill colours by state.</td></tr><tr><td><code>m_CheckColor</code></td><td>black</td><td>Colour of the check mark.</td></tr><tr><td><code>m_Checked</code></td><td>false</td><td>Current state.</td></tr><tr><td><code>m_OnToggled</code></td><td>signal&lt;bool&gt;</td><td>Fires with the new state.</td></tr></table>
 
@@ -90,7 +90,12 @@
 <h2 id="uipanel">UIPanel</h2>
 <p>A container that draws a background and lays out its children (the entities under it in the Hierarchy).</p>
 <p>TOML table: <code>[UIPanel]</code> &middot; Used by: UILayoutSystem, RenderSystem &middot; Source: <a href="https://github.com/lmriccardo/a-simple-game-engine/blob/main/src/ASGE/Game/Components/UI/UIPanel.hpp" target="_blank" rel="noopener"><code>Game/Components/UI/UIPanel.hpp</code></a></p>
-<table><tr><th>Field</th><th>Default</th><th>Meaning</th></tr><tr><td><code>m_Layout</code></td><td>Absolute</td><td><code>Absolute</code> (children keep their position), <code>Grid</code> (rows, cols), <code>VStack</code> (rows) or <code>HStack</code> (cols).</td></tr><tr><td><code>m_Background</code></td><td>shadow black</td><td>Fill colour.</td></tr><tr><td><code>m_Border / m_BorderColor</code></td><td>true / light gray</td><td>Draw a border, and its colour.</td></tr><tr><td><code>m_Padding / m_Margin / m_Spacing</code></td><td>(0, 0)</td><td>Inner padding, outer margin and gap between children.</td></tr></table>
+<table><tr><th>Field</th><th>Default</th><th>Meaning</th></tr><tr><td><code>m_Layout</code></td><td>Absolute</td><td><code>Absolute</code> (children keep their position), <code>Grid</code> (rows, cols), <code>VStack</code> (rows) or <code>HStack</code> (cols).</td></tr><tr><td><code>m_Background</code></td><td>shadow black</td><td>Fill colour.</td></tr><tr><td><code>m_Border / m_BorderColor</code></td><td>true / light gray</td><td>Draw a border, and its colour.</td></tr><tr><td><code>m_Padding / m_Margin</code></td><td>0 on every side</td><td>Inner padding and outer margin, each an <code>Insets</code> (left, right, top, bottom). A panel's own Sprite is drawn inside its margin. Older scenes with a single X/Y pair load into both sides.</td></tr><tr><td><code>m_Spacing</code></td><td>(0, 0)</td><td>Gap between children.</td></tr></table>
+
+<h2 id="uistateappearance">UIStateAppearance</h2>
+<p>Per-state look of a button or checkbox that has a Sprite: <code>UIStateSystem</code> derives the state each frame from the <code>Interactable</code> (disabled, pressed, hover, else normal) and applies that state's look on top of the base look. A state with no entry shows the base look. A checkbox also has looks for while it is checked, falling back to the checked Normal look. Crops are ignored while an <code>Animator</code> owns the sprite's source rect.</p>
+<p>TOML table: <code>[UIStateAppearance]</code> &middot; Used by: UIStateSystem, asset::Resolver&lt;UIStateAppearance&gt; &middot; Source: <a href="https://github.com/lmriccardo/a-simple-game-engine/blob/main/src/ASGE/Game/Components/UI/UIStateAppearance.hpp" target="_blank" rel="noopener"><code>Game/Components/UI/UIStateAppearance.hpp</code></a></p>
+<table><tr><th>Field</th><th>Default</th><th>Meaning</th></tr><tr><td><code>m_Looks</code></td><td>none</td><td>Optional look per state: Normal, Hover, Pressed, Disabled. Saved as <code>[UIStateAppearance.Hover]</code> and so on.</td></tr><tr><td><code>m_CheckedLooks</code></td><td>none</td><td>Same four states, used while a <code>UICheckbox</code> is checked. Saved as <code>[UIStateAppearance.CheckedHover]</code> and so on.</td></tr><tr><td><code>look: m_VirtualPath</code></td><td>empty</td><td>Texture for the state (separate file per state); empty keeps the base texture.</td></tr><tr><td><code>look: m_SourceRect</code></td><td>none</td><td>Crop for the state (all states in one sheet); use this or a path, not both.</td></tr><tr><td><code>look: m_Tint / m_TextColor</code></td><td>none</td><td>Sprite tint and label colour for the state.</td></tr><tr><td><code>look: m_TextOffset</code></td><td>(0, 0)</td><td>Label shift in pixels, e.g. one pixel down while pressed.</td></tr><tr><td><code>m_Applied, base snapshot, m_TextOffset</code></td><td>runtime</td><td>The state last applied and the look captured before any override. Not saved.</td></tr></table>
 
 <h2 id="uilayoutitem">UILayoutItem</h2>
 <p>Optional, on a child of a panel: how it uses its layout slot.</p>
@@ -102,7 +107,7 @@
 <p>TOML table: (never saved) &middot; Used by: UIDebugOverlaySystem &middot; Source: <a href="https://github.com/lmriccardo/a-simple-game-engine/blob/main/src/ASGE/Game/Components/UI/UIDebugOverlay.hpp" target="_blank" rel="noopener"><code>Game/Components/UI/UIDebugOverlay.hpp</code></a></p>
 <table><tr><th>Field</th><th>Default</th><th>Meaning</th></tr><tr><td><code>m_RefreshInterval</code></td><td>0.25</td><td>Seconds between text updates; also the FPS window.</td></tr><tr><td><code>m_Accumulated / m_Frames / m_MinDelta / m_MaxDelta</code></td><td>runtime</td><td>Counters for the current window.</td></tr></table>
 </article>
-<aside class="toc-wrap"><nav class="toc" aria-label="On this page"><h4>On this page</h4><ul><li class="l2"><a href="#uirect">UIRect</a></li><li class="l2"><a href="#interactable">Interactable</a></li><li class="l2"><a href="#uibutton">UIButton</a></li><li class="l2"><a href="#uilabel">UILabel</a></li><li class="l2"><a href="#uicheckbox">UICheckbox</a></li><li class="l2"><a href="#uislider">UISlider</a></li><li class="l2"><a href="#uiprogressbar">UIProgressBar</a></li><li class="l2"><a href="#uipanel">UIPanel</a></li><li class="l2"><a href="#uilayoutitem">UILayoutItem</a></li><li class="l2"><a href="#uidebugoverlay">UIDebugOverlay</a></li></ul></nav></aside>
+<aside class="toc-wrap"><nav class="toc" aria-label="On this page"><h4>On this page</h4><ul><li class="l2"><a href="#uirect">UIRect</a></li><li class="l2"><a href="#interactable">Interactable</a></li><li class="l2"><a href="#uibutton">UIButton</a></li><li class="l2"><a href="#uilabel">UILabel</a></li><li class="l2"><a href="#uicheckbox">UICheckbox</a></li><li class="l2"><a href="#uislider">UISlider</a></li><li class="l2"><a href="#uiprogressbar">UIProgressBar</a></li><li class="l2"><a href="#uipanel">UIPanel</a></li><li class="l2"><a href="#uistateappearance">UIStateAppearance</a></li><li class="l2"><a href="#uilayoutitem">UILayoutItem</a></li><li class="l2"><a href="#uidebugoverlay">UIDebugOverlay</a></li></ul></nav></aside>
 </div>
 </main>
 <footer class="site-footer">
