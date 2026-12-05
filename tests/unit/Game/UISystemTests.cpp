@@ -470,7 +470,7 @@ TEST(UIInteractionSystemTest, ReleaseWhileHeldButNoLongerHovered_DoesNotToggleCh
 // ─── UILayoutSystem ──────────────────────────────────────────────────────────
 
 /** @brief Creates a 200x100 panel at the origin with inLayout and inPadding. */
-Entity AddPanel( Registry& inRegistry, LayoutSpec inLayout, asge::math::Float2 inPadding = {} )
+Entity AddPanel( Registry& inRegistry, LayoutSpec inLayout, asge::game::components::Insets inPadding = {} )
 {
     auto entity = inRegistry.CreateEntity();
     EXPECT_TRUE(entity.IsOk());
@@ -700,6 +700,21 @@ TEST(UILayoutSystemTest, ChildWithLocalScale_GetsPreScaleRectSoItStillFillsTheSl
 
     EXPECT_FLOAT_EQ( RectOf(registry, child).m_Size.x(), 100.0f ); // 100 * 2 = 200
     EXPECT_FLOAT_EQ( RectOf(registry, child).m_Size.y(), 25.0f );  // 25 * 4 = 100
+}
+
+TEST(UILayoutSystemTest, AsymmetricPaddingAndMargin_InsetEachSideSeparately)
+{
+    Registry registry;
+    auto const panel = AddPanel( registry, LayoutHStack{ .m_Cols = 1 }, asge::game::components::Insets{ 10.0f, 20.0f, 4.0f, 6.0f } );
+    registry.GetComponent<UIPanel>( panel ).Value().get().m_Margin = asge::game::components::Insets{ 5.0f, 0.0f, 0.0f, 0.0f };
+    auto const child = AddSizedChildTo( registry, panel );
+
+    asge::game::systems::UILayoutSystem( registry );
+
+    EXPECT_FLOAT_EQ( TransformOf(registry, child).m_LocalCoordinates.x(), 15.0f ); // margin left + padding left
+    EXPECT_FLOAT_EQ( TransformOf(registry, child).m_LocalCoordinates.y(), 4.0f );  // padding top
+    EXPECT_FLOAT_EQ( RectOf(registry, child).m_Size.x(), 165.0f );                 // 200 - (5+10) - 20
+    EXPECT_FLOAT_EQ( RectOf(registry, child).m_Size.y(), 90.0f );                  // 100 - 4 - 6
 }
 
 TEST(UILayoutSystemTest, SpriteChild_IsStretchedToItsSlotLikeAnyOtherWidget)

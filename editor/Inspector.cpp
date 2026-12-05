@@ -827,16 +827,58 @@ bool DrawInspector( UIPanel& inPanel ) noexcept
     if ( ImGui::Checkbox( "Border", &inPanel.m_Border ) ) changed = true;
     if ( inPanel.m_Border && DrawColorField( "Border Color", inPanel.m_BorderColor ) ) changed = true;
 
-    auto const drawFloat2 = [&]( char const* inLabel, asge::math::Float2& ioValue ) noexcept
+    // "Per side" state lives in ImGui's storage; with no entry yet it starts ticked only if the values differ
+    auto const perSideState = [&]( char const* inKey, bool inDiffer ) noexcept
     {
-        float v[2]{ ioValue.x(), ioValue.y() };
-        if ( !ImGui::DragFloat2( inLabel, v, 0.5f, 0.0f, 4096.0f ) ) return;
-        ioValue = { v[0], v[1] };
-        changed = true;
+        auto* storage = ImGui::GetStateStorage();
+        ImGuiID const id = ImGui::GetID( inKey );
+        int const stored = storage->GetInt( id, -1 );
+        bool perSide = stored < 0 ? inDiffer : stored != 0;
+        bool const toggled = ImGui::Checkbox( inKey, &perSide );
+        if ( toggled ) storage->SetInt( id, perSide ? 1 : 0 );
+        return std::pair{ perSide, toggled };
     };
-    drawFloat2( "Margin", inPanel.m_Margin );
-    drawFloat2( "Padding", inPanel.m_Padding );
-    drawFloat2( "Spacing", inPanel.m_Spacing );
+    auto const drawInsets = [&]( char const* inLabel, Insets& ioValue ) noexcept
+    {
+        ImGui::PushID( inLabel );
+        bool const differ = ioValue.m_Left != ioValue.m_Right || ioValue.m_Top != ioValue.m_Bottom || ioValue.m_Left != ioValue.m_Top;
+        auto const [perSide, toggled] = perSideState( "Per side", differ );
+        if ( toggled && !perSide ) { ioValue = Insets{ ioValue.m_Left, ioValue.m_Left }; changed = true; } // collapse to Left
+        if ( perSide )
+        {
+            float h[2]{ ioValue.m_Left, ioValue.m_Right }, v[2]{ ioValue.m_Top, ioValue.m_Bottom };
+            bool const hc = ImGui::DragFloat2( "Left/Right", h, 0.5f, 0.0f, 4096.0f );
+            bool const vc = ImGui::DragFloat2( "Top/Bottom", v, 0.5f, 0.0f, 4096.0f );
+            if ( hc || vc ) { ioValue = Insets{ h[0], h[1], v[0], v[1] }; changed = true; }
+        }
+        else
+        {
+            float all = ioValue.m_Left;
+            if ( ImGui::DragFloat( inLabel, &all, 0.5f, 0.0f, 4096.0f ) ) { ioValue = Insets{ all, all }; changed = true; }
+        }
+        ImGui::PopID();
+    };
+    ImGui::TextUnformatted( "Margin" );
+    drawInsets( "Margin", inPanel.m_Margin );
+    ImGui::TextUnformatted( "Padding" );
+    drawInsets( "Padding", inPanel.m_Padding );
+
+    {
+        ImGui::PushID( "Spacing" );
+        auto const [perAxis, toggled] = perSideState( "Per axis", inPanel.m_Spacing.x() != inPanel.m_Spacing.y() );
+        if ( toggled && !perAxis ) { inPanel.m_Spacing = { inPanel.m_Spacing.x(), inPanel.m_Spacing.x() }; changed = true; }
+        if ( perAxis )
+        {
+            float v[2]{ inPanel.m_Spacing.x(), inPanel.m_Spacing.y() };
+            if ( ImGui::DragFloat2( "Spacing", v, 0.5f, 0.0f, 4096.0f ) ) { inPanel.m_Spacing = { v[0], v[1] }; changed = true; }
+        }
+        else
+        {
+            float s = inPanel.m_Spacing.x();
+            if ( ImGui::DragFloat( "Spacing", &s, 0.5f, 0.0f, 4096.0f ) ) { inPanel.m_Spacing = { s, s }; changed = true; }
+        }
+        ImGui::PopID();
+    }
 
     static char const* const kLayoutNames[]{ "Absolute", "Grid", "VStack", "HStack" };
     int layout = static_cast<int>( GetPanelLayout( inPanel ) );

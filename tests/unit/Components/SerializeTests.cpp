@@ -1196,8 +1196,8 @@ TEST(UIPanelSerializerTest, ToToml_WritesColorsPaddingMarginBorderAndLayoutUnder
     EXPECT_NE(dump.find("[UIPanel]"), std::string::npos);
     EXPECT_NE(dump.find("m_Background"), std::string::npos);
     EXPECT_NE(dump.find("m_BorderColor"), std::string::npos);
-    EXPECT_NE(dump.find("m_PaddingX = 1.0"), std::string::npos);
-    EXPECT_NE(dump.find("m_MarginY = 4.0"), std::string::npos);
+    EXPECT_NE(dump.find("m_PaddingLeft = 1.0"), std::string::npos);
+    EXPECT_NE(dump.find("m_MarginBottom = 4.0"), std::string::npos);
     EXPECT_NE(dump.find("m_Border = false"), std::string::npos);
     EXPECT_NE(dump.find("m_LayoutType = \"Grid\""), std::string::npos);
 }
@@ -1222,11 +1222,46 @@ TEST(UIPanelSerializerTest, RoundTrips_ColorsPaddingMarginAndBorder)
     EXPECT_EQ(restored.m_BorderColor.g, 6);
     EXPECT_EQ(restored.m_BorderColor.b, 7);
     EXPECT_EQ(restored.m_BorderColor.a, 8);
-    EXPECT_FLOAT_EQ(restored.m_Padding.x(), 1.5f);
-    EXPECT_FLOAT_EQ(restored.m_Padding.y(), 2.5f);
-    EXPECT_FLOAT_EQ(restored.m_Margin.x(), 3.5f);
-    EXPECT_FLOAT_EQ(restored.m_Margin.y(), 4.5f);
+    EXPECT_FLOAT_EQ(restored.m_Padding.m_Left, 1.5f);
+    EXPECT_FLOAT_EQ(restored.m_Padding.m_Right, 1.5f);
+    EXPECT_FLOAT_EQ(restored.m_Padding.m_Top, 2.5f);
+    EXPECT_FLOAT_EQ(restored.m_Padding.m_Bottom, 2.5f);
+    EXPECT_FLOAT_EQ(restored.m_Margin.m_Left, 3.5f);
+    EXPECT_FLOAT_EQ(restored.m_Margin.m_Bottom, 4.5f);
     EXPECT_FALSE(restored.m_Border);
+}
+
+TEST(UIPanelSerializerTest, RoundTrips_PerSideInsets)
+{
+    TOMLBuilder builder;
+    UIPanel original{};
+    original.m_Padding = asge::game::components::Insets{ 1.0f, 2.0f, 3.0f, 4.0f };
+    original.m_Margin = asge::game::components::Insets{ 5.0f, 6.0f, 7.0f, 8.0f };
+    Serializer<UIPanel>::ToToml( original, builder, asge::game::scene::SaveContext{} );
+
+    UIPanel const restored = Serializer<UIPanel>::FromToml( builder, asge::game::scene::LoadContext{} );
+    EXPECT_FLOAT_EQ(restored.m_Padding.m_Left, 1.0f);
+    EXPECT_FLOAT_EQ(restored.m_Padding.m_Right, 2.0f);
+    EXPECT_FLOAT_EQ(restored.m_Padding.m_Top, 3.0f);
+    EXPECT_FLOAT_EQ(restored.m_Padding.m_Bottom, 4.0f);
+    EXPECT_FLOAT_EQ(restored.m_Margin.m_Left, 5.0f);
+    EXPECT_FLOAT_EQ(restored.m_Margin.m_Right, 6.0f);
+    EXPECT_FLOAT_EQ(restored.m_Margin.m_Top, 7.0f);
+    EXPECT_FLOAT_EQ(restored.m_Margin.m_Bottom, 8.0f);
+}
+
+TEST(UIPanelSerializerTest, FromToml_LegacyXYInsetsFillBothSidesOfTheAxis)
+{
+    TOMLBuilder builder;
+    builder.Table("UIPanel").Set("m_PaddingX", 3.0f).Set("m_PaddingY", 4.0f).Set("m_MarginX", 5.0f);
+
+    UIPanel const restored = Serializer<UIPanel>::FromToml( builder, asge::game::scene::LoadContext{} );
+    EXPECT_FLOAT_EQ(restored.m_Padding.m_Left, 3.0f);
+    EXPECT_FLOAT_EQ(restored.m_Padding.m_Right, 3.0f);
+    EXPECT_FLOAT_EQ(restored.m_Padding.m_Top, 4.0f);
+    EXPECT_FLOAT_EQ(restored.m_Padding.m_Bottom, 4.0f);
+    EXPECT_FLOAT_EQ(restored.m_Margin.m_Right, 5.0f);
+    EXPECT_FLOAT_EQ(restored.m_Margin.m_Top, 0.0f);
 }
 
 TEST(UIPanelSerializerTest, FromToml_ParsedTransparentBackgroundStaysTransparent)
@@ -1313,8 +1348,8 @@ TEST(UIPanelSerializerTest, FromToml_MissingKeysFallBackToStructDefaults)
     UIPanel const defaults{};
     EXPECT_EQ(restored.m_Background.r, defaults.m_Background.r);
     EXPECT_EQ(restored.m_BorderColor.r, defaults.m_BorderColor.r);
-    EXPECT_FLOAT_EQ(restored.m_Padding.x(), defaults.m_Padding.x());
-    EXPECT_FLOAT_EQ(restored.m_Margin.x(), defaults.m_Margin.x());
+    EXPECT_FLOAT_EQ(restored.m_Padding.m_Left, defaults.m_Padding.m_Left);
+    EXPECT_FLOAT_EQ(restored.m_Margin.m_Left, defaults.m_Margin.m_Left);
     EXPECT_EQ(restored.m_Border, defaults.m_Border);
     EXPECT_TRUE(std::holds_alternative<LayoutAbsolute>(restored.m_Layout));
 }

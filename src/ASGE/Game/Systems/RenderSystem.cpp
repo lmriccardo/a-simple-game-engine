@@ -188,6 +188,16 @@ math::Rect RectFromSize( Transform const& inT, math::Float2 const& inSize ) noex
 }
 
 /**
+ * @brief inRect shrunk by inInsets on each side.
+ */
+math::Rect InsetRect( math::Rect const& inRect, game::components::Insets const& inInsets ) noexcept
+{
+    return math::Rect{
+        inRect.m_X + inInsets.m_Left, inRect.m_Y + inInsets.m_Top,
+        inRect.m_Width - inInsets.Horizontal(), inRect.m_Height - inInsets.Vertical() };
+}
+
+/**
  * @brief Sprite's destination rect.
  *
  * Nullopt if it has no texture (see utils::SpriteGetDstRect).
@@ -318,8 +328,7 @@ void Draw(
     math::Rect dstRect = inItem.m_DstRect;
     if ( auto panel = inReg.GetComponent<UIPanel>( inItem.m_Entity ) )
     {
-        auto const& m = panel.Value().get().m_Margin;
-        dstRect = math::Rect{ dstRect.m_X + m.x(), dstRect.m_Y + m.y(), dstRect.m_Width - 2.0f * m.x(), dstRect.m_Height - 2.0f * m.y() };
+        dstRect = InsetRect( dstRect, panel.Value().get().m_Margin );
     }
     auto const& src = inSprite.m_SourceRect;
 
@@ -500,12 +509,7 @@ void Draw(
     ecs::Registry const& inReg, video::IRenderer& inRenderer,
     DrawItem const& inItem, UIPanel const& inPanel)
 {
-    math::Rect const dstBox {
-        inItem.m_DstRect.m_X + inPanel.m_Margin.x(),
-        inItem.m_DstRect.m_Y + inPanel.m_Margin.y(),
-        inItem.m_DstRect.m_Width - 2.0f * inPanel.m_Margin.x(),
-        inItem.m_DstRect.m_Height - 2.0f * inPanel.m_Margin.y(),
-    };
+    math::Rect const dstBox = InsetRect( inItem.m_DstRect, inPanel.m_Margin );
 
     inRenderer.DrawRect( dstBox, inPanel.m_Background, true );
 

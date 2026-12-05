@@ -266,10 +266,10 @@ void LayoutChildren( asge::ecs::Registry& inReg, asge::ecs::Entity inPanel ) noe
     auto const size = rectR.Value().get().m_Size;
 
     // Slots live in the panel's local space: inset by margin + padding on every side
-    asge::math::Float2 const inset{
-        panel.m_Margin.x() + panel.m_Padding.x(), panel.m_Margin.y() + panel.m_Padding.y() };
+    gc::Insets const inset = panel.m_Margin + panel.m_Padding;
+    asge::math::Float2 const origin{ inset.m_Left, inset.m_Top };
     asge::math::Float2 const content{
-        std::max( 0.0f, size.x() - 2.0f * inset.x() ), std::max( 0.0f, size.y() - 2.0f * inset.y() ) };
+        std::max( 0.0f, size.x() - inset.Horizontal() ), std::max( 0.0f, size.y() - inset.Vertical() ) };
 
     // Only children carrying a Transform take up a slot, in sibling order
     std::size_t index = 0;
@@ -282,7 +282,7 @@ void LayoutChildren( asge::ecs::Registry& inReg, asge::ecs::Entity inPanel ) noe
         if ( auto t = inReg.GetComponent<gc::Transform>( child ) )
         {
             if ( auto slot = SlotRect( panel.m_Layout, index, content, panel.m_Spacing ) )
-                ApplySlot( inReg, child, t.Value().get(), inset, *slot );
+                ApplySlot( inReg, child, t.Value().get(), origin, *slot );
             ++index;
         }
 
