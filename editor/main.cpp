@@ -2735,6 +2735,9 @@ int main(int, char**)
         bool wantOpenUICreate = false;
         if (entityListResult.m_CreateUIElementClicked) ImGui::OpenPopup("Select UI Element Type");
 
+        // AlwaysAutoResize sizes to the content, not the title bar, which would clip it
+        ImGui::SetNextWindowSizeConstraints(ImVec2(ImGui::CalcTextSize("Select UI Element Type").x
+            + ImGui::GetStyle().WindowPadding.x * 2.0f + ImGui::GetFrameHeight(), 0.0f), ImVec2(FLT_MAX, FLT_MAX));
         if (ImGui::BeginPopupModal("Select UI Element Type", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
         {
             if (ImGui::Selectable("Button"))
