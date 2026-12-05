@@ -45,7 +45,8 @@ struct UIStateLook
 /**
  * @brief Per-state appearance of an interactive widget, a button for now.
  *
- * Needs a sibling Sprite (and optionally a UILabel), UIButton and Interactable.
+ * Needs a sibling Sprite (and optionally a UILabel), Interactable and a UIButton
+ * or UICheckbox. A checkbox also has m_CheckedLooks, used while it is checked.
  * systems::UIStateSystem picks the state, then on every change resets the
  * sprite and label to the base look it captured and applies that state's
  * UIStateLook, if it has one; a state without an entry shows the base.
@@ -53,10 +54,12 @@ struct UIStateLook
  */
 struct UIStateAppearance
 {
-    std::array<std::optional<UIStateLook>, 4> m_Looks{}; // Serialized. Indexed by UIState
+    std::array<std::optional<UIStateLook>, 4> m_Looks{};        // Serialized. Indexed by UIState
+    std::array<std::optional<UIStateLook>, 4> m_CheckedLooks{}; // Serialized. Same, for a checked UICheckbox
 
     // Runtime
     std::optional<UIState>      m_Applied{};            // State last applied; nullopt until the first frame
+    bool                        m_AppliedChecked{false};// Whether that state was a checked one
     std::string                 m_BasePath{};           // Sprite path before any override
     std::string                 m_BaseResolvedPath{};   // Sprite resolved path before any override
     video::ITexture*            m_BaseTexture{nullptr}; // Sprite texture before any override
@@ -66,11 +69,19 @@ struct UIStateAppearance
     math::Float2                m_TextOffset{};         // Current label shift, read by RenderSystem
 };
 
-/** @brief The look for inState, or nullptr when it has none. */
-inline UIStateLook* GetLook( UIStateAppearance& inA, UIState inState ) noexcept
+/**
+ * @brief The look for inState, or nullptr when it has none.
+ *
+ * For a checked checkbox, falls back to the checked Normal look, never to an
+ * unchecked one.
+ */
+inline UIStateLook* GetLook( UIStateAppearance& inA, UIState inState, bool inChecked = false ) noexcept
 {
-    auto& look = inA.m_Looks[static_cast<std::size_t>( inState )];
-    return look ? &*look : nullptr;
+    auto& looks = inChecked ? inA.m_CheckedLooks : inA.m_Looks;
+    auto& look = looks[static_cast<std::size_t>( inState )];
+    if ( look ) return &*look;
+    auto& normal = looks[static_cast<std::size_t>( UIState::Normal )];
+    return ( inChecked && normal ) ? &*normal : nullptr;
 }
 
 }

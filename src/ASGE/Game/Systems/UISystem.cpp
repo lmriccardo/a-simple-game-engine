@@ -299,11 +299,14 @@ void asge::game::systems::UIStateSystem( ecs::Registry& inReg ) noexcept
 {
     namespace gc = asge::game::components;
 
-    for ( auto [ entity, button, interactable, appearance ] :
-          inReg.View<gc::UIButton, gc::Interactable, gc::UIStateAppearance>() )
+    for ( auto [ entity, interactable, appearance ] : inReg.View<gc::Interactable, gc::UIStateAppearance>() )
     {
+        auto const checkbox = inReg.GetComponent<gc::UICheckbox>( entity );
+        if ( !checkbox && !inReg.GetComponent<gc::UIButton>( entity ) ) continue;
+
         auto const& i = interactable.get();
         auto& a = appearance.get();
+        bool const checked = checkbox && checkbox.Value().get().m_Checked;
 
         gc::UIState const state = !i.m_Enabled ? gc::UIState::Disabled
             : ( i.m_Held && i.m_Hovered ) ? gc::UIState::Pressed
@@ -326,9 +329,10 @@ void asge::game::systems::UIStateSystem( ecs::Registry& inReg ) noexcept
             }
             if ( label ) a.m_BaseTextColor = label.Value().get().m_Color;
         }
-        else if ( *a.m_Applied == state ) continue;
+        else if ( *a.m_Applied == state && a.m_AppliedChecked == checked ) continue;
 
         a.m_Applied = state;
+        a.m_AppliedChecked = checked;
 
         if ( sprite )
         {
@@ -342,7 +346,7 @@ void asge::game::systems::UIStateSystem( ecs::Registry& inReg ) noexcept
             s.m_Tint = a.m_BaseTint;
             if ( !cropOwned ) s.m_SourceRect = a.m_BaseRect;
 
-            if ( auto* look = gc::GetLook( a, state ) )
+            if ( auto* look = gc::GetLook( a, state, checked ) )
             {
                 // The path, resolved path and texture move together so Resolver<Sprite> sees nothing to redo
                 if ( look->m_Texture )
@@ -355,7 +359,7 @@ void asge::game::systems::UIStateSystem( ecs::Registry& inReg ) noexcept
             }
         }
 
-        auto const* look = gc::GetLook( a, state );
+        auto const* look = gc::GetLook( a, state, checked );
         a.m_TextOffset = look ? look->m_TextOffset : asge::math::Float2{};
         if ( label )
             label.Value().get().m_Color = ( look && look->m_TextColor ) ? *look->m_TextColor : a.m_BaseTextColor;

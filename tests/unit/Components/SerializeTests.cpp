@@ -247,6 +247,9 @@ TEST(UIStateAppearanceSerializerTest, RoundTrips_OnlyStatesThatHaveALook)
     pressed.m_SourceRect = asge::math::Rect{ 0.0f, 16.0f, 32.0f, 16.0f };
     pressed.m_TextOffset = { 0.0f, 1.0f };
     original.m_Looks[static_cast<std::size_t>( UIState::Pressed )] = pressed;
+    UIStateLook checkedHover;
+    checkedHover.m_VirtualPath = "ui/on_hover.png";
+    original.m_CheckedLooks[static_cast<std::size_t>( UIState::Hover )] = checkedHover;
     Serializer<UIStateAppearance>::ToToml( original, builder, asge::game::scene::SaveContext{} );
 
     auto const dump = builder.ToString();
@@ -272,6 +275,11 @@ TEST(UIStateAppearanceSerializerTest, RoundTrips_OnlyStatesThatHaveALook)
     EXPECT_FLOAT_EQ( p->m_SourceRect->m_Y, 16.0f );
     EXPECT_FLOAT_EQ( p->m_TextOffset.y(), 1.0f );
     EXPECT_FALSE( p->m_Tint.has_value() );
+
+    auto const& c = restored.m_CheckedLooks[static_cast<std::size_t>( UIState::Hover )];
+    ASSERT_TRUE( c.has_value() );
+    EXPECT_EQ( c->m_VirtualPath, "ui/on_hover.png" );
+    EXPECT_FALSE( restored.m_Looks[static_cast<std::size_t>( UIState::Hover )].value().m_VirtualPath == "ui/on_hover.png" );
 }
 
 // ─── Collider ─────────────────────────────────────────────────────────────

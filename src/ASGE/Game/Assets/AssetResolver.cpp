@@ -26,7 +26,8 @@ void asge::game::asset::Resolver<asge::game::components::UIStateAppearance>::ope
     AssetManager &inAssetManager, ecs::Registry &inRegistry,
     video::IRenderer &inRenderer, C& inAppearance) const noexcept
 {
-    for ( auto& slot : inAppearance.m_Looks )
+    for ( auto* looks : { &inAppearance.m_Looks, &inAppearance.m_CheckedLooks } )
+    for ( auto& slot : *looks )
     {
         if ( !slot || slot->m_VirtualPath == slot->m_ResolvedPath ) continue;
 

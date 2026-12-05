@@ -20,10 +20,11 @@ void UIInteractionSystem(
     video::Camera const& inCamera);
 
 /**
- * @brief Applies each button's per-state appearance.
+ * @brief Applies each button's and checkbox's per-state appearance.
  *
- * For every entity with UIButton, Interactable and UIStateAppearance it derives
- * the state (disabled, pressed, hover, else normal) and, when that changed,
+ * For every entity with a UIButton or UICheckbox, an Interactable and a
+ * UIStateAppearance it derives the state (disabled, pressed, hover, else normal;
+ * a checked checkbox uses the checked looks) and, when that changed,
  * resets the sibling Sprite and UILabel to the base look it captured and applies
  * the state's UIStateLook. A crop override is skipped while an Animator owns the
  * sprite's source rect. Run after UIInteractionSystem and before drawing.

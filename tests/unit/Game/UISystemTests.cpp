@@ -1206,4 +1206,39 @@ TEST(UIStateSystemTest, CropOverrideIsIgnoredWhileAnAnimatorOwnsTheRect)
     EXPECT_FLOAT_EQ( registry.GetComponent<Sprite>( button ).Value().get().m_SourceRect->m_Y, 0.0f );
 }
 
+TEST(UIStateSystemTest, CheckedCheckbox_UsesTheCheckedLooksAndFallsBackToCheckedNormal)
+{
+    Registry registry;
+    auto entity = registry.CreateEntity();
+    ASSERT_TRUE( entity.IsOk() );
+    auto const e = entity.Value();
+    Sprite sprite{ .m_Texture = kBaseTexture, .m_VirtualPath = "ui/off.png", .m_ResolvedVirtualPath = "ui/off.png" };
+    ASSERT_TRUE( registry.AddComponent( e, sprite ).IsOk() );
+    ASSERT_TRUE( registry.AddComponent( e, UICheckbox{} ).IsOk() );
+    ASSERT_TRUE( registry.AddComponent( e, Interactable{} ).IsOk() );
+
+    UIStateAppearance appearance;
+    UIStateLook onNormal;
+    onNormal.m_VirtualPath = onNormal.m_ResolvedPath = "ui/on.png";
+    onNormal.m_Texture = kHoverTexture;
+    appearance.m_CheckedLooks[static_cast<std::size_t>( UIState::Normal )] = onNormal;
+    UIStateLook offHover;
+    offHover.m_Tint = asge::graphics::RGBA_Color{ 9, 9, 9, 255 };
+    appearance.m_Looks[static_cast<std::size_t>( UIState::Hover )] = offHover;
+    ASSERT_TRUE( registry.AddComponent( e, appearance ).IsOk() );
+
+    asge::game::systems::UIStateSystem( registry );
+    EXPECT_EQ( registry.GetComponent<Sprite>( e ).Value().get().m_Texture, kBaseTexture ); // unchecked, no look
+
+    registry.GetComponent<UICheckbox>( e ).Value().get().m_Checked = true;
+    asge::game::systems::UIStateSystem( registry ); // flipping m_Checked alone re-applies
+    EXPECT_EQ( registry.GetComponent<Sprite>( e ).Value().get().m_Texture, kHoverTexture );
+
+    registry.GetComponent<Interactable>( e ).Value().get().m_Hovered = true;
+    asge::game::systems::UIStateSystem( registry ); // checked + hover: no checked-hover look, so checked Normal
+    auto const& s = registry.GetComponent<Sprite>( e ).Value().get();
+    EXPECT_EQ( s.m_Texture, kHoverTexture );
+    EXPECT_EQ( s.m_Tint.r, 255 ); // not the unchecked hover look's tint
+}
+
 }
