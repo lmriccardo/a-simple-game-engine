@@ -1,5 +1,7 @@
 #include "Strings.hpp"
 
+#include <cstring>
+
 using namespace asge::str;
 
 String asge::str::ToString(TextAlign inAlign) noexcept
