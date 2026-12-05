@@ -16,6 +16,31 @@ using Timestamp   = SystemClock::time_point;
 using Timepoint   = SteadyClock::time_point;
 using Duration    = SteadyClock::duration;
 
+struct TimeStruct
+{
+    float m_Hours;
+    float m_Minutes;
+    float m_Seconds;
+};
+
+inline constexpr float k_SecondsPerMinute    = 60.0f;
+inline constexpr float k_MinutesPerHour      = 60.0f;
+inline constexpr float k_HoursPerDay         = 24.0f;
+inline constexpr float k_SecondsPerHour      = k_SecondsPerMinute * k_MinutesPerHour;
+inline constexpr float k_SecondsPerDay       = k_SecondsPerHour * k_HoursPerDay;
+
+/** @brief Converts the input time day from (h, m, s) into seconds */
+float TimeStructToSeconds( TimeStruct inTimeStruct ) noexcept;
+
+/** @brief Constructs a TimeStruct from input seconds */
+TimeStruct TimeStructFromSeconds( float inSeconds ) noexcept;
+
+/** @brief Advance the input time struct by the given number of seconds */
+void UpdateTimeStruct( TimeStruct& inTimeStruct, float inSeconds ) noexcept;
+
+/** @brief Computes how many days have passed from day 0 (0, 0, 0) */
+unsigned int NumberOfDayPassed( TimeStruct inTimeStruct ) noexcept;
+
 /**
  * @brief Get the current time as a chrono time point.
  *
