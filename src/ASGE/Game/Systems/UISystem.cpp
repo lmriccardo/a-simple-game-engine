@@ -15,6 +15,8 @@
 #include <ASGE/Game/Components/UI/UILabel.hpp>
 #include <ASGE/Game/Components/UI/UILayoutItem.hpp>
 #include <ASGE/Game/Components/UI/UIPanel.hpp>
+#include <ASGE/Game/Components/UI/UIStateAppearance.hpp>
+#include <ASGE/Game/Components/Animator.hpp>
 #include <ASGE/Game/Components/UI/UIDebugOverlay.hpp>
 #include <ASGE/Core/Time/Time.hpp>
 #include <ASGE/Game/Components/UI/Common.hpp>
@@ -291,6 +293,73 @@ void LayoutChildren( asge::ecs::Registry& inReg, asge::ecs::Entity inPanel ) noe
     }
 }
 
+}
+
+void asge::game::systems::UIStateSystem( ecs::Registry& inReg ) noexcept
+{
+    namespace gc = asge::game::components;
+
+    for ( auto [ entity, button, interactable, appearance ] :
+          inReg.View<gc::UIButton, gc::Interactable, gc::UIStateAppearance>() )
+    {
+        auto const& i = interactable.get();
+        auto& a = appearance.get();
+
+        gc::UIState const state = !i.m_Enabled ? gc::UIState::Disabled
+            : ( i.m_Held && i.m_Hovered ) ? gc::UIState::Pressed
+            : i.m_Hovered ? gc::UIState::Hover : gc::UIState::Normal;
+
+        auto sprite = inReg.GetComponent<gc::Sprite>( entity );
+        auto label = inReg.GetComponent<gc::UILabel>( entity );
+
+        // First frame: remember what the widget looks like before any override
+        if ( !a.m_Applied )
+        {
+            if ( sprite )
+            {
+                auto const& s = sprite.Value().get();
+                a.m_BasePath = s.m_VirtualPath;
+                a.m_BaseResolvedPath = s.m_ResolvedVirtualPath;
+                a.m_BaseTexture = s.m_Texture;
+                a.m_BaseRect = s.m_SourceRect;
+                a.m_BaseTint = s.m_Tint;
+            }
+            if ( label ) a.m_BaseTextColor = label.Value().get().m_Color;
+        }
+        else if ( *a.m_Applied == state ) continue;
+
+        a.m_Applied = state;
+
+        if ( sprite )
+        {
+            auto& s = sprite.Value().get();
+            auto const animator = inReg.GetComponent<gc::Animator>( entity );
+            bool const cropOwned = animator && animator.Value().get().m_OwnsRect;
+
+            s.m_VirtualPath = a.m_BasePath;
+            s.m_ResolvedVirtualPath = a.m_BaseResolvedPath;
+            s.m_Texture = a.m_BaseTexture;
+            s.m_Tint = a.m_BaseTint;
+            if ( !cropOwned ) s.m_SourceRect = a.m_BaseRect;
+
+            if ( auto* look = gc::GetLook( a, state ) )
+            {
+                // The path, resolved path and texture move together so Resolver<Sprite> sees nothing to redo
+                if ( look->m_Texture )
+                {
+                    s.m_VirtualPath = s.m_ResolvedVirtualPath = look->m_VirtualPath;
+                    s.m_Texture = look->m_Texture;
+                }
+                if ( look->m_SourceRect && !cropOwned ) s.m_SourceRect = look->m_SourceRect;
+                if ( look->m_Tint ) s.m_Tint = *look->m_Tint;
+            }
+        }
+
+        auto const* look = gc::GetLook( a, state );
+        a.m_TextOffset = look ? look->m_TextOffset : asge::math::Float2{};
+        if ( label )
+            label.Value().get().m_Color = ( look && look->m_TextColor ) ? *look->m_TextColor : a.m_BaseTextColor;
+    }
 }
 
 void asge::game::systems::UIInteractionSystem(

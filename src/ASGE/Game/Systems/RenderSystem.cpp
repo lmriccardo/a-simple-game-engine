@@ -21,6 +21,7 @@
 #include <ASGE/Game/Components/UI/UICheckbox.hpp>
 #include <ASGE/Game/Components/UI/UISlider.hpp>
 #include <ASGE/Game/Components/UI/UIPanel.hpp>
+#include <ASGE/Game/Components/UI/UIStateAppearance.hpp>
 #include <ASGE/Game/Components/UI/UIProgressBar.hpp>
 #include <ASGE/Game/Resources/ActiveCamera.hpp>
 #include <ASGE/Game/Resources/HitEntry.hpp>
@@ -401,12 +402,17 @@ void Draw(
  * Font::Measure's real pixel size, then offset down by GetAscent() since
  * DrawString's position is the baseline. str::Justify is not used: it pads by
  * character count, not by the pixel width a proportional font draws at.
+ * A sibling UIStateAppearance shifts the text by its current m_TextOffset.
  */
 void Draw(
-    [[maybe_unused]] ecs::Registry const& inReg, video::IRenderer& inRenderer,
+    ecs::Registry const& inReg, video::IRenderer& inRenderer,
     DrawItem const& inItem, UILabel const& inLabel)
 {
     if ( inLabel.m_Text.empty() || inLabel.m_Font == nullptr || inLabel.m_Texture == nullptr ) return;
+
+    // A button's current state can shift its text (e.g. pressed = 1px lower)
+    math::Float2 textOffset{};
+    if ( auto state = inReg.GetComponent<UIStateAppearance>( inItem.m_Entity ) ) textOffset = state.Value().get().m_TextOffset;
 
     // Wrapping only inserts '\n', so each line below is aligned on its own.
     str::String const text = inLabel.m_WordWrap
@@ -415,7 +421,7 @@ void Draw(
 
     math::Float2 const textSize = inLabel.m_Font->Measure( text );
 
-    float penY = inItem.m_DstRect.m_Y;
+    float penY = inItem.m_DstRect.m_Y + textOffset.y();
     if ( inLabel.m_VerticalAlign == VerticalAlign::Center || inLabel.m_VerticalAlign == VerticalAlign::Bottom )
     {
         float const slack = inItem.m_DstRect.m_Height - textSize.y();
@@ -429,7 +435,7 @@ void Draw(
         if ( end == str::String::npos ) end = text.size();
         auto const line = std::string_view( text ).substr( start, end - start );
 
-        float penX = inItem.m_DstRect.m_X;
+        float penX = inItem.m_DstRect.m_X + textOffset.x();
         if ( inLabel.m_Align == str::TextAlign::Center || inLabel.m_Align == str::TextAlign::Right )
         {
             float const slack = inItem.m_DstRect.m_Width - inLabel.m_Font->Measure( line ).x();

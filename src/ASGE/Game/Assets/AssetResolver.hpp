@@ -85,6 +85,30 @@ struct Resolver<components::Sprite>
 };
 
 /**
+ * @brief Resolves each UIStateLook::m_VirtualPath into its m_Texture via AssetManager::GetTexture.
+ *
+ * Re-resolves a look whenever its path differs from m_ResolvedPath. The state
+ * system swaps these textures in directly, so no resolve pass is needed after
+ * a state change.
+ */
+template<>
+struct Resolver<components::UIStateAppearance>
+{
+    using C = components::UIStateAppearance;
+    /**
+     * @brief Resolves the textures of one UIStateAppearance's looks.
+     *
+     * See the Resolver<UIStateAppearance> comment above for when it (re)loads.
+     */
+    void operator()(
+                         AssetManager&      inAssetManager,
+        [[maybe_unused]] ecs::Registry&     inRegistry,
+        [[maybe_unused]] video::IRenderer&  inRenderer,
+                         C&                 inAppearance
+    ) const noexcept;
+};
+
+/**
  * @brief Resolves Animator::m_ClipSetPath into m_ClipSet via AssetManager::GetClipSet.
  *
  * Re-resolves whenever m_ClipSetPath differs from the path m_ClipSet was

@@ -285,7 +285,7 @@ public:
      * @brief Runs one frame over the active scene's registry in the only valid order.
      *
      * UI interaction, the states' own Update() (game logic), gravity,
-     * movement, path following, UI layout, one transform propagation,
+     * movement, path following, UI state appearance, UI layout, one transform propagation,
      * collisions, triggers, audio. States never call these systems
      * themselves.
      */
@@ -304,6 +304,7 @@ public:
         systems::GravitySystem( registry, inDeltaTime );
         systems::MovementSystem( registry, inDeltaTime );
         systems::PathFollowingSystem( registry, inDeltaTime );
+        systems::UIStateSystem( registry );
         systems::UILayoutSystem( registry );
         systems::TransformPropagationSystem( registry );
         systems::CollisionSystem( registry, m_PhysicsState );

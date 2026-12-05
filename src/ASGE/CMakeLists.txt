@@ -94,6 +94,7 @@ add_library(ASGE STATIC
     Game/Components/RenderInfo.cpp
     Game/Components/UI/Common.cpp
     Game/Components/UI/UIButton.cpp
+    Game/Components/UI/UIStateAppearance.cpp
     Game/Components/UI/UILabel.cpp
     Game/Components/UI/UICheckbox.cpp
     Game/Components/UI/UISlider.cpp

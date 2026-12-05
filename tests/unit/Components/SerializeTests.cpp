@@ -22,7 +22,7 @@ using asge::formats::toml::TOMLBuilder;
 
 TEST(SerializableComponentsTest, ListsExactlyTransformVelocitySpriteColliderRigidbodyAudioSourceCameraPathPathFollowNameHierarchyDisableUIButtonRenderInfoUIRectInteractableUILabelUICheckbox)
 {
-    static_assert(std::tuple_size_v<SerializableComponents> == 23);
+    static_assert(std::tuple_size_v<SerializableComponents> == 24);
     static_assert(std::is_same_v<std::tuple_element_t<0, SerializableComponents>, Transform>);
     static_assert(std::is_same_v<std::tuple_element_t<1, SerializableComponents>, Velocity>);
     static_assert(std::is_same_v<std::tuple_element_t<2, SerializableComponents>, Sprite>);
@@ -46,6 +46,7 @@ TEST(SerializableComponentsTest, ListsExactlyTransformVelocitySpriteColliderRigi
     static_assert(std::is_same_v<std::tuple_element_t<20, SerializableComponents>, UILayoutItem>);
     static_assert(std::is_same_v<std::tuple_element_t<21, SerializableComponents>, UIProgressBar>);
     static_assert(std::is_same_v<std::tuple_element_t<22, SerializableComponents>, Animator>);
+    static_assert(std::is_same_v<std::tuple_element_t<23, SerializableComponents>, asge::game::components::UIStateAppearance>);
     SUCCEED();
 }
 
@@ -225,6 +226,52 @@ TEST(SpriteSerializerTest, RoundTrip_SliceIsWrittenOnlyWhenSetAndRestored)
     EXPECT_FLOAT_EQ(restored.m_Slice->m_Right, 5.0f);
     EXPECT_FLOAT_EQ(restored.m_Slice->m_Top, 6.0f);
     EXPECT_FLOAT_EQ(restored.m_Slice->m_Bottom, 7.0f);
+}
+
+// ─── UIStateAppearance ────────────────────────────────────────────────────
+
+TEST(UIStateAppearanceSerializerTest, RoundTrips_OnlyStatesThatHaveALook)
+{
+    using asge::game::components::UIState;
+    using asge::game::components::UIStateAppearance;
+    using asge::game::components::UIStateLook;
+
+    TOMLBuilder builder;
+    UIStateAppearance original;
+    UIStateLook hover;
+    hover.m_VirtualPath = "ui/hover.png";
+    hover.m_Tint = asge::graphics::RGBA_Color{ 1, 2, 3, 4 };
+    hover.m_TextColor = asge::graphics::RGBA_Color{ 5, 6, 7, 8 };
+    original.m_Looks[static_cast<std::size_t>( UIState::Hover )] = hover;
+    UIStateLook pressed;
+    pressed.m_SourceRect = asge::math::Rect{ 0.0f, 16.0f, 32.0f, 16.0f };
+    pressed.m_TextOffset = { 0.0f, 1.0f };
+    original.m_Looks[static_cast<std::size_t>( UIState::Pressed )] = pressed;
+    Serializer<UIStateAppearance>::ToToml( original, builder, asge::game::scene::SaveContext{} );
+
+    auto const dump = builder.ToString();
+    EXPECT_NE( dump.find( "[UIStateAppearance.Hover]" ), std::string::npos );
+    EXPECT_EQ( dump.find( "[UIStateAppearance.Disabled]" ), std::string::npos );
+
+    UIStateAppearance const restored = Serializer<UIStateAppearance>::FromToml( builder, asge::game::scene::LoadContext{} );
+    EXPECT_FALSE( restored.m_Looks[static_cast<std::size_t>( UIState::Normal )].has_value() );
+    EXPECT_FALSE( restored.m_Looks[static_cast<std::size_t>( UIState::Disabled )].has_value() );
+
+    auto const& h = restored.m_Looks[static_cast<std::size_t>( UIState::Hover )];
+    ASSERT_TRUE( h.has_value() );
+    EXPECT_EQ( h->m_VirtualPath, "ui/hover.png" );
+    ASSERT_TRUE( h->m_Tint.has_value() );
+    EXPECT_EQ( h->m_Tint->b, 3 );
+    ASSERT_TRUE( h->m_TextColor.has_value() );
+    EXPECT_EQ( h->m_TextColor->a, 8 );
+    EXPECT_FALSE( h->m_SourceRect.has_value() );
+
+    auto const& p = restored.m_Looks[static_cast<std::size_t>( UIState::Pressed )];
+    ASSERT_TRUE( p.has_value() );
+    ASSERT_TRUE( p->m_SourceRect.has_value() );
+    EXPECT_FLOAT_EQ( p->m_SourceRect->m_Y, 16.0f );
+    EXPECT_FLOAT_EQ( p->m_TextOffset.y(), 1.0f );
+    EXPECT_FALSE( p->m_Tint.has_value() );
 }
 
 // ─── Collider ─────────────────────────────────────────────────────────────

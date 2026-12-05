@@ -20,12 +20,22 @@ void UIInteractionSystem(
     video::Camera const& inCamera);
 
 /**
+ * @brief Applies each button's per-state appearance.
+ *
+ * For every entity with UIButton, Interactable and UIStateAppearance it derives
+ * the state (disabled, pressed, hover, else normal) and, when that changed,
+ * resets the sibling Sprite and UILabel to the base look it captured and applies
+ * the state's UIStateLook. A crop override is skipped while an Animator owns the
+ * sprite's source rect. Run after UIInteractionSystem and before drawing.
+ */
+void UIStateSystem( ecs::Registry& inReg ) noexcept;
+
+/**
  * @brief Places and resizes each UIPanel's children into the slots of its layout.
  *
  * Children (via Hierarchy, in sibling order) fill the Grid/VStack/HStack slots,
  * inset by margin + padding with m_Spacing between. They are moved and their
- * UIRect stretched per UILayoutItem; sprites and auto-sized labels never
- * stretch. Nested panels follow their parent. Run before
+ * UIRect stretched per UILayoutItem; auto-sized labels never stretch. Nested panels follow their parent. Run before
  * TransformPropagationSystem.
  */
 void UILayoutSystem( ecs::Registry& inReg ) noexcept;

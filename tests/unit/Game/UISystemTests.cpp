@@ -4,6 +4,8 @@
 #include <ASGE/Game/Components/UI/UISlider.hpp>
 #include <ASGE/Game/Components/UI/UIPanel.hpp>
 #include <ASGE/Game/Components/UI/UILabel.hpp>
+#include <ASGE/Game/Components/UI/UIStateAppearance.hpp>
+#include <ASGE/Game/Components/Animator.hpp>
 #include <ASGE/Game/UI.hpp>
 #include <ASGE/Game/Components/UI/UILayoutItem.hpp>
 #include <ASGE/Game/Components/Sprite.hpp>
@@ -1085,6 +1087,123 @@ TEST(UIDebugOverlaySystemTest, LeavesTextAloneUntilTheIntervalElapses)
     asge::game::systems::UIDebugOverlaySystem( registry );
 
     EXPECT_EQ( registry.GetComponent<UILabel>( overlay ).Value().get().m_Text, "FPS min -- / avg -- / max -- | Entities: --" );
+}
+
+// ─── UIStateSystem ───────────────────────────────────────────────────────────
+
+using asge::game::components::UIState;
+using asge::game::components::UIStateAppearance;
+using asge::game::components::UIStateLook;
+
+int g_FakeTextureA = 0;
+int g_FakeTextureB = 0;
+asge::video::ITexture* const kBaseTexture = reinterpret_cast<asge::video::ITexture*>( &g_FakeTextureA ); // only compared, never used
+asge::video::ITexture* const kHoverTexture = reinterpret_cast<asge::video::ITexture*>( &g_FakeTextureB );
+
+/** @brief A button with Sprite, UILabel and a UIStateAppearance with hover/pressed/disabled looks. */
+Entity AddStatefulButton( Registry& inRegistry )
+{
+    auto const entity = AddButton( inRegistry );
+    Sprite sprite{ .m_Texture = kBaseTexture, .m_VirtualPath = "ui/base.png", .m_ResolvedVirtualPath = "ui/base.png" };
+    sprite.m_SourceRect = Rect{ 0.0f, 0.0f, 32.0f, 16.0f };
+    EXPECT_TRUE( inRegistry.AddComponent( entity, sprite ).IsOk() );
+    EXPECT_TRUE( inRegistry.AddComponent( entity, UILabel{ .m_Color = { 1, 2, 3, 255 } } ).IsOk() );
+
+    UIStateAppearance appearance;
+    UIStateLook hover;
+    hover.m_VirtualPath = hover.m_ResolvedPath = "ui/hover.png";
+    hover.m_Texture = kHoverTexture;
+    hover.m_Tint = asge::graphics::RGBA_Color{ 9, 9, 9, 255 };
+    hover.m_TextColor = asge::graphics::RGBA_Color{ 200, 0, 0, 255 };
+    appearance.m_Looks[static_cast<std::size_t>( UIState::Hover )] = hover;
+
+    UIStateLook pressed;
+    pressed.m_SourceRect = Rect{ 0.0f, 16.0f, 32.0f, 16.0f };
+    pressed.m_TextOffset = { 0.0f, 1.0f };
+    appearance.m_Looks[static_cast<std::size_t>( UIState::Pressed )] = pressed;
+
+    UIStateLook disabled;
+    disabled.m_Tint = asge::graphics::RGBA_Color{ 90, 90, 90, 255 };
+    appearance.m_Looks[static_cast<std::size_t>( UIState::Disabled )] = disabled;
+
+    EXPECT_TRUE( inRegistry.AddComponent( entity, appearance ).IsOk() );
+    return entity;
+}
+
+TEST(UIStateSystemTest, HoverSwapsTextureTintAndTextColor_ThenNormalRestoresTheBase)
+{
+    Registry registry;
+    auto const button = AddStatefulButton( registry );
+
+    asge::game::systems::UIStateSystem( registry );
+    EXPECT_EQ( registry.GetComponent<Sprite>( button ).Value().get().m_Texture, kBaseTexture );
+
+    registry.GetComponent<Interactable>( button ).Value().get().m_Hovered = true;
+    asge::game::systems::UIStateSystem( registry );
+
+    auto const& hovered = registry.GetComponent<Sprite>( button ).Value().get();
+    EXPECT_EQ( hovered.m_Texture, kHoverTexture );
+    EXPECT_EQ( hovered.m_VirtualPath, "ui/hover.png" );
+    EXPECT_EQ( hovered.m_ResolvedVirtualPath, "ui/hover.png" );
+    EXPECT_EQ( hovered.m_Tint.r, 9 );
+    ASSERT_TRUE( hovered.m_SourceRect.has_value() ); // not overridden by the hover look: stays the base crop
+    EXPECT_FLOAT_EQ( hovered.m_SourceRect->m_Y, 0.0f );
+    EXPECT_EQ( registry.GetComponent<UILabel>( button ).Value().get().m_Color.r, 200 );
+
+    registry.GetComponent<Interactable>( button ).Value().get().m_Hovered = false;
+    asge::game::systems::UIStateSystem( registry );
+
+    auto const& back = registry.GetComponent<Sprite>( button ).Value().get();
+    EXPECT_EQ( back.m_Texture, kBaseTexture );
+    EXPECT_EQ( back.m_VirtualPath, "ui/base.png" );
+    EXPECT_EQ( back.m_Tint.r, 255 );
+    EXPECT_EQ( registry.GetComponent<UILabel>( button ).Value().get().m_Color.r, 1 );
+}
+
+TEST(UIStateSystemTest, PressedSwapsTheCropAndShiftsTheText_HeldWinsOverHover)
+{
+    Registry registry;
+    auto const button = AddStatefulButton( registry );
+    auto& i = registry.GetComponent<Interactable>( button ).Value().get();
+    i.m_Hovered = true;
+    i.m_Held = true;
+
+    asge::game::systems::UIStateSystem( registry );
+
+    auto const& sprite = registry.GetComponent<Sprite>( button ).Value().get();
+    EXPECT_EQ( sprite.m_Texture, kBaseTexture );
+    EXPECT_FLOAT_EQ( sprite.m_SourceRect->m_Y, 16.0f );
+    EXPECT_FLOAT_EQ( registry.GetComponent<UIStateAppearance>( button ).Value().get().m_TextOffset.y(), 1.0f );
+}
+
+TEST(UIStateSystemTest, DisabledWinsOverEverythingAndAStateWithoutALookShowsTheBase)
+{
+    Registry registry;
+    auto const button = AddStatefulButton( registry );
+    auto& i = registry.GetComponent<Interactable>( button ).Value().get();
+    i.m_Enabled = false;
+    asge::game::systems::UIStateSystem( registry );
+    EXPECT_EQ( registry.GetComponent<Sprite>( button ).Value().get().m_Tint.r, 90 );
+
+    i.m_Enabled = true;
+    asge::game::systems::UIStateSystem( registry );
+    EXPECT_EQ( registry.GetComponent<Sprite>( button ).Value().get().m_Tint.r, 255 ); // Normal has no look
+}
+
+TEST(UIStateSystemTest, CropOverrideIsIgnoredWhileAnAnimatorOwnsTheRect)
+{
+    Registry registry;
+    auto const button = AddStatefulButton( registry );
+    asge::game::components::Animator animator;
+    animator.m_OwnsRect = true;
+    ASSERT_TRUE( registry.AddComponent( button, animator ).IsOk() );
+    auto& i = registry.GetComponent<Interactable>( button ).Value().get();
+    i.m_Hovered = true;
+    i.m_Held = true;
+
+    asge::game::systems::UIStateSystem( registry );
+
+    EXPECT_FLOAT_EQ( registry.GetComponent<Sprite>( button ).Value().get().m_SourceRect->m_Y, 0.0f );
 }
 
 }
