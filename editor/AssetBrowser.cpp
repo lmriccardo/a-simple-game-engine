@@ -40,6 +40,7 @@ std::set<std::string> g_LoadedFonts;
 std::set<std::string> g_LoadedMachines;
 std::set<std::string> g_LoadedClipSets;
 std::set<std::string> g_LoadedPrefabs;
+std::string g_PendingDuplicate; // machine/clip set virtual path to copy, handled next frame
 std::set<std::filesystem::path> g_ClipTemplates; // real paths of the project's clip templates
 bool g_ClipTemplatesDirty = false;
 
@@ -152,6 +153,7 @@ void DrawAssetContextMenu(
     if ( !ImGui::BeginPopupContextItem() ) return;
     if ( isMachine && ImGui::MenuItem( "Open in Animation Graph" ) ) ioResult.m_OpenStateMachine = inPath;
     if ( isClipSet && ImGui::MenuItem( "Open in Clip Set Editor" ) ) ioResult.m_OpenClipSet = inPath;
+    if ( ( isMachine || isClipSet ) && ImGui::MenuItem( "Duplicate" ) ) g_PendingDuplicate = inPath;
     if ( inKind == AssetPickKind::Prefab )
     {
         if ( ImGui::MenuItem( "Edit Prefab" ) ) ioResult.m_OpenPrefab = inPath;
@@ -705,6 +707,35 @@ AssetBrowserResult DrawAssetExplorer(
                 }
             }
         }
+    }
+
+    if ( !g_PendingDuplicate.empty() )
+    {
+        std::string const source = std::exchange( g_PendingDuplicate, {} );
+        if ( auto real = inVfs.Resolve( source ) )
+        {
+            fs::path const from = real.Value();
+            fs::path to;
+            for ( int n = 1; to.empty() || fs::exists( to ); ++n )
+            {
+                to = from.parent_path() / ( from.stem().string() + "_copy" + ( n > 1 ? std::to_string( n ) : "" ) + from.extension().string() );
+            }
+
+            std::error_code ec;
+            fs::copy_file( from, to, ec );
+            if ( !ec && fs::exists( from.string() + ".layout" ) ) fs::copy_file( from.string() + ".layout", to.string() + ".layout", ec );
+            if ( ec )
+            {
+                LOG_ERROR( "Could not duplicate \"", source, "\": ", ec.message() );
+            }
+            else
+            {
+                std::string const copyPath = ( fs::path( source ).parent_path() / to.filename() ).generic_string();
+                ( to.extension() == ".animsm" ? g_LoadedMachines : g_LoadedClipSets ).insert( copyPath );
+                LOG_INFO( "Duplicated ", source, " as ", copyPath );
+            }
+        }
+        else real.LogError();
     }
 
     {
