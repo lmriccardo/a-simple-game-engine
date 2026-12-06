@@ -71,7 +71,7 @@ asge::Result<asge::video::ITexture*> asge::game::asset::AssetManager::GetTexture
 
 void asge::game::asset::AssetManager::UnloadTexture(str::StringView inVirtualPath) noexcept
 {
-    m_TextureCache.erase( inVirtualPath );
+    if ( auto it = m_TextureCache.find( inVirtualPath ); it != m_TextureCache.end() ) m_TextureCache.erase( it );
 }
 
 void asge::game::asset::AssetManager::ReloadTexture(
