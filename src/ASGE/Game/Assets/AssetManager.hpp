@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <functional>
 #include <unordered_map>
 #include <ASGE/Core/Errors.hpp>
 #include <ASGE/Core/Media/Image.hpp>
@@ -40,7 +41,12 @@ class AssetManager
     AssetPool<ScenePrefab>           m_ScenePrefabs     { &ScenePrefab::Load            };
     
 
-    std::unordered_map<str::String, std::unique_ptr<video::ITexture>> m_TextureCache;
+    struct PathHash // Transparent, so the cache is searched by a StringView without a String copy
+    {
+        using is_transparent = void;
+        std::size_t operator()( str::StringView inPath ) const noexcept { return std::hash<str::StringView>{}( inPath ); }
+    };
+    std::unordered_map<str::String, std::unique_ptr<video::ITexture>, PathHash, std::equal_to<>> m_TextureCache;
     std::unordered_map<media::Font const*, std::unique_ptr<video::ITexture>> m_FontAtlasCache; 
 
     template<typename T> using asset_ptr = std::shared_ptr<Asset<T>>;
@@ -91,7 +97,7 @@ public:
      *
      * Fails if the path doesn't resolve through the VFS or fails to decode.
      */
-    [[nodiscard]] Result<asset_ptr<media::Image>> GetImage( str::StringCRef inVirtualPath );
+    [[nodiscard]] Result<asset_ptr<media::Image>> GetImage( str::StringView inVirtualPath );
 
     /**
      * @brief Loads (or returns the cached) `Font` baked at @p inPixelHeight.
@@ -99,7 +105,7 @@ public:
      * A different @p inPixelHeight for the same path is a separate cache
      * entry.
      */
-    [[nodiscard]] Result<asset_ptr<media::Font>> GetFont(str::StringCRef inVirtualPath, int inPixelHeight );
+    [[nodiscard]] Result<asset_ptr<media::Font>> GetFont(str::StringView inVirtualPath, int inPixelHeight );
 
     /**
      * @brief Loads (or returns the cached) `FrameTable` at a virtual path.
@@ -107,14 +113,14 @@ public:
      * This is the meta-file a `components::Animator` clip set binds to a clip name.
      * Fails if the path doesn't resolve through the VFS or fails to parse.
      */
-    [[nodiscard]] Result<asset_ptr<FrameTable>> GetFrameTable( str::StringCRef inVirtualPath );
+    [[nodiscard]] Result<asset_ptr<FrameTable>> GetFrameTable( str::StringView inVirtualPath );
 
     /**
      * @brief Loads (or returns the cached) `AudioClip` at a virtual path.
      *
      * Fails if the path doesn't resolve through the VFS or fails to decode.
      */
-    [[nodiscard]] Result<asset_ptr<media::AudioClip>> GetAudio( str::StringCRef inVirtualPath );
+    [[nodiscard]] Result<asset_ptr<media::AudioClip>> GetAudio( str::StringView inVirtualPath );
 
     /**
      * @brief Loads (or returns the cached) `AnimationClipSet` at a virtual path.
@@ -123,7 +129,7 @@ public:
      * unresolved paths until AnimationClipSet::ResolveAssets() is called.
      * Fails if the path doesn't resolve through the VFS or fails to parse.
      */
-    [[nodiscard]] Result<asset_ptr<AnimationClipSet>> GetClipSet( str::StringCRef inVirtualPath );
+    [[nodiscard]] Result<asset_ptr<AnimationClipSet>> GetClipSet( str::StringView inVirtualPath );
 
     /**
      * @brief Loads (or returns the cached) `AnimationStateMachine` at a virtual path.
@@ -132,7 +138,7 @@ public:
      * (see AnimStateMachineErrors). Clip sets reach their machine through
      * this same cache.
      */
-    [[nodiscard]] Result<asset_ptr<AnimationStateMachine>> GetStateMachine( str::StringCRef inVirtualPath );
+    [[nodiscard]] Result<asset_ptr<AnimationStateMachine>> GetStateMachine( str::StringView inVirtualPath );
 
     /**
      * @brief Loads (or returns the cached) `ScenePrefab` at a virtual path.
@@ -141,7 +147,7 @@ public:
      * re-read the file. Fails if the path doesn't resolve through the VFS,
      * fails to parse, or isn't a valid prefab (see AssetError).
      */
-    [[nodiscard]] Result<asset_ptr<ScenePrefab>> GetScenePrefab( str::StringCRef inVirtualPath );
+    [[nodiscard]] Result<asset_ptr<ScenePrefab>> GetScenePrefab( str::StringView inVirtualPath );
 
     /**
      * @brief Loads (or returns the cached) GPU texture for a virtual path.
@@ -154,7 +160,7 @@ public:
      * and nothing is cached, so a later call retries.
      */
     [[nodiscard]] Result<video::ITexture*> GetTexture(
-        str::StringCRef inVirtualPath, video::IRenderer& inRenderer ) noexcept;
+        str::StringView inVirtualPath, video::IRenderer& inRenderer ) noexcept;
 
     /**
      * @brief Frees the GPU texture cached for inVirtualPath, if any.
@@ -162,7 +168,7 @@ public:
      * No-op if nothing is cached for that path; a later GetTexture() call
      * recreates it.
      */
-    void UnloadTexture( str::StringCRef inVirtualPath ) noexcept;
+    void UnloadTexture( str::StringView inVirtualPath ) noexcept;
 
     /**
      * @brief Drops the cached Image and GPU texture for inVirtualPath.
@@ -171,7 +177,7 @@ public:
      * ResolveAssets() re-reads the file from disk, so those sprites pick up
      * its new pixels instead of the stale cached ones.
      */
-    void ReloadTexture( str::StringCRef inVirtualPath, ecs::Registry& inRegistry ) noexcept;
+    void ReloadTexture( str::StringView inVirtualPath, ecs::Registry& inRegistry ) noexcept;
 
     /**
      * @brief Drops every cached asset at inVirtualPath, whatever its kind.
@@ -181,7 +187,7 @@ public:
      * the next ResolveAssets() or Get*() re-reads the file from disk. A path
      * that names no cached asset is a no-op.
      */
-    void ReloadAsset( str::StringCRef inVirtualPath, ecs::Registry& inRegistry ) noexcept;
+    void ReloadAsset( str::StringView inVirtualPath, ecs::Registry& inRegistry ) noexcept;
 
     /**
      * @brief Loads (or returns the cached) GPU texture for inFont's baked glyph atlas.
