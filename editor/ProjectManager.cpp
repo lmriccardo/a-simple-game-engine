@@ -50,6 +50,10 @@ asge::BoolResult SaveProject(
     builder.SetArray( "ClipSets", KnownClipSetPaths() );
     builder.SetArray( "Prefabs", KnownPrefabPaths() );
 
+    std::vector<std::string> templatePaths;
+    for ( auto const& path : KnownClipTemplatePaths() ) templatePaths.push_back( PortablePath( path, projectDir ) );
+    builder.SetArray( "ClipTemplates", templatePaths );
+
     std::vector<std::string> scenePaths;
     scenePaths.reserve( inProject.m_Scenes.size() );
     for ( auto const& scene : inProject.m_Scenes ) scenePaths.push_back( PortablePath( scene.m_Path, projectDir ) );
@@ -140,6 +144,14 @@ asge::BoolResult LoadProject(
         doc.GetArray<std::string>( "StateMachines" ),
         doc.GetArray<std::string>( "ClipSets" ),
         doc.GetArray<std::string>( "Prefabs" ) );
+
+    std::vector<std::filesystem::path> templatePaths;
+    for ( auto const& entry : doc.GetArray<std::string>( "ClipTemplates" ) )
+    {
+        std::filesystem::path const path = entry;
+        templatePaths.push_back( path.is_absolute() ? path : ( inPath.parent_path() / path ).lexically_normal() );
+    }
+    ImportClipTemplates( templatePaths );
 
     outProject = Project{};
     outProject.m_FilePath = inPath;

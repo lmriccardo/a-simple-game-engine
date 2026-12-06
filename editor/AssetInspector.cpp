@@ -2,6 +2,7 @@
 #include "Inspector.hpp"
 
 #include <ASGE/Core/Filesystem/VirtualFileSystem.hpp>
+#include <ASGE/Core/Formats/TOML/TOML_Builder.hpp>
 #include <ASGE/Core/Formats/TOML/TOML_Parser.hpp>
 #include <ASGE/Core/Formats/TOML/TOML_TableView.hpp>
 #include <ASGE/Core/Logger/Logger.hpp>
@@ -52,6 +53,22 @@ struct PendingClip
     asge::game::asset::GridSpec m_Spec{}; // grid snapshot, so later grid edits don't move it
 };
 
+/** @brief One clip of a template: a frame range, with no sprite attached. */
+struct TemplateClip
+{
+    std::string m_Name;
+    int         m_First{0};
+    int         m_Count{1};
+    bool        m_Reverse{false};
+};
+
+/** @brief Grid settings plus clip ranges, reusable on any sprite with the same layout. */
+struct ClipTemplate
+{
+    ClipGridSettings          m_Grid{};
+    std::vector<TemplateClip> m_Clips{};
+};
+
 /** @brief Draft for the "Create Clip" modal -- reset whenever it's (re)opened, from whichever texture the button was clicked on. */
 struct CreateClipDraft
 {
@@ -66,9 +83,165 @@ struct CreateClipDraft
     float                    m_PreviewTime{0.0f};
     int                      m_HoveredClip{-1}; // list entry under the mouse, highlighted on the sheet
     bool                     m_FocusName{false}; // refocus the name field next frame
+    fs::path                 m_TemplateDir{};    // where new templates are written
+    std::vector<fs::path>    m_Templates{};      // the project's registered templates
+    std::string              m_TemplateName{};   // name typed for "Save template"
+    std::string              m_ActiveTemplate{}; // last template loaded or saved, shown in the combo
+    std::optional<ClipTemplate> m_LoadTemplate{}; // picked template, applied next frame
+    std::optional<ClipTemplate> m_Source{};       // template as saved, kept for "Adapt"
 };
 CreateClipDraft g_CreateClip;
 std::map<std::string, ClipGridSettings> g_RememberedGrids; // by texture virtual path
+
+/** @brief Refreshes outPaths with the project's registered templates that still exist, sorted by name. */
+void ListTemplates( std::vector<fs::path>& outPaths )
+{
+    outPaths.clear();
+    for ( auto const& p : KnownClipTemplatePaths() )
+    {
+        if ( fs::exists( p ) ) outPaths.push_back( p );
+    }
+    std::sort( outPaths.begin(), outPaths.end(), []( auto const& x, auto const& y ) { return x.stem() < y.stem(); } );
+}
+
+/** @brief Writes inTemplate to inDir/inName.toml; clips are stored as "name,first,count,reverse" strings. */
+bool SaveTemplate( fs::path const& inDir, std::string const& inName, ClipTemplate const& inTemplate )
+{
+    std::error_code ec;
+    fs::create_directories( inDir, ec );
+
+    auto const& g = inTemplate.m_Grid;
+    asge::formats::toml::TOMLBuilder builder;
+    auto table = builder.Table( "ClipTemplate" );
+    table.Set( "rows", g.m_Rows );
+    table.Set( "columns", g.m_Columns );
+    table.Set( "margin_x", g.m_MarginX );
+    table.Set( "margin_y", g.m_MarginY );
+    table.Set( "spacing", g.m_Spacing );
+    table.Set( "order", g.m_Order );
+    table.Set( "cell_size_mode", g.m_CellSizeMode );
+    table.Set( "cell_w", g.m_CellW );
+    table.Set( "cell_h", g.m_CellH );
+    table.Set( "link_margins", g.m_LinkMargins );
+
+    std::vector<std::string> clips;
+    for ( auto const& c : inTemplate.m_Clips )
+    {
+        clips.push_back( c.m_Name + "," + std::to_string( c.m_First ) + "," + std::to_string( c.m_Count ) + "," + ( c.m_Reverse ? "1" : "0" ) );
+    }
+    table.SetArray( "clips", clips );
+
+    auto const path = inDir / ( inName + ".toml" );
+    auto const result = builder.SaveToFile( path );
+    if ( !result )
+    {
+        result.LogError();
+        return false;
+    }
+    RegisterClipTemplate( path );
+    LOG_INFO( "Clip template \"", inName, "\" saved to ", path.string(), " (", inTemplate.m_Clips.size(), " clips)" );
+    return true;
+}
+
+/** @brief Reads the template file inPath; nullopt (logged) if it is missing or unparsable. */
+std::optional<ClipTemplate> LoadTemplate( fs::path const& inPath )
+{
+    auto parsed = asge::formats::toml::Parse( inPath );
+    if ( !parsed )
+    {
+        parsed.LogError();
+        return std::nullopt;
+    }
+
+    asge::formats::toml::TOMLTableView root( parsed.Value() );
+    auto table = root.Table( "ClipTemplate" );
+
+    ClipTemplate t;
+    auto& g = t.m_Grid;
+    g.m_Rows = table.Get<int>( "rows", 1 );
+    g.m_Columns = table.Get<int>( "columns", 1 );
+    g.m_MarginX = table.Get( "margin_x", 0.0f );
+    g.m_MarginY = table.Get( "margin_y", 0.0f );
+    g.m_Spacing = table.Get( "spacing", 0.0f );
+    g.m_Order = table.Get<int>( "order", 0 );
+    g.m_CellSizeMode = table.Get( "cell_size_mode", false );
+    g.m_CellW = table.Get( "cell_w", 32.0f );
+    g.m_CellH = table.Get( "cell_h", 32.0f );
+    g.m_LinkMargins = table.Get( "link_margins", true );
+
+    for ( auto const& entry : table.GetArray<std::string>( "clips" ) )
+    {
+        TemplateClip c;
+        std::istringstream in( entry );
+        std::string first, count, rev;
+        if ( !std::getline( in, c.m_Name, ',' ) || !std::getline( in, first, ',' ) || !std::getline( in, count, ',' ) ) continue;
+        std::getline( in, rev, ',' );
+        c.m_First = std::atoi( first.c_str() );
+        c.m_Count = std::atoi( count.c_str() );
+        c.m_Reverse = rev == "1";
+        t.m_Clips.push_back( std::move( c ) );
+    }
+    LOG_INFO( "Clip template \"", inPath.stem().string(), "\" loaded (", t.m_Clips.size(), " clips)" );
+    return t;
+}
+
+/** @brief Where templates live: <common parent of every mount>/clip_templates, shared by all sprites; next to the texture if nothing is mounted. */
+fs::path TemplateDirFor( asge::filesystem::VirtualFileSystem const& inVfs, fs::path const& inTextureReal )
+{
+    fs::path common;
+    bool first = true;
+    for ( auto const& mount : inVfs.ListMounts() )
+    {
+        if ( first )
+        {
+            common = mount.m_RealDirectory;
+            first = false;
+            continue;
+        }
+        fs::path next;
+        auto a = common.begin();
+        auto b = mount.m_RealDirectory.begin();
+        for ( ; a != common.end() && b != mount.m_RealDirectory.end() && *a == *b; ++a, ++b ) next /= *a;
+        common = next;
+    }
+    return ( common.empty() ? inTextureReal.parent_path() : common ) / "clip_templates";
+}
+
+/** @brief Builds a template from existing clip files: the first clip's grid, every clip's range, in frame order. */
+std::optional<ClipTemplate> TemplateFromClips( asge::filesystem::VirtualFileSystem const& inVfs, std::vector<std::string> const& inClipPaths )
+{
+    ClipTemplate t;
+    bool haveGrid = false;
+    for ( auto const& clipPath : inClipPaths )
+    {
+        auto real = inVfs.Resolve( clipPath );
+        if ( !real ) continue;
+        auto parsed = asge::formats::toml::Parse( real.Value() );
+        if ( !parsed ) continue;
+
+        asge::formats::toml::TOMLTableView root( parsed.Value() );
+        auto table = root.Table( "FrameTable" );
+        int const count = table.Get<int>( "count", 0 );
+        if ( count < 1 ) continue;
+
+        if ( !haveGrid )
+        {
+            auto& g = t.m_Grid;
+            g.m_Columns = std::max( 1, table.Get<int>( "columns", 1 ) );
+            int rows = table.Get<int>( "rows", 0 );
+            g.m_Rows = rows > 0 ? rows : std::max( 1, ( count + g.m_Columns - 1 ) / g.m_Columns ); // older clips don't store rows
+            g.m_MarginX = table.Get( "x", 0.0f );
+            g.m_MarginY = table.Get( "y", 0.0f );
+            g.m_Spacing = table.Get( "spacing", 0.0f );
+            g.m_Order = table.Get( "order", std::string( "row" ) ) == "row" ? 0 : 1;
+            haveGrid = true;
+        }
+        t.m_Clips.push_back( TemplateClip{ ClipNameFromPath( clipPath ), table.Get<int>( "first", 0 ), count, table.Get( "reverse", false ) } );
+    }
+    if ( !haveGrid ) return std::nullopt;
+    std::stable_sort( t.m_Clips.begin(), t.m_Clips.end(), []( auto const& a, auto const& b ) { return a.m_First < b.m_First; } );
+    return t;
+}
 
 /** @brief Counts the runs of non-empty entries in inOccupied. */
 int CountBands( std::vector<char> const& inOccupied ) noexcept
@@ -347,6 +520,26 @@ void DrawAssetInspectorPanel(
                 }
             }
 
+            // Turn this texture's existing clips into a reusable template.
+            if ( !associatedClips.empty() )
+            {
+                static std::string templateName;
+                ImGui::SetNextItemWidth( 150.0f );
+                ImGui::InputTextWithHint( "##ClipsTemplateName", "template name", &templateName );
+                ImGui::SameLine();
+                bool const canSave = IsValidClipName( templateName );
+                if ( !canSave ) ImGui::BeginDisabled();
+                if ( ImGui::Button( "Save clips as template" ) )
+                {
+                    if ( auto t = TemplateFromClips( inVfs, associatedClips ) )
+                    {
+                        SaveTemplate( TemplateDirFor( inVfs, resolved.Value() ), templateName, *t );
+                    }
+                }
+                if ( !canSave ) ImGui::EndDisabled();
+                ImGui::Separator();
+            }
+
             // A texture can carry any number of named clips, so one button each.
             for ( auto const& clip : associatedClips )
             {
@@ -376,6 +569,8 @@ void DrawAssetInspectorPanel(
                     g_CreateClip.m_Grid.m_Rows = detected->first;
                     g_CreateClip.m_Grid.m_Columns = detected->second;
                 }
+                g_CreateClip.m_TemplateDir = TemplateDirFor( inVfs, resolved.Value() );
+                ListTemplates( g_CreateClip.m_Templates );
                 ImGui::OpenPopup( "Create Clip" );
             }
         }
@@ -618,7 +813,12 @@ void DrawAssetInspectorPanel(
         }
     }
 
-    if ( ImGui::BeginPopupModal( "Create Clip", nullptr, ImGuiWindowFlags_AlwaysAutoResize ) )
+    {
+        auto const vp = ImGui::GetMainViewport()->Size;
+        ImGui::SetNextWindowSize( ImVec2( std::min( 0.8f * vp.x, 1100.0f ), std::min( 0.8f * vp.y, 860.0f ) ), ImGuiCond_FirstUseEver );
+        ImGui::SetNextWindowSizeConstraints( ImVec2( 640.0f, 420.0f ), ImVec2( FLT_MAX, FLT_MAX ) );
+    }
+    if ( ImGui::BeginPopupModal( "Create Clip", nullptr, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse ) )
     {
         if ( texture )
         {
@@ -637,6 +837,15 @@ void DrawAssetInspectorPanel(
                  && ImGui::IsKeyPressed( ImGuiKey_Z, false ) && !d.m_Clips.empty() )
             {
                 d.m_Clips.pop_back();
+            }
+
+            if ( d.m_LoadTemplate )
+            {
+                g = d.m_LoadTemplate->m_Grid;
+                d.m_First = 0;
+                d.m_Count = 1;
+                d.m_Anchor = -1;
+                d.m_Clips.clear();
             }
 
             // Derived grid values -- recomputed every frame from the settings.
@@ -680,6 +889,16 @@ void DrawAssetInspectorPanel(
                     .m_Reverse = inReverse,
                 };
             };
+            if ( d.m_LoadTemplate )
+            {
+                for ( auto const& c : d.m_LoadTemplate->m_Clips )
+                {
+                    int const first = std::clamp( c.m_First, 0, gridCells - 1 );
+                    d.m_Clips.push_back( PendingClip{ c.m_Name, makeSpec( first, std::clamp( c.m_Count, 1, gridCells - first ), c.m_Reverse ) } );
+                }
+                d.m_Source = std::move( d.m_LoadTemplate );
+                d.m_LoadTemplate.reset();
+            }
             GridSpec const spec = makeSpec( d.m_First, d.m_Count, d.m_Reverse );
 
             std::vector<asge::math::Rect> cells; // every cell, in frame-index order
@@ -714,17 +933,21 @@ void DrawAssetInspectorPanel(
             };
 
             // ---- Sheet preview (left) ---------------------------------------
-            auto const viewportSize = ImGui::GetMainViewport()->Size;
-            float const maxDim = std::clamp( 0.6f * std::min( viewportSize.x, viewportSize.y ), 256.0f, 720.0f );
-            float const largest = std::max( texW, texH );
-            float const scale = maxDim / largest;
+            constexpr float kHeaderW = 26.0f;
+            constexpr float kHeaderH = 18.0f;
+            float const kControlsW = std::max( 400.0f, 0.3f * ImGui::GetContentRegionAvail().x ); // controls column width
+            // The sheet fills whatever the (resizable) window leaves beside the controls and above the footer.
+            auto const avail = ImGui::GetContentRegionAvail();
+            float const sheetW = avail.x - kControlsW - ImGui::GetStyle().ItemSpacing.x;
+            float const panelH = avail.y - ImGui::GetFrameHeightWithSpacing() - 2.0f;
+            // Fit the width and scroll vertically, so tall sheets keep large cells.
+            float const availW = sheetW - kHeaderW - ImGui::GetStyle().ScrollbarSize;
+            float const scale = std::max( 0.05f, availW / texW );
             ImVec2 const imageSize( texW * scale, texH * scale );
             float const sx = imageSize.x / texW;
             float const sy = imageSize.y / texH;
-            constexpr float kHeaderW = 26.0f;
-            constexpr float kHeaderH = 18.0f;
 
-            ImGui::BeginGroup();
+            ImGui::BeginChild( "##ClipSheet", ImVec2( sheetW, panelH ), ImGuiChildFlags_None );
             ImVec2 const origin = ImGui::GetCursorScreenPos();
             ImVec2 const imagePos( origin.x + ( rowMajor ? kHeaderW : 0.0f ), origin.y + ( rowMajor ? 0.0f : kHeaderH ) );
             ImGui::SetCursorScreenPos( imagePos );
@@ -828,11 +1051,11 @@ void DrawAssetInspectorPanel(
                     drawList->AddText( ImVec2( p.x + 3.0f, p.y + 1.0f ), IM_COL32( 255, 255, 255, 230 ), label );
                 }
             }
-            ImGui::EndGroup();
+            ImGui::EndChild();
 
             // ---- Controls (right) -------------------------------------------
             ImGui::SameLine();
-            ImGui::BeginChild( "##ClipControls", ImVec2( 340.0f, imageSize.y + kHeaderH ), ImGuiChildFlags_None );
+            ImGui::BeginChild( "##ClipControls", ImVec2( 0.0f, panelH ), ImGuiChildFlags_None );
             ImGui::PushItemWidth( 150.0f );
 
             if ( d.m_FocusName )
@@ -842,6 +1065,78 @@ void DrawAssetInspectorPanel(
             }
             bool const nameEnter = ImGui::InputTextWithHint(
                 "Name", "e.g. walk", &d.m_Name, ImGuiInputTextFlags_EnterReturnsTrue );
+
+            // Templates: grid settings + clip ranges, shared across sprites with the same layout.
+            if ( ImGui::BeginCombo( "Template", d.m_ActiveTemplate.empty() ? "Load..." : d.m_ActiveTemplate.c_str() ) )
+            {
+                for ( auto const& tp : d.m_Templates )
+                {
+                    std::string const tn = tp.stem().string();
+                    ImGui::PushID( tp.string().c_str() );
+                    if ( ImGui::Selectable( tn.c_str(), tn == d.m_ActiveTemplate ) )
+                    {
+                        d.m_ActiveTemplate = tn;
+                        d.m_LoadTemplate = LoadTemplate( tp );
+                        d.m_TemplateName = tn;
+                    }
+                    ImGui::PopID();
+                }
+                if ( d.m_Templates.empty() ) ImGui::TextDisabled( "(none saved yet)" );
+                ImGui::EndCombo();
+            }
+            if ( d.m_Source )
+            {
+                auto const& sg = d.m_Source->m_Grid;
+                bool const same = sg.m_Rows == g.m_Rows && sg.m_Columns == g.m_Columns && sg.m_Order == g.m_Order;
+                if ( !valid ) ImGui::BeginDisabled();
+                if ( ImGui::Button( "Adapt template to this grid" ) )
+                {
+                    // Each clip keeps its line and its offset within the line; only the line length changes.
+                    int const srcWrap = std::max( 1, sg.m_Order == 0 ? sg.m_Columns : sg.m_Rows );
+                    d.m_Clips.clear();
+                    int dropped = 0;
+                    for ( auto const& c : d.m_Source->m_Clips )
+                    {
+                        int const major = c.m_First / srcWrap;
+                        int const minor = c.m_First % srcWrap;
+                        bool const withinLine = minor + c.m_Count <= srcWrap;
+                        int const first = major * wrap + minor;
+                        if ( minor >= wrap || first >= gridCells ) { ++dropped; continue; }
+                        int count = withinLine ? std::min( c.m_Count, wrap - minor ) : c.m_Count;
+                        count = std::clamp( count, 1, gridCells - first );
+                        d.m_Clips.push_back( PendingClip{ c.m_Name, makeSpec( first, count, c.m_Reverse ) } );
+                    }
+                    LOG_INFO( "Clip template adapted to a ", g.m_Rows, "x", g.m_Columns, " grid: ", d.m_Clips.size(), " clips kept, ", dropped, " dropped" );
+                }
+                if ( !valid ) ImGui::EndDisabled();
+                if ( ImGui::IsItemHovered( ImGuiHoveredFlags_AllowWhenDisabled ) )
+                {
+                    ImGui::SetTooltip( "Re-fits the template's clips onto the current grid (rows/columns/cell size above), keeping each clip's line and position. Replaces the queued clips." );
+                }
+                if ( !same ) ImGui::TextDisabled( "Template grid %dx%d, sheet grid %dx%d", sg.m_Rows, sg.m_Columns, g.m_Rows, g.m_Columns );
+            }
+            ImGui::InputTextWithHint( "##TemplateName", "template name", &d.m_TemplateName );
+            ImGui::SameLine();
+            bool const canSaveTemplate = IsValidClipName( d.m_TemplateName ) && !d.m_Clips.empty();
+            if ( !canSaveTemplate ) ImGui::BeginDisabled();
+            if ( ImGui::Button( "Save template" ) )
+            {
+                ClipTemplate t{ g, {} };
+                for ( auto const& c : d.m_Clips )
+                {
+                    t.m_Clips.push_back( TemplateClip{ c.m_Name, static_cast<int>( c.m_Spec.m_First ), static_cast<int>( c.m_Spec.m_Count ), c.m_Spec.m_Reverse } );
+                }
+                if ( SaveTemplate( d.m_TemplateDir, d.m_TemplateName, t ) )
+                {
+                    ListTemplates( d.m_Templates );
+                    d.m_ActiveTemplate = d.m_TemplateName;
+                }
+            }
+            if ( !canSaveTemplate ) ImGui::EndDisabled();
+            if ( ImGui::IsItemHovered( ImGuiHoveredFlags_AllowWhenDisabled ) )
+            {
+                ImGui::SetTooltip( "Saves the grid and the queued clips (names, ranges, reverse)\nto clip_templates/ so another sprite can reuse them." );
+            }
 
             ImGui::Separator();
             int mode = g.m_CellSizeMode ? 1 : 0;
@@ -991,7 +1286,14 @@ void DrawAssetInspectorPanel(
                 if ( ImGui::SmallButton( "rev" ) ) copyReversedAt = i;
                 if ( ImGui::IsItemHovered() ) ImGui::SetTooltip( "Queue a copy of this clip played backwards" );
                 ImGui::SameLine();
-                ImGui::TextDisabled( "%d frames%s", static_cast<int>( clip.m_Spec.m_Count ), clip.m_Spec.m_Reverse ? " (reversed)" : "" );
+                int count = static_cast<int>( clip.m_Spec.m_Count );
+                ImGui::SetNextItemWidth( 45.0f );
+                if ( ImGui::InputInt( "##count", &count, 0, 0 ) )
+                {
+                    int const maxCount = std::max( 1, gridCells - static_cast<int>( clip.m_Spec.m_First ) );
+                    clip.m_Spec.m_Count = static_cast<std::size_t>( std::clamp( count, 1, maxCount ) );
+                }
+                if ( ImGui::IsItemHovered() ) ImGui::SetTooltip( "Frames in this clip (from its first cell)%s", clip.m_Spec.m_Reverse ? ", reversed" : "" );
                 char const* const problem = nameProblem( clip.m_Name, i );
                 if ( *problem != '\0' )
                 {

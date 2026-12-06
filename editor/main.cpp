@@ -3213,6 +3213,7 @@ int main(int, char**)
         DrawAssetInspectorPanel(
             selectedAsset, vfs, assets, videoSys.GetRenderer(), audioDevice, sceneManager.GetRegistry(),
             assetBrowserResult.m_OpenCreateClip);
+        if (TakeClipTemplatesDirty()) saveProjectNow(); // a template was registered -- keep the project file's list in step
 
         // Phase 14: an asset row's "Create Entity"/"Attach To" context menu
         // -- same "goes through the same Registry calls gameplay code uses"

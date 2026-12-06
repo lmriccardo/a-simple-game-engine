@@ -181,6 +181,23 @@ void ImportAssets(
     std::vector<std::string> const& inClipSetPaths = {},
     std::vector<std::string> const& inPrefabPaths = {} ) noexcept;
 
+/**
+ * @brief Registers a clip template file with the project.
+ *
+ * The path is kept in the project's template list (saved in the project file as `ClipTemplates`),
+ * wherever the file lives. Marks the list changed, see TakeClipTemplatesDirty().
+ */
+void RegisterClipTemplate( std::filesystem::path const& inRealPath ) noexcept;
+
+/** @brief Adds template files to the list without marking it changed (used when loading a project). */
+void ImportClipTemplates( std::vector<std::filesystem::path> const& inRealPaths ) noexcept;
+
+/** @brief Real paths of the project's clip templates. */
+std::vector<std::filesystem::path> KnownClipTemplatePaths() noexcept;
+
+/** @brief True once after the template list changed, so the caller can save the project file. */
+bool TakeClipTemplatesDirty() noexcept;
+
 /** @brief Virtual paths of the scene prefabs in the asset list, saved in the project file. */
 std::vector<std::string> KnownPrefabPaths() noexcept;
 
