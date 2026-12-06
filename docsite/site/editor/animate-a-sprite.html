@@ -51,11 +51,23 @@
 <h2 id="steps">Steps</h2>
 <ol>
   <li>Right-click the spritesheet texture in the <a href="import-and-inspect-assets.html">asset explorer</a> and choose <strong>Create Clip</strong>.</li>
-  <li>In the modal, give the clip a <strong>Name</strong> (letters, digits, <code>_</code> and <code>-</code>) and set <strong>Rows</strong> and <strong>Columns</strong>. Margins, spacing, row- or column-major order, the first frame and the frame count are optional. A bigger thumbnail shows a live grid overlay and the computed per-cell pixel size.</li>
-  <li>Click <strong>Apply</strong>. The editor writes <code>&lt;image&gt;_clip_&lt;name&gt;.toml</code> next to the texture (a name that already exists is refused), then registers and selects it as a new frame table.</li>
+  <li>In the modal, set <strong>Rows</strong> and <strong>Columns</strong> (or click <strong>Auto-slice</strong> to detect them from the sheet's transparent gaps; in <strong>Cell size</strong> mode, enter the cell width and height instead). Margins, spacing and row- or column-major order are optional. A live grid overlay shows the computed per-cell pixel size, and the dialog can be resized: the sheet preview fits the panel width and scrolls vertically, so a tall sheet keeps large cells.</li>
+  <li>Select the frames: click or drag cells, shift-click to extend, or click a row header for a whole line. Give the clip a <strong>Name</strong> (letters, digits, <code>_</code> and <code>-</code>) and click <strong>Add clip</strong>, or click <strong>Split by row</strong> to queue one clip per row.</li>
+  <li>Edit the <strong>Queued clips</strong> list: rename, reorder, remove, queue a reversed copy, or type a <strong>frame count</strong> for a row that has fewer frames than the grid is wide (it can't run past the end of the sheet).</li>
+  <li>Click <strong>Apply</strong>. The editor writes <code>&lt;image&gt;_clip_&lt;name&gt;.toml</code> next to the texture for every queued clip (a name that already exists is refused), then registers them as frame tables and selects the last one.</li>
 </ol>
 <img src="../assets/img/editor/animation-clip-preview.png" alt="The frame table preview cycling through frames" loading="lazy"/>
 <p>A frame table records which texture it slices (<code>m_OriginAsset</code>), so once one exists the texture's button becomes <strong>Open Clip</strong> and jumps straight to it. Importing a <code>.toml</code> by hand via Load Asset... that doesn't identify its own texture this way is rejected rather than imported half-configured.</p>
+<h2 id="reuse-a-slicing-with-templates">Reuse a slicing with templates</h2>
+<p>Characters often share one sheet layout. A <strong>clip template</strong> stores the grid settings and each queued clip's name, first frame, frame count and reverse flag, so a second sheet doesn't need re-slicing or renaming.</p>
+<ul>
+  <li><strong>Save from the dialog:</strong> type a template name next to the <strong>Template</strong> dropdown and click <strong>Save template</strong> (it needs at least one queued clip).</li>
+  <li><strong>Save from existing clips:</strong> select a sprite that already has clips; the Asset Inspector shows a template name field and <strong>Save clips as template</strong>, which builds the template from the sprite's clip files, in frame order.</li>
+  <li><strong>Where they live:</strong> the template file goes in <code>clip_templates/</code> under the common folder of your mounts and is registered in the project file as <code>ClipTemplates</code>. The project is saved automatically when one is registered. The dropdown lists every registered template, wherever its file is. Saving and loading are logged.</li>
+  <li><strong>Apply to another sheet:</strong> open Create Clip on that sheet and pick the template from the dropdown. The grid and the queue fill in; click <strong>Apply</strong> to write the clips for the new sprite.</li>
+  <li><strong>When the grid doesn't match:</strong> set the sheet's real grid (rows, columns or cell size), then click <strong>Adapt template to this grid</strong>. Every clip keeps its line and its position within the line; only the line length changes. A clip that would start outside the new grid is dropped, and one that no longer fits on its line is shortened. Adapting rebuilds the queue from the saved template, so edits made since loading are replaced.</li>
+</ul>
+<img src="../assets/img/editor/clip-template-adaptation.png" alt="The Create Clip modal with a template loaded and the Adapt template to this grid button and its tooltip" loading="lazy"/>
 <h2 id="author-the-state-machine">Author the state machine</h2>
 <p>A frame table is one clip. Choosing between clips is the job of an animation graph, a <code>.animsm</code> file. In the asset explorer, click <strong>Add</strong>, then <strong>Create</strong> &rarr; <strong>Animation Graph</strong> (or <strong>Load Asset</strong> for an existing file). Double-click it, or use <strong>Open in Animation Graph</strong> from its row menu.</p>
 <ul>
@@ -80,7 +92,7 @@
 
 <p>Previous: <a href="add-a-collider.html">Add a collider</a> &middot; Next: <a href="follow-a-path.html">Make an entity follow a path</a>.</p>
 </article>
-<aside class="toc-wrap"><nav class="toc" aria-label="On this page"><h4>On this page</h4><ul><li class="l2"><a href="#steps">Steps</a></li><li class="l2"><a href="#author-the-state-machine">Author the state machine</a></li><li class="l2"><a href="#bind-clips-to-frame-tables">Bind clips to frame tables</a></li><li class="l2"><a href="#play-it-on-an-entity">Play it on an entity</a></li></ul></nav></aside>
+<aside class="toc-wrap"><nav class="toc" aria-label="On this page"><h4>On this page</h4><ul><li class="l2"><a href="#steps">Steps</a></li><li class="l2"><a href="#reuse-a-slicing-with-templates">Reuse a slicing with templates</a></li><li class="l2"><a href="#author-the-state-machine">Author the state machine</a></li><li class="l2"><a href="#bind-clips-to-frame-tables">Bind clips to frame tables</a></li><li class="l2"><a href="#play-it-on-an-entity">Play it on an entity</a></li></ul></nav></aside>
 </div>
 </main>
 <footer class="site-footer">
