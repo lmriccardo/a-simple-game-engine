@@ -2,6 +2,8 @@
 #include "../RenderError.hpp"
 #include "SDLTexture.hpp"
 
+#include <ASGE/Core/Logger/Logger.hpp>
+
 #include <cmath>
 #include <unordered_map>
 
@@ -14,6 +16,8 @@ asge::video::SDLRenderer::SDLRenderer(SDL_Window *inWindow)
     {
         LogError( make_error_code( errors::RenderError::CreateRendererFailed ), SDL_GetError() );
     }
+
+    if ( m_Renderer ) LOG_INFO( "Renderer backend: ", SDL_GetRendererName( m_Renderer ) );
 
     // SDL's own default draw-color blend mode is NONE, which ignores alpha
     // entirely -- DrawRect/DrawLine/DrawCircle's inColor.a would otherwise
