@@ -56,7 +56,26 @@ void EndAnimPreview( asge::ecs::Registry& inRegistry ) noexcept
         auto animator = inRegistry.GetComponent<Animator>( saved.m_Entity );
         auto sprite = inRegistry.GetComponent<Sprite>( saved.m_Entity );
         if ( !animator || !sprite ) continue;
-        animator.Value().get() = saved.m_Animator;
+        auto& current = animator.Value().get();
+        if ( current.m_ClipSet == saved.m_Animator.m_ClipSet )
+        {
+            current = saved.m_Animator;
+        }
+        else
+        {
+            // The clip set was reloaded meanwhile (e.g. its machine was saved): keep the new one and
+            // restart from its initial state; the saved state index belongs to the old machine.
+            current.m_State     = 0;
+            current.m_Frame     = 0;
+            current.m_Elapsed   = 0.0f;
+            current.m_Flags     = 0;
+            current.m_Triggers  = 0;
+            current.m_Status    = saved.m_Animator.m_Status;
+            current.m_Dirty     = true;
+            current.m_Started   = false;
+            current.m_OwnsRect  = false;
+            current.m_RestRect.reset();
+        }
         sprite.Value().get().m_SourceRect = saved.m_Rect;
     }
     g_Saved.clear();

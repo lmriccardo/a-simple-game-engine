@@ -3284,7 +3284,7 @@ int main(int, char**)
             asge::game::components::Animator* liveAnimator = nullptr;
             if (auto a = sceneManager.GetRegistry().GetComponent<asge::game::components::Animator>(selectedEntity))
                 liveAnimator = &a.Value().get();
-            DrawAnimGraphPanel(showAnimGraph, window, animPreview, liveAnimator, vfs);
+            DrawAnimGraphPanel(showAnimGraph, window, animPreview, liveAnimator, vfs, assets, sceneManager.GetRegistry());
         }
         else animPreview = false;
         if (animPreview != IsAnimPreviewing())
@@ -3292,7 +3292,7 @@ int main(int, char**)
             if (animPreview) BeginAnimPreview(sceneManager.GetRegistry());
             else EndAnimPreview(sceneManager.GetRegistry());
         }
-        if (showClipSet) DrawAnimClipSetPanel(showClipSet, window, vfs, sceneManager.GetRegistry());
+        if (showClipSet) DrawAnimClipSetPanel(showClipSet, window, vfs, assets, sceneManager.GetRegistry());
 
         // Flushes this frame's gizmo-drag/inspector edits (and any Hierarchy
         // reparenting) from Transform's Local into its World fields -- every

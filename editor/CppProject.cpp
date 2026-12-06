@@ -210,6 +210,16 @@ protected:
     template<typename T>
     void SetResource( T inValue ) const { GetRegistry().SetResource( std::move( inValue ) ); }
 
+    /** @brief The game-wide T in inReg; if none is set yet, stores inResource (a default T{} when omitted) and returns that. */
+    template<typename T>
+    T& EnsureResource( asge::ecs::Registry& inReg, std::optional<T> inResource = T{} ) const
+    {
+        if ( auto resource = inReg.GetResource<T>() ) return resource.Value().get();
+
+        inReg.SetResource( std::move( *inResource ) );
+        return inReg.GetResource<T>().Value().get();
+    }
+
     /** @brief Connects inCallback to inSignal until DisconnectAll(). */
     template<typename... Args, typename Callback>
     void Connect( asge::signals::Signal<Args...>& inSignal, Callback&& inCallback )

@@ -15,7 +15,9 @@ void BeginAnimPreview( asge::ecs::Registry& inRegistry ) noexcept;
  * @brief Ends the preview and puts back what BeginAnimPreview saved.
  *
  * Entities that were deleted in the meantime are skipped, so the scene
- * ends up exactly as it was before the preview. Does nothing if no preview is running.
+ * ends up exactly as it was before the preview. An Animator whose clip set was
+ * reloaded during the preview keeps the new one and restarts from the machine's
+ * initial state. Does nothing if no preview is running.
  */
 void EndAnimPreview( asge::ecs::Registry& inRegistry ) noexcept;
 
