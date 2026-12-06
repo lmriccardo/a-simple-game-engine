@@ -9,6 +9,7 @@
 #include <SDL3/SDL.h>
 #include <imgui.h>
 
+#include <ASGE/Core/Logger/Logger.hpp>
 #include <ASGE/Core/Math/Geometry/Angle.hpp>
 
 #include "AnimGraph.hpp"
@@ -34,6 +35,7 @@ struct PanelState
     ImVec2          m_MenuPos{};     // Canvas position of the last right click
     bool            m_Dirty = true;  // Doc changed since the last validation
     bool            m_Modified = false;
+    bool            m_ReloadPending = false; // saved; drop the cached copy next chance
     bool            m_Preview = false;
     asge::game::components::Animator*               m_LiveAnimator = nullptr;
     asge::game::asset::AnimationStateMachine const* m_LiveMachine = nullptr;  // Set only if the animator plays this doc's machine
@@ -119,9 +121,25 @@ void SaveTo( fs::path const& inPath )
     auto const written = WriteMachine( g.m_Doc, inPath );
     if ( !written.IsOk() ) { g.m_Status = "Save refused: " + written.Error().String(); return; }
     g.m_Path = inPath;
+    g.m_ReloadPending = true;
     auto const layoutSaved = SaveLayout( inPath, g.m_Layout );
     g.m_Modified = false;
     g.m_Status = layoutSaved.IsOk() ? "Saved " + inPath.filename().string() : "Saved, but layout failed: " + layoutSaved.Error().String();
+}
+
+/** @brief Drops the cached copy of the file just saved, so the session picks the edit up. */
+void ReloadSaved( asge::filesystem::VirtualFileSystem const& inVfs, asge::game::asset::AssetManager& inAssets, asge::ecs::Registry& inRegistry )
+{
+    if ( !g.m_ReloadPending ) return;
+    g.m_ReloadPending = false;
+    auto const virtualPath = inVfs.ToVirtualPath( g.m_Path );
+    if ( !virtualPath )
+    {
+        LOG_WARNING( "\"", g.m_Path.string(), "\" is outside every mount, not reloaded" );
+        return;
+    }
+    inAssets.ReloadAsset( virtualPath.Value(), inRegistry );
+    LOG_INFO( "Reloaded ", virtualPath.Value() );
 }
 
 template<typename Fn>
@@ -468,13 +486,23 @@ void DrawLive()
     static constexpr struct { char const* m_Name; float m_X; float m_Y; } kFace[]{
         { "N", 0, -1 }, { "NE", 1, -1 }, { "E", 1, 0 }, { "SE", 1, 1 },
         { "S", 0, 1 }, { "SW", -1, 1 }, { "W", -1, 0 }, { "NW", -1, -1 } };
+    // keep a button on the current line only if it still fits in the panel
+    auto const wrap = []( char const* inLabel, bool inFirst )
+    {
+        auto const& st = ImGui::GetStyle();
+        float const w = ImGui::CalcTextSize( inLabel ).x + st.FramePadding.x * 2.0f;
+        float const right = ImGui::GetCursorScreenPos().x + ImGui::GetContentRegionAvail().x;
+        if ( !inFirst && ImGui::GetItemRectMax().x + st.ItemSpacing.x + w <= right ) ImGui::SameLine();
+    };
+    bool first = true;
     for ( auto const& f : kFace )
     {
+        wrap( f.m_Name, first ); first = false;
         if ( ImGui::SmallButton( f.m_Name ) ) asge::game::components::SetHeading( a, { f.m_X, f.m_Y } );
-        ImGui::SameLine();
     }
-    ImGui::NewLine();
-    ImGui::TextDisabled( "A moving PathFollow or Velocity overrides the heading" );
+    ImGui::PushStyleColor( ImGuiCol_Text, ImGui::GetStyleColorVec4( ImGuiCol_TextDisabled ) );
+    ImGui::TextWrapped( "A moving PathFollow or Velocity overrides the heading" );
+    ImGui::PopStyleColor();
     if ( ImGui::SmallButton( "Stop" ) ) asge::game::components::Stop( a );
     ImGui::SameLine();
     if ( ImGui::SmallButton( "Resume" ) ) asge::game::components::Resume( a );
@@ -486,17 +514,17 @@ void DrawLive()
         bool on = ( a.m_Flags >> id.Value() ) & 1u;
         if ( ImGui::Checkbox( f.c_str(), &on ) ) asge::game::components::SetFlag( a, f, on );
     }
+    first = true;
     for ( auto const& t : g.m_Doc.m_Triggers )
     {
         auto const id = g.m_LiveMachine->FindTrigger( t );
         if ( !id.IsOk() ) continue;
+        wrap( t.c_str(), first ); first = false;
         bool const pending = ( a.m_Triggers >> id.Value() ) & 1u;
         if ( pending ) ImGui::PushStyleColor( ImGuiCol_Button, ImVec4( 0.7f, 0.5f, 0.1f, 1.0f ) );
         if ( ImGui::Button( t.c_str() ) ) asge::game::components::Fire( a, t );
         if ( pending ) ImGui::PopStyleColor();
-        ImGui::SameLine();
     }
-    ImGui::NewLine();
 }
 
 void DrawSide()
@@ -531,14 +559,17 @@ void OpenAnimGraph( fs::path const& inPath ) noexcept { LoadFrom( inPath ); }
 
 void DrawAnimGraphPanel(
     bool& ioOpen, SDL_Window* inWindow, bool& ioPreview, asge::game::components::Animator* inAnimator,
-    asge::filesystem::VirtualFileSystem const& inVfs ) noexcept
+    asge::filesystem::VirtualFileSystem const& inVfs, asge::game::asset::AssetManager& inAssets,
+    asge::ecs::Registry& inRegistry ) noexcept
 {
+    ReloadSaved( inVfs, inAssets, inRegistry ); // a Save button press from the last frame
     std::string chosen;
     if ( DrainFileDialogResult( g.m_SaveDialog, chosen ) && !chosen.empty() )
     {
         fs::path p = chosen;
         if ( p.extension() != ".animsm" ) p += ".animsm";
         SaveTo( p );
+        ReloadSaved( inVfs, inAssets, inRegistry );
     }
 
     ImGui::SetNextWindowPos( ImVec2( 60.0f, 80.0f ), ImGuiCond_FirstUseEver );
@@ -582,10 +613,11 @@ void DrawAnimGraphPanel(
     if ( ImGui::Button( "Save As..." ) )
         SDL_ShowSaveFileDialog( OnFileDialogResult, &g.m_SaveDialog, inWindow, kMachineFilters, 1, nullptr );
     ImGui::SameLine();
-    ImGui::TextDisabled( "%s%s  %s", g.m_Path.empty() ? "(unsaved)" : g.m_Path.string().c_str(), g.m_Modified ? " *" : "", g.m_Status.c_str() );
-
-    ImGui::SameLine();
     ImGui::Checkbox( "Preview", &ioPreview );
+
+    ImGui::PushStyleColor( ImGuiCol_Text, ImGui::GetStyleColorVec4( ImGuiCol_TextDisabled ) );
+    ImGui::TextWrapped( "%s%s  %s", g.m_Path.empty() ? "(unsaved)" : g.m_Path.string().c_str(), g.m_Modified ? " *" : "", g.m_Status.c_str() );
+    ImGui::PopStyleColor();
 
     DrawCanvas();
     ImGui::SameLine();

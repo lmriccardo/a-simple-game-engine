@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -11,6 +12,7 @@
 
 #include "AnimGraph.hpp"
 #include "AssetBrowser.hpp"
+#include <ASGE/Core/Logger/Logger.hpp>
 #include "FileDialog.hpp"
 
 namespace
@@ -32,7 +34,9 @@ struct PanelState
     std::string              m_MachineError;  // Why the machine could not be read
     bool                     m_Dirty = true;  // Doc changed since the last validation
     bool                     m_Modified = false;
+    bool                     m_ReloadPending = false; // saved; drop the cached copy next chance
     bool                     m_NeedSync = true;
+    std::string              m_SpriteFilter;  // only list frame tables sliced from this texture; empty = all
     FileDialogResult         m_SaveDialog;
 };
 
@@ -94,8 +98,24 @@ void SaveTo( fs::path const& inPath )
     auto const written = WriteClipSet( g.m_Doc, inPath );
     if ( !written.IsOk() ) { g.m_Status = "Save refused: " + written.Error().String(); return; }
     g.m_Path = inPath;
+    g.m_ReloadPending = true;
     g.m_Modified = false;
     g.m_Status = "Saved " + inPath.filename().string();
+}
+
+/** @brief Drops the cached copy of the file just saved, so the session picks the edit up. */
+void ReloadSaved( asge::filesystem::VirtualFileSystem const& inVfs, asge::game::asset::AssetManager& inAssets, asge::ecs::Registry& inRegistry )
+{
+    if ( !g.m_ReloadPending ) return;
+    g.m_ReloadPending = false;
+    auto const virtualPath = inVfs.ToVirtualPath( g.m_Path );
+    if ( !virtualPath )
+    {
+        LOG_WARNING( "\"", g.m_Path.string(), "\" is outside every mount, not reloaded" );
+        return;
+    }
+    inAssets.ReloadAsset( virtualPath.Value(), inRegistry );
+    LOG_INFO( "Reloaded ", virtualPath.Value() );
 }
 
 // Compass name for 4 or 8 directions, a bearing in degrees clockwise from north otherwise.
@@ -200,14 +220,16 @@ void OpenAnimClipSet( fs::path const& inPath ) noexcept
 
 void DrawAnimClipSetPanel(
     bool& ioOpen, SDL_Window* inWindow, asge::filesystem::VirtualFileSystem const& inVfs,
-    asge::ecs::Registry& inRegistry ) noexcept
+    asge::game::asset::AssetManager& inAssets, asge::ecs::Registry& inRegistry ) noexcept
 {
+    ReloadSaved( inVfs, inAssets, inRegistry ); // a Save button press from the last frame
     std::string chosen;
     if ( DrainFileDialogResult( g.m_SaveDialog, chosen ) && !chosen.empty() )
     {
         fs::path p = chosen;
         if ( p.extension() != ".animset" ) p += ".animset";
         SaveTo( p );
+        ReloadSaved( inVfs, inAssets, inRegistry );
     }
 
     ImGui::SetNextWindowPos( ImVec2( 80.0f, 100.0f ), ImGuiCond_FirstUseEver );
@@ -242,7 +264,37 @@ void DrawAnimClipSetPanel(
         ImGui::TextColored( ImVec4( 1.0f, 0.7f, 0.3f, 1.0f ), "%s", g.m_MachineError.c_str() );
 
     ImGui::SeparatorText( "Clips" );
-    auto const tables = KnownAnimationPaths( inRegistry );
+    std::vector<std::string> tables = KnownAnimationPaths( inRegistry );
+    {
+        std::set<std::string> origins;
+        std::vector<std::string> origin( tables.size() );
+        for ( std::size_t i = 0; i < tables.size(); ++i )
+        {
+            if ( auto ft = inAssets.GetFrameTable( tables[i] ) ) origin[i] = std::string( ft.Value()->Get().m_OriginAsset );
+            if ( !origin[i].empty() ) origins.insert( origin[i] );
+        }
+
+        if ( ImGui::BeginCombo( "Sprite", g.m_SpriteFilter.empty() ? "All sprites" : g.m_SpriteFilter.c_str() ) )
+        {
+            if ( ImGui::Selectable( "All sprites", g.m_SpriteFilter.empty() ) ) g.m_SpriteFilter.clear();
+            for ( auto const& o : origins )
+            {
+                if ( ImGui::Selectable( o.c_str(), o == g.m_SpriteFilter ) ) g.m_SpriteFilter = o;
+            }
+            ImGui::EndCombo();
+        }
+        if ( ImGui::IsItemHovered() ) ImGui::SetTooltip( "Only list clips sliced from this sprite in the dropdowns below" );
+
+        if ( !g.m_SpriteFilter.empty() )
+        {
+            std::vector<std::string> kept;
+            for ( std::size_t i = 0; i < tables.size(); ++i )
+            {
+                if ( origin[i] == g.m_SpriteFilter ) kept.push_back( tables[i] );
+            }
+            tables = std::move( kept );
+        }
+    }
     int removeAt = -1;
     for ( int i = 0; i < static_cast<int>( g.m_Doc.m_Clips.size() ); ++i )
     {
