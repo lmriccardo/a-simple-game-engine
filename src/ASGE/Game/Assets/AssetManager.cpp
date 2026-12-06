@@ -10,49 +10,49 @@
 #include "AssetResolver.hpp"
 
 asge::Result<asge::game::asset::AssetManager::asset_ptr<asge::media::Image>>
-asge::game::asset::AssetManager::GetImage(str::StringCRef inVirtualPath)
+asge::game::asset::AssetManager::GetImage(str::StringView inVirtualPath)
 {
     return m_ImagePool.GetOrLoad( m_Vfs, inVirtualPath );
 }
 
 asge::Result<asge::game::asset::AssetManager::asset_ptr<asge::media::Font>>
-asge::game::asset::AssetManager::GetFont(str::StringCRef inVirtualPath, int inPixelHeight)
+asge::game::asset::AssetManager::GetFont(str::StringView inVirtualPath, int inPixelHeight)
 {
     return m_FontPool.GetOrLoad( m_Vfs, inVirtualPath, inPixelHeight );
 }
 
 asge::Result<asge::game::asset::AssetManager::asset_ptr<asge::game::asset::FrameTable>> 
-asge::game::asset::AssetManager::GetFrameTable(str::StringCRef inVirtualPath)
+asge::game::asset::AssetManager::GetFrameTable(str::StringView inVirtualPath)
 {
     return m_FrameTables.GetOrLoad( m_Vfs, inVirtualPath );
 }
 
 asge::Result<asge::game::asset::AssetManager::asset_ptr<asge::media::AudioClip>> 
-asge::game::asset::AssetManager::GetAudio(str::StringCRef inVirtualPath)
+asge::game::asset::AssetManager::GetAudio(str::StringView inVirtualPath)
 {
     return m_AudioPool.GetOrLoad( m_Vfs, inVirtualPath );
 }
 
 asge::Result<asge::game::asset::AssetManager::asset_ptr<asge::game::asset::AnimationClipSet>> 
-asge::game::asset::AssetManager::GetClipSet(str::StringCRef inVirtualPath)
+asge::game::asset::AssetManager::GetClipSet(str::StringView inVirtualPath)
 {
     return m_AnimClipSet.GetOrLoad( m_Vfs, inVirtualPath );
 }
 
 asge::Result<asge::game::asset::AssetManager::asset_ptr<asge::game::asset::AnimationStateMachine>>
-asge::game::asset::AssetManager::GetStateMachine(str::StringCRef inVirtualPath)
+asge::game::asset::AssetManager::GetStateMachine(str::StringView inVirtualPath)
 {
     return m_AnimStateMachines.GetOrLoad( m_Vfs, inVirtualPath );
 }
 
 asge::Result<asge::game::asset::AssetManager::asset_ptr<asge::game::asset::ScenePrefab>> 
-asge::game::asset::AssetManager::GetScenePrefab(str::StringCRef inVirtualPath)
+asge::game::asset::AssetManager::GetScenePrefab(str::StringView inVirtualPath)
 {
     return m_ScenePrefabs.GetOrLoad( m_Vfs, inVirtualPath );
 }
 
 asge::Result<asge::video::ITexture*> asge::game::asset::AssetManager::GetTexture(
-    str::StringCRef inVirtualPath, video::IRenderer &inRenderer) noexcept
+    str::StringView inVirtualPath, video::IRenderer &inRenderer) noexcept
 {
     if ( auto it = m_TextureCache.find( inVirtualPath ); it != m_TextureCache.end() )
         return Result<video::ITexture*>::Ok( it->second.get() );
@@ -69,13 +69,13 @@ asge::Result<asge::video::ITexture*> asge::game::asset::AssetManager::GetTexture
     return Result<video::ITexture*>::Ok( raw );
 }
 
-void asge::game::asset::AssetManager::UnloadTexture(str::StringCRef inVirtualPath) noexcept
+void asge::game::asset::AssetManager::UnloadTexture(str::StringView inVirtualPath) noexcept
 {
-    m_TextureCache.erase( inVirtualPath );
+    if ( auto it = m_TextureCache.find( inVirtualPath ); it != m_TextureCache.end() ) m_TextureCache.erase( it );
 }
 
 void asge::game::asset::AssetManager::ReloadTexture(
-    str::StringCRef inVirtualPath, ecs::Registry &inRegistry) noexcept
+    str::StringView inVirtualPath, ecs::Registry &inRegistry) noexcept
 {
     // Un-resolve first: Sprite::m_Texture points into m_TextureCache, so it
     // must not be left dangling once UnloadTexture frees the entry.
@@ -90,7 +90,7 @@ void asge::game::asset::AssetManager::ReloadTexture(
     m_ImagePool.Remove( inVirtualPath );
 }
 
-void asge::game::asset::AssetManager::ReloadAsset( str::StringCRef inVirtualPath, ecs::Registry& inRegistry ) noexcept
+void asge::game::asset::AssetManager::ReloadAsset( str::StringView inVirtualPath, ecs::Registry& inRegistry ) noexcept
 {
     ReloadTexture( inVirtualPath, inRegistry );
 

@@ -1001,3 +1001,31 @@ TEST_F(AdditiveSceneTest, LoadSceneAdditiveFromFile_TagsWithThePathString_AndUnl
     manager.UnloadAdditiveScene(m_HudPath.string());
     EXPECT_EQ(manager.GetRegistry().AllEntities().size(), 1u);
 }
+
+// ─── Instantiate ────────────────────────────────────────────────────────────
+
+TEST_F(SceneManagerTest, Instantiate_SpawnsPrefabTaggedIntoActiveSceneAndNoActiveSceneErrors)
+{
+    WriteValidScene(m_ScenePath);
+    auto const prefabPath = m_Root / "prefab.toml";
+    {
+        asge::ecs::Registry seed;
+        auto root = seed.CreateEntity();
+        ASSERT_TRUE(root.IsOk());
+        ASSERT_TRUE(seed.AddComponent( root.Value(), Velocity{ 7.0f, 0.0f } ).IsOk());
+        ASSERT_TRUE(SceneSerializer{ m_Vfs }.SavePrefab( seed, root.Value(), prefabPath ).IsOk());
+    }
+    auto prefab = asge::game::asset::ScenePrefab::Load( prefabPath );
+    ASSERT_TRUE(prefab.IsOk());
+
+    SceneManager manager{ m_Vfs };
+    EXPECT_EQ(manager.Instantiate( prefab.Value() ).Code(), make_error_code(SceneError::NoActiveScene));
+
+    ASSERT_TRUE(manager.LoadScene("scenes/scene.toml").IsOk());
+    auto spawned = manager.Instantiate( prefab.Value() );
+    ASSERT_TRUE(spawned.IsOk());
+
+    EXPECT_EQ(manager.ActiveEntities().size(), 2u);
+    EXPECT_FLOAT_EQ(
+        manager.GetRegistry().GetComponent<Velocity>(spawned.Value()).Value().get().m_DX, 7.0f);
+}
