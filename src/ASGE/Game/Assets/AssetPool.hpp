@@ -57,7 +57,8 @@ public:
     // Loads `T` from a resolved real path plus this pool's extra key args.
     using Loader = std::function<Result<T>(filesystem::Path const&, KeyArgs...)>;
 private:
-    using Key = std::tuple<str::String, KeyArgs...>;
+    using Key     = std::tuple<str::String, KeyArgs...>;
+    using KeyView = std::tuple<str::StringView, KeyArgs...>; // Same key without owning the path, for lookups
 
     // Hashes a `Key` (virtual path + KeyArgs) for `m_Assets`.
     struct KeyHash
@@ -65,14 +66,31 @@ private:
         /**
          * @brief Combines the hashes of every tuple element.
          */
+        using is_transparent = void;
+
         std::size_t operator()( Key const& inKey ) const noexcept
+        {
+            return detail::HashTupleImpl( inKey,
+                std::make_index_sequence<1 + sizeof...(KeyArgs)>{} );
+        }
+
+        std::size_t operator()( KeyView const& inKey ) const noexcept
         {
             return detail::HashTupleImpl( inKey,
                 std::make_index_sequence<1 + sizeof...(KeyArgs)>{} );
         }
     };
 
-    std::unordered_map<Key, asset_ptr, KeyHash> m_Assets; // Cached assets by virtual path + key args
+    // Compares a Key with a Key or a KeyView, so lookups need no String copy
+    struct KeyEqual
+    {
+        using is_transparent = void;
+
+        template<typename A, typename B>
+        bool operator()( A const& inA, B const& inB ) const noexcept { return inA == inB; }
+    };
+
+    std::unordered_map<Key, asset_ptr, KeyHash, KeyEqual> m_Assets; // Cached assets by virtual path + key args
     Loader m_Loader;                                      // Called on a cache miss to build the value
 public:
     /**
@@ -114,10 +132,9 @@ public:
      * nothing is cached for that key, so a later call retries the load.
      */
     [[nodiscard]] Result<asset_ptr> GetOrLoad(filesystem::VirtualFileSystem const& inVfs,
-        str::StringCRef inVirtualPath, KeyArgs ...inArgs ) noexcept
+        str::StringView inVirtualPath, KeyArgs ...inArgs ) noexcept
     {
-        Key key{ str::String( inVirtualPath ), inArgs... };
-        if ( auto it = m_Assets.find( key ); it != m_Assets.end() )
+        if ( auto it = m_Assets.find( KeyView{ inVirtualPath, inArgs... } ); it != m_Assets.end() )
         {
             return Result<asset_ptr>::Ok( it->second );
         }
@@ -128,7 +145,7 @@ public:
         if ( !loaded ) return Result<asset_ptr>::Err( loaded.Error() );
 
         auto asset = Asset<T>::Create( str::String(inVirtualPath), std::move(loaded).Value() );
-        m_Assets.emplace( std::move(key), asset );
+        m_Assets.emplace( Key{ str::String( inVirtualPath ), inArgs... }, asset );
         return Result<asset_ptr>::Ok( asset );
     }
 
@@ -139,10 +156,9 @@ public:
      * their `shared_ptr`; only the pool's own reference is dropped, so the
      * next GetOrLoad() loads it again.
      */
-    void Remove( str::StringCRef inVirtualPath, KeyArgs ...inArgs ) noexcept
+    void Remove( str::StringView inVirtualPath, KeyArgs ...inArgs ) noexcept
     {
-        Key key{ str::String( inVirtualPath ), inArgs... };
-        if ( auto it = m_Assets.find( key ); it != m_Assets.end() )
+        if ( auto it = m_Assets.find( KeyView{ inVirtualPath, inArgs... } ); it != m_Assets.end() )
         {
             m_Assets.erase( it );
         }

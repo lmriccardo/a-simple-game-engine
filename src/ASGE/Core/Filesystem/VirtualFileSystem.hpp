@@ -90,7 +90,7 @@ public:
      * whose target directory actually contains the remainder. A virtual path
      * containing a `..` segment is rejected before any mount is tried.
      */
-    [[nodiscard]] Result<Path> Resolve( str::StringCRef inVirtualPath ) const noexcept;
+    [[nodiscard]] Result<Path> Resolve( str::StringView inVirtualPath ) const noexcept;
 
     /**
      * @brief Removes a previously registered mount-point/real-path binding.
@@ -106,7 +106,7 @@ public:
      *
      * Equivalent to `Resolve(inVirtualPath).IsOk()`.
      */
-    [[nodiscard]] bool Exists( str::StringCRef inVirtualPath ) const noexcept;
+    [[nodiscard]] bool Exists( str::StringView inVirtualPath ) const noexcept;
 
     /**
      * @brief Returns the currently registered mounts, in resolution order.
@@ -122,14 +122,14 @@ public:
      * exposed for callers that just need the root. Normalizes @p inVirtualPath first, same as Mount()/Resolve(), so
      * equivalent forms (slashes, leading/trailing whitespace) split the same.
      */
-    [[nodiscard]] static SplitPath SplitRoot( str::StringCRef inVirtualPath ) noexcept;
+    [[nodiscard]] static SplitPath SplitRoot( str::StringView inVirtualPath ) noexcept;
 
     /**
      * @brief Checks whether @p inRoot is currently a registered mount point.
      *
      * @p inRoot is normalized the same way as a Mount() call's mount point.
      */
-    [[nodiscard]] bool IsMounted( str::StringCRef inRoot ) const noexcept;
+    [[nodiscard]] bool IsMounted( str::StringView inRoot ) const noexcept;
 
     /**
      * @brief Finds a mount whose real directory contains @p inRealPath and

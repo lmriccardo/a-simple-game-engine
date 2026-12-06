@@ -61,7 +61,7 @@ asge::BoolResult asge::filesystem::VirtualFileSystem::Mount(
 }
 
 asge::Result<asge::filesystem::Path> asge::filesystem::VirtualFileSystem::Resolve(
-    str::StringCRef inVirtualPath) const noexcept
+    str::StringView inVirtualPath) const noexcept
 {
     // With no mount points yet defined there is nothing to search on
     if ( m_Mounts.empty() )
@@ -78,7 +78,7 @@ asge::Result<asge::filesystem::Path> asge::filesystem::VirtualFileSystem::Resolv
         if ( token == ".." )
         {
             auto const ec = std::make_error_code( std::errc::invalid_argument );
-            return Result<Path>::Err( ec, "\"" + inVirtualPath + "\" contains invalid '..'." );
+            return Result<Path>::Err( ec, "\"" + str::String( inVirtualPath ) + "\" contains invalid '..'." );
         }
     }
 
@@ -103,7 +103,7 @@ asge::Result<asge::filesystem::Path> asge::filesystem::VirtualFileSystem::Resolv
 
     return Result<Path>::Err( 
         make_error_code(errors::VfsError::NotMounted), 
-        inVirtualPath 
+        str::String( inVirtualPath ) 
     );
 }
 
@@ -137,7 +137,7 @@ asge::BoolResult asge::filesystem::VirtualFileSystem::Unmount(
     return BoolResult::Ok();
 }
 
-bool asge::filesystem::VirtualFileSystem::Exists(str::StringCRef inVirtualPath) const noexcept
+bool asge::filesystem::VirtualFileSystem::Exists(str::StringView inVirtualPath) const noexcept
 {
     return Resolve( inVirtualPath ).IsOk();
 }
@@ -149,7 +149,7 @@ const &asge::filesystem::VirtualFileSystem::ListMounts() const noexcept
 }
 
 asge::filesystem::VirtualFileSystem::SplitPath
-asge::filesystem::VirtualFileSystem::SplitRoot(str::StringCRef inVirtualPath) noexcept
+asge::filesystem::VirtualFileSystem::SplitRoot(str::StringView inVirtualPath) noexcept
 {
     str::String normalized = NormalizeVirtualPath( inVirtualPath );
     auto const slash = normalized.find( '/' );
@@ -160,7 +160,7 @@ asge::filesystem::VirtualFileSystem::SplitRoot(str::StringCRef inVirtualPath) no
     return SplitPath{ normalized.substr( 0, slash ), normalized.substr( slash + 1 ) };
 }
 
-bool asge::filesystem::VirtualFileSystem::IsMounted(str::StringCRef inRoot) const noexcept
+bool asge::filesystem::VirtualFileSystem::IsMounted(str::StringView inRoot) const noexcept
 {
     str::String const root = NormalizeVirtualPath( inRoot );
     return std::any_of( m_Mounts.begin(), m_Mounts.end(),
