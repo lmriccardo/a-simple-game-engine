@@ -392,6 +392,26 @@ asge::Result<asge::ecs::Entity> asge::game::scene::SceneManager::CreateEntity() 
     return entity;
 }
 
+asge::Result<asge::ecs::Entity> asge::game::scene::SceneManager::Instantiate(
+    game::asset::ScenePrefab const& inPrefab, std::optional<game::components::Transform> inTransform ) noexcept
+{
+    if ( !m_CurrentScenePath )
+        return Result<ecs::Entity>::Err( make_error_code( errors::SceneError::NoActiveScene ) );
+
+    // LoadAndTag tags every entity the instance created, descendants included
+    ecs::Entity root = ecs::Entity::Null();
+    auto loaded = LoadAndTag( *m_CurrentScenePath, [&]( ecs::Registry& inRegistry ) -> BoolResult
+    {
+        auto instance = m_Serializer.Instantiate( inRegistry, inPrefab, inTransform );
+        if ( !instance ) return BoolResult::Err( instance.Error() );
+        root = instance.Value();
+        return BoolResult::Ok();
+    } );
+    if ( !loaded ) return Result<ecs::Entity>::Err( loaded.Error() );
+
+    return Result<ecs::Entity>::Ok( root );
+}
+
 asge::Result<asge::ecs::Entity> asge::game::scene::SceneManager::DuplicateEntity( ecs::Entity inEntity ) noexcept
 {
     if ( !m_CurrentScenePath )

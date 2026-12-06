@@ -220,6 +220,17 @@ protected:
         return inReg.GetResource<T>().Value().get();
     }
 
+    /** @brief Spawns the prefab at inVirtualPath (e.g. "prefabs/enemy.toml") into the active scene; its root, or Entity::Null() on failure (logged). */
+    asge::ecs::Entity Instantiate( asge::str::StringView inVirtualPath, std::optional<asge::game::components::Transform> inTransform = std::nullopt ) const
+    {
+        auto prefab = m_Context.m_Assets.GetScenePrefab( inVirtualPath );
+        if ( !prefab ) { prefab.LogError(); return asge::ecs::Entity::Null(); }
+
+        auto root = m_Context.m_Scenes.Instantiate( prefab.Value()->Get(), std::move( inTransform ) );
+        if ( !root ) { root.LogError(); return asge::ecs::Entity::Null(); }
+        return root.Value();
+    }
+
     /** @brief Connects inCallback to inSignal until DisconnectAll(). */
     template<typename... Args, typename Callback>
     void Connect( asge::signals::Signal<Args...>& inSignal, Callback&& inCallback )

@@ -311,6 +311,18 @@ public:
     [[nodiscard]] Result<ecs::Entity> DuplicateEntity( ecs::Entity inEntity ) noexcept;
 
     /**
+     * @brief Spawns a fresh copy of a prefab into the active scene.
+     *
+     * The root and every descendant are tagged with the active scene's SceneId,
+     * so they show up in ActiveEntities() and go away with the scene. A given
+     * inTransform replaces the root's. Returns the root entity, or an error if
+     * no scene is active or the prefab can't be instantiated.
+     */
+    [[nodiscard]] Result<ecs::Entity> Instantiate(
+        game::asset::ScenePrefab const& inPrefab,
+        std::optional<game::components::Transform> inTransform = std::nullopt ) noexcept;
+
+    /**
      * @brief The Registry holding the active scene and every additive scene.
      *
      * Merely snapshotted scenes are not here.
