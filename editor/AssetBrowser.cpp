@@ -40,6 +40,8 @@ std::set<std::string> g_LoadedFonts;
 std::set<std::string> g_LoadedMachines;
 std::set<std::string> g_LoadedClipSets;
 std::set<std::string> g_LoadedPrefabs;
+std::set<std::filesystem::path> g_ClipTemplates; // real paths of the project's clip templates
+bool g_ClipTemplatesDirty = false;
 
 // SDL_ShowOpenFileDialog's async result -- same FileDialogResult/
 // DrainFileDialogResult plumbing main.cpp's scene dialogs use.
@@ -590,6 +592,26 @@ void ImportAssets(
     g_LoadedClipSets.insert( inClipSetPaths.begin(), inClipSetPaths.end() );
 }
 
+void RegisterClipTemplate( std::filesystem::path const& inRealPath ) noexcept
+{
+    if ( g_ClipTemplates.insert( inRealPath.lexically_normal() ).second ) g_ClipTemplatesDirty = true;
+}
+
+void ImportClipTemplates( std::vector<std::filesystem::path> const& inRealPaths ) noexcept
+{
+    for ( auto const& p : inRealPaths ) g_ClipTemplates.insert( p.lexically_normal() );
+}
+
+std::vector<std::filesystem::path> KnownClipTemplatePaths() noexcept
+{
+    return { g_ClipTemplates.begin(), g_ClipTemplates.end() };
+}
+
+bool TakeClipTemplatesDirty() noexcept
+{
+    return std::exchange( g_ClipTemplatesDirty, false );
+}
+
 void ClearKnownAssets() noexcept
 {
     g_LoadedTextures.clear();
@@ -599,6 +621,7 @@ void ClearKnownAssets() noexcept
     g_LoadedMachines.clear();
     g_LoadedClipSets.clear();
     g_LoadedPrefabs.clear();
+    g_ClipTemplates.clear();
     g_ThumbnailRetryAt.clear();
 }
 
