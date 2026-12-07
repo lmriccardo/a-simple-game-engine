@@ -113,6 +113,9 @@ add_library(ASGE STATIC
     Game/Systems/UISystem.cpp
     Game/Systems/AnimatorSystem.cpp
 
+    # Quests
+    Game/Design/Quests/QuestEventRegistry.cpp
+
     # Asset Manager
     Game/Assets/AssetManager.cpp
     Game/Assets/AssetResolver.cpp
