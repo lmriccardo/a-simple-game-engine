@@ -195,8 +195,8 @@ public:
 
 template<typename _Callable>
 using future_or_void_t = std::conditional_t<
-    std::is_void_v<functools::_internal::return_type_t<_Callable>>, void,
-    std::future<functools::_internal::return_type_t<_Callable>>
+    std::is_void_v<traits::return_type_t<_Callable>>, void,
+    std::future<traits::return_type_t<_Callable>>
 >;
 
 }
@@ -281,7 +281,7 @@ public:
         );
 
         // If the return type is not void then we need to return the future
-        if constexpr ( !std::is_void_v<functools::_internal::return_type_t<_Callable>> )
+        if constexpr ( !std::is_void_v<traits::return_type_t<_Callable>> )
         {
             auto retFuture = jobPtr->GetFuture();
             m_Queue.TryPush( std::move( jobPtr ) );

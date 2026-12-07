@@ -59,7 +59,7 @@ bool IsAncestor( ecs::Registry& inReg, ecs::Entity inPotentialAncestor, ecs::Ent
  * currently visiting, because that entity's m_NextSibling is read before inFn
  * runs.
  *
- * Constrained via std::invocable rather than functools' function_trait,
+ * Constrained via std::invocable rather than traits::function_trait,
  * since inFn is allowed to be a generic lambda (e.g. `[](auto child){...}`)
  * -- a generic call operator has no fixed argument type to extract until
  * it's actually invoked, so invocability with ecs::Entity is the only
