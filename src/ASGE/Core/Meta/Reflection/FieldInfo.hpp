@@ -1,5 +1,7 @@
 #pragma once
 
+#include <span>
+
 #include <ASGE/Core/Meta/RTTI/TypeInfo.hpp>
 #include <ASGE/Core/Errors.hpp>
 #include <ASGE/Core/Strings.hpp>
@@ -130,5 +132,22 @@ public:
         return Result<U>::Ok( *static_cast<U const*>( ptr.Value() ) );
     }
 };
+
+/**
+ * @brief True if every field in inFields is declared by ClassT.
+ *
+ * Exact match, like FieldInfo::Get: a field inherited from a base of ClassT
+ * is owned by the base and fails. An empty span gives true.
+ */
+template<typename ClassT>
+bool AllFieldInfoMatchOwner( std::span<FieldInfo const> inFields ) noexcept
+{
+    for ( auto const& field : inFields )
+    {
+        if ( field.OwnerType() != rtti::TypeIdOf<ClassT>() )
+            return false;
+    }
+    return true;
+}
 
 }
