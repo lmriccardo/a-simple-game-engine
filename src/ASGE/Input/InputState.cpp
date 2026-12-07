@@ -1,31 +1,31 @@
 #include "InputState.hpp"
 
 using namespace asge::input;
-using namespace asge::event;
+using namespace asge::sysevent;
 
 void InputState::Consume(SystemEvent const &inEvent) noexcept
 {
-    if ( auto const* key = inEvent.TryGet<KeyboardEvent>() )
+    if ( auto const* key = inEvent.TryGet<SystemKeyboardEvent>() )
     {
         auto const idx = static_cast<std::size_t>( key->s_Keycode );
         if ( idx < kKeyCount ) m_KeyCurrentFrame[idx] = key->s_Down;
         return;
     }
 
-    if ( auto const* motion = inEvent.TryGet<MouseMotionEvent>() )
+    if ( auto const* motion = inEvent.TryGet<SystemMouseMotionEvent>() )
     {
         m_MousePos = motion->s_Position;
         return;
     }
 
-    if ( auto const* button = inEvent.TryGet<MouseButtonEvent>() )
+    if ( auto const* button = inEvent.TryGet<SystemMouseButtonEvent>() )
     {
         auto const idx = static_cast<std::size_t>( button->s_Button );
         if ( idx < kMouseBCount ) m_MouseCurrentFrame[idx] = button->s_Down;
         return;
     }
 
-    if ( auto const* wheel = inEvent.TryGet<MouseWheelEvent>() )
+    if ( auto const* wheel = inEvent.TryGet<SystemMouseWheelEvent>() )
     {
         m_ScrollDelta += wheel->s_Scroll;
         return;

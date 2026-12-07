@@ -13,9 +13,9 @@ void MovingBoxState::Render(asge::video::IRenderer &inRenderer)
     m_Box.Render( inRenderer );
 }
 
-void MovingBoxState::OnSystemEvent(asge::event::SystemEvent const &inSysEvent)
+void MovingBoxState::OnSystemEvent(asge::sysevent::SystemEvent const &inSysEvent)
 {
-    auto const* keyEvent = inSysEvent.TryGet<asge::event::KeyboardEvent>();
+    auto const* keyEvent = inSysEvent.TryGet<asge::sysevent::SystemKeyboardEvent>();
     if (!keyEvent) return;
     m_Box.OnKeyboardEvent( *keyEvent );
 }

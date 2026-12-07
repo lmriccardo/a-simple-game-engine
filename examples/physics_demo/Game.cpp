@@ -64,7 +64,7 @@ PhysicsDemoState::PhysicsDemoState(asge::ecs::Registry& inRegistry)
     // Enter, not Stay/Exit -- this demo only cares about the first frame a
     // box touches the trigger zone (it gets despawned that same frame, so
     // there's never a "still overlapping" frame after to report Stay for).
-    m_TriggerConnection = asge::game::events::OnCollisionTriggerEnter().Connect(
+    m_TriggerConnection = asge::game::signals::OnCollisionTriggerEnter().Connect(
         [this]( asge::ecs::Entity inA, asge::ecs::Entity inB ) { HandleTriggerOverlap( inA, inB ); }
     );
 }
@@ -184,7 +184,7 @@ void PhysicsDemoState::DespawnFallenBoxes()
 
 void PhysicsDemoState::HandleTriggerOverlap(asge::ecs::Entity inA, asge::ecs::Entity inB)
 {
-    // events::OnCollisionTriggerEnter() fires synchronously, from inside
+    // signals::OnCollisionTriggerEnter() fires synchronously, from inside
     // systems::CollisionSystem -- itself called partway through
     // PhysicsUpdate, still iterating this frame's contact list. Destroying
     // an entity here rather than deferring it could disturb that in-progress
@@ -282,7 +282,7 @@ void PhysicsDemoState::Render(asge::video::IRenderer &inRenderer)
     }
 }
 
-void PhysicsDemoState::OnSystemEvent([[maybe_unused]] asge::event::SystemEvent const &inSysEvent)
+void PhysicsDemoState::OnSystemEvent([[maybe_unused]] asge::sysevent::SystemEvent const &inSysEvent)
 {
     // Everything here is driven by polling InputState in Update() instead.
 }

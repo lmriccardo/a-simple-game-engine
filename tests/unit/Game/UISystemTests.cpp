@@ -14,7 +14,7 @@
 #include <ASGE/Game/Components/UI/Common.hpp>
 #include <ASGE/Game/Resources/HitEntry.hpp>
 #include <ASGE/Core/ECS/Registry.hpp>
-#include <ASGE/Events/Events.hpp>
+#include <ASGE/SystemEvents/SystemEvents.hpp>
 
 #include <gtest/gtest.h>
 
@@ -25,9 +25,9 @@ namespace
 
 using asge::ecs::Entity;
 using asge::ecs::Registry;
-using asge::event::MouseButtonEvent;
-using asge::event::MouseMotionEvent;
-using asge::event::SystemEvent;
+using asge::sysevent::SystemMouseButtonEvent;
+using asge::sysevent::SystemMouseMotionEvent;
+using asge::sysevent::SystemEvent;
 using asge::game::components::Interactable;
 using asge::game::components::UIButton;
 using asge::game::components::UICheckbox;
@@ -53,14 +53,14 @@ using asge::video::Camera;
 
 SystemEvent MotionEvent(float inX, float inY)
 {
-    MouseMotionEvent e{};
+    SystemMouseMotionEvent e{};
     e.s_Position = { inX, inY };
     return SystemEvent{ std::move(e) };
 }
 
 SystemEvent MouseButtonEv(MouseButton inButton, bool inDown)
 {
-    MouseButtonEvent e{};
+    SystemMouseButtonEvent e{};
     e.s_Button = inButton;
     e.s_Down = inDown;
     return SystemEvent{ std::move(e) };

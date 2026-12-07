@@ -156,6 +156,7 @@ struct SceneContext
     asge::game::scene::SceneManager&          m_Scenes;
     asge::game::asset::AssetManager&          m_Assets;
     asge::video::IRenderer&                   m_Renderer;
+    asge::events::EventBus&                   m_Events;        // game-wide event bus
     std::filesystem::path                     m_ScenePath;
     std::vector<std::filesystem::path> const& m_ProjectScenes; // every scene file of the project, to find a layer's by name
 };
@@ -233,9 +234,17 @@ protected:
 
     /** @brief Connects inCallback to inSignal until DisconnectAll(). */
     template<typename... Args, typename Callback>
-    void Connect( asge::signals::Signal<Args...>& inSignal, Callback&& inCallback )
+    void Connect( asge::events::Signal<Args...>& inSignal, Callback&& inCallback )
     {
         auto connection = inSignal.Connect( std::forward<Callback>( inCallback ) );
+        m_Disconnectors.push_back( [connection]() mutable { connection.Disconnect(); } );
+    }
+
+    /** @brief Subscribes inCallback to game events of type T until DisconnectAll(). */
+    template<typename T, typename Callback>
+    void Subscribe( Callback&& inCallback )
+    {
+        auto connection = m_Context.m_Events.Subscribe<T>( std::forward<Callback>( inCallback ) );
         m_Disconnectors.push_back( [connection]() mutable { connection.Disconnect(); } );
     }
 
@@ -350,7 +359,7 @@ public:
     }
 
     void Render( asge::video::IRenderer& ) override {}
-    void OnSystemEvent( asge::event::SystemEvent const& ) override {}
+    void OnSystemEvent( asge::sysevent::SystemEvent const& ) override {}
 };
 
 /**
@@ -519,7 +528,7 @@ SceneContext ProjectGame::MakeContext( std::string_view inSceneStem )
     {
         if ( scene.stem().string() == inSceneStem ) { scenePath = scene; break; }
     }
-    return SceneContext{ m_SceneManager, m_Assets, m_Renderer, scenePath, GetProject().m_Scenes };
+    return SceneContext{ m_SceneManager, m_Assets, m_Renderer, m_EventBus, scenePath, GetProject().m_Scenes };
 }
 
 std::unique_ptr<ProjectGame::StateType> ProjectGame::CreateState( StateId inId )

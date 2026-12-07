@@ -14,7 +14,7 @@
 #include <ASGE/Core/Time/TimeUtils.hpp>
 #include <ASGE/Core/Logger/Logger.hpp>
 #include <ASGE/Core/Concurrent/Thread.hpp>
-#include <ASGE/Core/Patterns/Signal.hpp>
+#include <ASGE/Core/Events/Signal.hpp>
 #include <ASGE/Core/Errors.hpp>
 #include <ASGE/Core/Strings.hpp>
 
@@ -192,7 +192,7 @@ struct PathHash
     }
 };
 
-using WatcherHandler = signals::Connection<FileEvent const&>;
+using WatcherHandler = events::Connection<FileEvent const&>;
 
 namespace _internal
 {
@@ -239,7 +239,7 @@ private:
 
     static constexpr DWORD MILLISECONDS_TO_WAIT = 300;
 
-    signals::Signal<FileEvent const&> m_OnEvent;                                 // Emits every detected change
+    events::Signal<FileEvent const&> m_OnEvent;                                 // Emits every detected change
     handle_t m_hIOCP; // Windows I/O Completion Port handle
     std::unordered_map<path_type, watched_pointer, PathHash> m_WatchedDirs;      // Watched directories by path
     std::mutex m_DirectoriesMutex;                                               // Guards m_WatchedDirs
@@ -338,7 +338,7 @@ private:
     mutable std::mutex m_WatchesMtx;                                          // Guards m_WatchedStreams
     std::unordered_map<path_type, FSEventEntry, PathHash> m_WatchedStreams;   // Streams by watched directory
 
-    signals::Signal<FileEvent const&> m_OnEvent;                              // Emits every detected change
+    events::Signal<FileEvent const&> m_OnEvent;                              // Emits every detected change
 
     /**
      * @brief Translates FSEvents flags into the matching FEventType.
@@ -429,7 +429,7 @@ private:
     bool m_InotifyValid{false};                                 // True once inotify was created
     bool m_EpollValid{false};                                   // True once epoll was created
 
-    signals::Signal<FileEvent const&> m_OnEvent;                // Emits every detected change
+    events::Signal<FileEvent const&> m_OnEvent;                // Emits every detected change
     std::unordered_map<path_type, handle_t, PathHash> m_WatchFds;  // Watch descriptor per watched directory
     std::unordered_map<std::uint32_t, std::string> m_PendingMoves; // Old names of renames by inotify cookie
 

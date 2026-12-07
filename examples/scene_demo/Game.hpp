@@ -50,7 +50,7 @@ public:
     Update(float inDeltaTime, asge::input::InputState const& inInput) override;
     void Render(asge::video::IRenderer& inRenderer) override;
     [[nodiscard]] asge::graphics::RGBA_Color ClearColor() const noexcept override { return { 15, 15, 20, 255 }; }
-    void OnSystemEvent(asge::event::SystemEvent const& inSysEvent) override;
+    void OnSystemEvent(asge::sysevent::SystemEvent const& inSysEvent) override;
 };
 
 /**
@@ -69,7 +69,7 @@ public:
     [[nodiscard]] std::optional<asge::game::state::Transition<int>>
     Update(float inDeltaTime, asge::input::InputState const& inInput) override;
     void Render(asge::video::IRenderer& inRenderer) override;
-    void OnSystemEvent(asge::event::SystemEvent const& inSysEvent) override;
+    void OnSystemEvent(asge::sysevent::SystemEvent const& inSysEvent) override;
     void OnEnter() override;
     void OnExit() override;
     [[nodiscard]] bool PausesBelow() const noexcept override { return true; }

@@ -26,7 +26,7 @@ asge::Result<T> EnhanceErrorWith( asge::Result<T> const& inResult, Args&&... inA
     return inResult;
 }
 
-template<asge::_internal::traits::ParsableNumber T>
+template<asge::traits::ParsableNumber T>
 asge::Result<T> ParseNumber( asge::str::StringView inText ) noexcept
 {
     T result{};

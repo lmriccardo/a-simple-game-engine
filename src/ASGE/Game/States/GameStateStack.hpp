@@ -125,7 +125,7 @@ public:
      *
      * No-op on an empty stack.
      */
-    void OnSystemEvent( event::SystemEvent const& inSysEvent ) noexcept
+    void OnSystemEvent( sysevent::SystemEvent const& inSysEvent ) noexcept
     {
         if ( !m_States.empty() ) m_States.back()->OnSystemEvent( inSysEvent ); // top only
     }

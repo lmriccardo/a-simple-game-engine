@@ -87,17 +87,17 @@ asge::game::components::Collider asge::game::scene::Serializer<asge::game::compo
     return result;
 }
 
-asge::signals::Signal<asge::ecs::Entity> &asge::game::components::Collider::OnEnter() noexcept
+asge::events::Signal<asge::ecs::Entity> &asge::game::components::Collider::OnEnter() noexcept
 {
     return m_OnEnter.Get();
 }
 
-asge::signals::Signal<asge::ecs::Entity> &asge::game::components::Collider::OnExit() noexcept
+asge::events::Signal<asge::ecs::Entity> &asge::game::components::Collider::OnExit() noexcept
 {
     return m_OnExit.Get();
 }
 
-asge::signals::Signal<asge::ecs::Entity> &asge::game::components::Collider::OnStay() noexcept
+asge::events::Signal<asge::ecs::Entity> &asge::game::components::Collider::OnStay() noexcept
 {
     return m_OnStay.Get();
 }

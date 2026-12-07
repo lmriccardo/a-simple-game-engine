@@ -76,7 +76,7 @@ VectorResult<T> ToTypedVector(std::vector<TOMLValue> const& inVec)
 
     for ( auto const& inElement : inVec )
     {
-        if constexpr ( asge::_internal::traits::is_vector_v<T> )
+        if constexpr ( asge::traits::is_vector_v<T> )
         {
             // nested — recurse into inner vector<TOMLValue>
             auto* row = std::get_if<std::vector<TOMLValue>>(&inElement);
@@ -159,10 +159,10 @@ TOMLTypeInfo DefaultTypeInfoFor() noexcept
     else if constexpr ( std::is_same_v<T, double> ) return TOMLTypeInfo{ ElementType::Double };
     else if constexpr ( std::is_same_v<T, bool> ) return TOMLTypeInfo{ ElementType::Bool };
     else if constexpr ( std::is_same_v<T, std::string> ) return TOMLTypeInfo{ ElementType::String, StringType::Basic };
-    else if constexpr ( asge::_internal::traits::is_vector_v<T> )
+    else if constexpr ( asge::traits::is_vector_v<T> )
         return TOMLTypeInfo{ ElementType::Array, StringType::Invalid, { DefaultTypeInfoFor<typename T::value_type>() } };
     else
-        static_assert( asge::_internal::traits::always_false_v<T>, "unsupported TOML element type" );
+        static_assert( asge::traits::always_false_v<T>, "unsupported TOML element type" );
 }
 
 class Table; // Forward declare table class
@@ -317,7 +317,7 @@ public:
      * alternatives.
      */
     template<typename RetType>
-    requires asge::_internal::traits::variant_contains_v<RetType, ValueType>
+    requires asge::traits::variant_contains_v<RetType, ValueType>
     Result<RetType const*> Get( std::string const& inPath ) const
     {
         std::string_view svPath = str::Trim(inPath);
@@ -375,7 +375,7 @@ public:
      * if T differs from the stored type.
      */
     template<typename T>
-    requires asge::_internal::traits::variant_contains_v<T, ValueType>
+    requires asge::traits::variant_contains_v<T, ValueType>
     BoolResult Set( std::string const& inPath, T inValue ) noexcept
     {
         auto entryResult = FindEntry( inPath );
@@ -417,7 +417,7 @@ public:
         newValues.reserve( inValues.size() );
         for ( auto const& element : inValues )
         {
-            if constexpr ( asge::_internal::traits::is_vector_v<T> )
+            if constexpr ( asge::traits::is_vector_v<T> )
             {
                 std::vector<TOMLValue> nested;
                 nested.reserve( element.size() );
@@ -443,7 +443,7 @@ public:
      * errors) — pair with FindOrCreateTable for that, as TOMLBuilder does.
      */
     template<typename T>
-    requires asge::_internal::traits::variant_contains_v<T, ValueType>
+    requires asge::traits::variant_contains_v<T, ValueType>
     BoolResult SetOrCreate( std::string const& inKey, T inValue ) noexcept
     {
         auto result = Set<T>( inKey, inValue );

@@ -23,8 +23,8 @@
 #include <ASGE/Application/ApplicationConfig.hpp>
 
 // ASGE System Events
-#include <ASGE/Events/Enums.hpp>
-#include <ASGE/Events/Events.hpp>
+#include <ASGE/SystemEvents/Enums.hpp>
+#include <ASGE/SystemEvents/SystemEvents.hpp>
 #include <ASGE/Input/Keycode.hpp>
 #include <ASGE/Input/MouseButton.hpp>
 #include <ASGE/Input/InputState.hpp>
@@ -36,7 +36,7 @@
 #include <ASGE/Game/Utils/SpriteGeometry.hpp>
 #include <ASGE/Game/Systems.hpp>
 #include <ASGE/Game/Assets/AssetManager.hpp>
-#include <ASGE/Game/Events.hpp>
+#include <ASGE/Game/Signals.hpp>
 #include <ASGE/Game/Resources/ActiveCamera.hpp>
 #include <ASGE/Game/Resources/HitEntry.hpp>
 #include <ASGE/Game/Resources/ScreenFade.hpp>
@@ -62,7 +62,7 @@
 #include <ASGE/Core/Math/Math.hpp>
 
 // ASGE Core Patterns
-#include <ASGE/Core/Patterns/Signal.hpp>
+#include <ASGE/Core/Events/Signal.hpp>
 
 // ASGE Core Concurrent
 #include <ASGE/Core/Concurrent/Thread.hpp>

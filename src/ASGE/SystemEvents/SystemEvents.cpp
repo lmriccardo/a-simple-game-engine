@@ -1,8 +1,8 @@
-#include "Events.hpp"
+#include "SystemEvents.hpp"
 
-using namespace asge::event;
+using namespace asge::sysevent;
 
-SystemEvent asge::event::_internal::ProcessEvent(void const *inPlftEvent) noexcept
+SystemEvent asge::sysevent::_internal::ProcessEvent(void const *inPlftEvent) noexcept
 {
     // If the input platform event point is a nullptr
     // it does not know which event is declared and
@@ -20,13 +20,13 @@ SystemEvent asge::event::_internal::ProcessEvent(void const *inPlftEvent) noexce
     return rEvent;
 }
 
-bool asge::event::SystemEvent::IsUnknown() const noexcept
+bool asge::sysevent::SystemEvent::IsUnknown() const noexcept
 {
-    return std::holds_alternative<UnknownEvent>( m_Event );
+    return std::holds_alternative<SystemUnknownEvent>( m_Event );
 }
 
-SystemEvent const &asge::event::SystemEvent::GetUnknown() noexcept
+SystemEvent const &asge::sysevent::SystemEvent::GetUnknown() noexcept
 {
-    static SystemEvent se{ UnknownEvent{} };
+    static SystemEvent se{ SystemUnknownEvent{} };
     return se;
 }

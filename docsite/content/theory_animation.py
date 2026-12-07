@@ -81,7 +81,7 @@ last frame:</p>
   <li><code>hold</code> stays on the last frame and marks the animator finished; an <code>atEnd</code> transition can then leave.</li>
   <li><code>restore</code> gives the sprite its original source rect back.</li>
 </ul>
-<p>Each finished playback emits <code>events::OnAnimationFinished()</code> with the entity, a <a href="events-signals.html">signal</a>
+<p>Each finished playback emits <code>signals::OnAnimationFinished()</code> with the entity, a <a href="events-signals.html">signal</a>
 gameplay code can connect to. While playing, the animator owns the sprite's source rect; <code>Stop</code> releases it and
 <code>Resume</code> takes it back.</p>
 

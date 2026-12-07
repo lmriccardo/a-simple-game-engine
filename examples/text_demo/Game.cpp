@@ -112,7 +112,7 @@ void TextDemoState::Render(asge::video::IRenderer &inRenderer)
     }
 }
 
-void TextDemoState::OnSystemEvent([[maybe_unused]] asge::event::SystemEvent const &inSysEvent)
+void TextDemoState::OnSystemEvent([[maybe_unused]] asge::sysevent::SystemEvent const &inSysEvent)
 {
 }
 

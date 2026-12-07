@@ -113,7 +113,7 @@ public:
             return Result<T>::Err( make_error_code( errors::ConfError::ConfigurationNotLoaded ) );
         }
 
-        if constexpr ( asge::_internal::traits::is_vector_v<T> ) {
+        if constexpr ( asge::traits::is_vector_v<T> ) {
             return cfg->template GetTypedArray<typename T::value_type>( inParamPath );
         } else {
             auto result = cfg->template Get<T>( inParamPath );
@@ -140,7 +140,7 @@ public:
             return BoolResult::Err( make_error_code( errors::ConfError::ConfigurationNotLoaded ) );
         }
 
-        if constexpr ( asge::_internal::traits::is_vector_v<T> ) {
+        if constexpr ( asge::traits::is_vector_v<T> ) {
             return cfg->template SetTypedArray<typename T::value_type>( inParamPath, inValue );
         } else {
             return cfg->template Set<T>( inParamPath, std::move(inValue) );

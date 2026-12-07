@@ -82,7 +82,7 @@ void TextureDemoState::Render(asge::video::IRenderer &inRenderer)
     }
 }
 
-void TextureDemoState::OnSystemEvent([[maybe_unused]] asge::event::SystemEvent const &inSysEvent)
+void TextureDemoState::OnSystemEvent([[maybe_unused]] asge::sysevent::SystemEvent const &inSysEvent)
 {
 }
 

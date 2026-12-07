@@ -152,11 +152,11 @@ void CameraDemoState::Render(asge::video::IRenderer &inRenderer)
     inRenderer.SetCamera(m_Camera);
 }
 
-void CameraDemoState::OnSystemEvent(asge::event::SystemEvent const &inSysEvent)
+void CameraDemoState::OnSystemEvent(asge::sysevent::SystemEvent const &inSysEvent)
 {
-    auto const* keyEvent = inSysEvent.TryGet<asge::event::KeyboardEvent>();
+    auto const* keyEvent = inSysEvent.TryGet<asge::sysevent::SystemKeyboardEvent>();
     if ( !keyEvent ) return;
-    if ( keyEvent->s_Type != asge::event::EventType::KEYBOARD_KEY_PRESSED ) return;
+    if ( keyEvent->s_Type != asge::sysevent::SystemEventType::KEYBOARD_KEY_PRESSED ) return;
     if ( keyEvent->s_Keycode == Keycode::R ) m_Camera = Camera{};
 }
 

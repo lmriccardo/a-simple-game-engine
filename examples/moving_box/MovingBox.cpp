@@ -21,9 +21,9 @@ void MovingBox::Render(asge::video::IRenderer &inRender)
     );
 }
 
-void MovingBox::OnKeyboardEvent(asge::event::KeyboardEvent const &inKeyEvent)
+void MovingBox::OnKeyboardEvent(asge::sysevent::SystemKeyboardEvent const &inKeyEvent)
 {
-    bool pressed = inKeyEvent.s_Type == asge::event::EventType::KEYBOARD_KEY_PRESSED;
+    bool pressed = inKeyEvent.s_Type == asge::sysevent::SystemEventType::KEYBOARD_KEY_PRESSED;
 
     switch (inKeyEvent.s_Keycode)
     {

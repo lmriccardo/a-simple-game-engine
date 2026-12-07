@@ -45,7 +45,7 @@ public:
     void Render(asge::video::IRenderer& inRenderer) override;
     void RenderBackground(asge::video::IRenderer& inRenderer) override;
     [[nodiscard]] asge::graphics::RGBA_Color ClearColor() const noexcept override;
-    void OnSystemEvent(asge::event::SystemEvent const& inSysEvent) override;
+    void OnSystemEvent(asge::sysevent::SystemEvent const& inSysEvent) override;
 };
 
 class PathFollowingDemoGame final : public asge::game::Game<int>

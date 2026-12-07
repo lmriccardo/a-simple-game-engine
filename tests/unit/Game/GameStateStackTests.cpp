@@ -42,7 +42,7 @@ public:
         if (m_RenderOrder) m_RenderOrder->push_back(m_Id);
     }
 
-    void OnSystemEvent(asge::event::SystemEvent const&) override { ++m_EventCount; }
+    void OnSystemEvent(asge::sysevent::SystemEvent const&) override { ++m_EventCount; }
 
     void OnEnter() override { ++m_EnterCount; }
     void OnExit()  override { ++m_ExitCount; }
@@ -267,7 +267,7 @@ TEST_F(GameStateStackTest, OnSystemEvent_DispatchedToTopStateOnly)
     m_Stack.PushRaw(&m_A);
     m_Stack.PushRaw(&m_B);
 
-    m_Stack.OnSystemEvent(asge::event::SystemEvent{});
+    m_Stack.OnSystemEvent(asge::sysevent::SystemEvent{});
 
     EXPECT_EQ(m_B.m_EventCount, 1);
     EXPECT_EQ(m_A.m_EventCount, 0);
@@ -275,7 +275,7 @@ TEST_F(GameStateStackTest, OnSystemEvent_DispatchedToTopStateOnly)
 
 TEST_F(GameStateStackTest, OnSystemEvent_EmptyStack_IsNoOp)
 {
-    m_Stack.OnSystemEvent(asge::event::SystemEvent{});
+    m_Stack.OnSystemEvent(asge::sysevent::SystemEvent{});
     SUCCEED();
 }
 

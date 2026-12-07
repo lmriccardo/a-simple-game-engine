@@ -37,7 +37,7 @@ public:
     Update(float inDeltaTime, asge::input::InputState const& inInput) override;
     void Render(asge::video::IRenderer& inRenderer) override;
     [[nodiscard]] asge::graphics::RGBA_Color ClearColor() const noexcept override { return { 15, 15, 20, 255 }; }
-    void OnSystemEvent(asge::event::SystemEvent const& inSysEvent) override;
+    void OnSystemEvent(asge::sysevent::SystemEvent const& inSysEvent) override;
 };
 
 class AnimatorDemoGame final : public asge::game::Game<int>

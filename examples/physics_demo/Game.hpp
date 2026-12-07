@@ -10,7 +10,7 @@
  * is a static Trigger Collider instead -- boxes fall/settle against the
  * Solid geometry as normal, but pass straight through the trigger zone
  * without being pushed; overlapping it despawns the box, via
- * events::OnCollisionTriggerEnter rather than a Collider push-out.
+ * signals::OnCollisionTriggerEnter rather than a Collider push-out.
  *
  * Left-click drops a new box -- Transform + Velocity + Collider + Rigidbody
  * with a randomized mass -- at the cursor; every frame runs
@@ -38,7 +38,7 @@ class PhysicsDemoState final : public asge::game::state::IGameState<int>
 
     asge::ecs::Entity m_TriggerZone{ asge::ecs::Entity::Null() };
     std::vector<asge::ecs::Entity> m_ConsumedByTrigger; // boxes to destroy on the next Update() -- see HandleTriggerOverlap
-    asge::signals::Connection<asge::ecs::Entity, asge::ecs::Entity> m_TriggerConnection;
+    asge::events::Connection<asge::ecs::Entity, asge::ecs::Entity> m_TriggerConnection;
 
     void SpawnStaticGeometry();
     void SpawnTriggerZone();
@@ -61,7 +61,7 @@ public:
     Update(float inDeltaTime, asge::input::InputState const& inInput) override;
     void Render(asge::video::IRenderer& inRenderer) override;
     [[nodiscard]] asge::graphics::RGBA_Color ClearColor() const noexcept override { return { 18, 18, 24, 255 }; }
-    void OnSystemEvent(asge::event::SystemEvent const& inSysEvent) override;
+    void OnSystemEvent(asge::sysevent::SystemEvent const& inSysEvent) override;
 };
 
 class PhysicsDemoGame final : public asge::game::Game<int>

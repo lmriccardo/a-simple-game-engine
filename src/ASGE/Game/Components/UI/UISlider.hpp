@@ -1,6 +1,6 @@
 #pragma once
 
-#include <ASGE/Core/Patterns/Signal.hpp>
+#include <ASGE/Core/Events/Signal.hpp>
 #include <ASGE/Core/Graphics/Color.hpp>
 #include <ASGE/Game/Scene/Serialize.hpp>
 #include "Common.hpp"
@@ -34,7 +34,7 @@ struct UISlider
     details::StateColors m_ThumbColor   {};                             // Thumb colors for normal, hover and pressed
 
     // Runtime attributes
-    signals::Signal<float> m_OnValueChanged; // Fires with the new value whenever dragging changes it
+    asge::events::Signal<float> m_OnValueChanged; // Fires with the new value whenever dragging changes it
 };
 
 /**

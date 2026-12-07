@@ -1,4 +1,4 @@
-#include <ASGE/Events/Events.hpp>
+#include <ASGE/SystemEvents/SystemEvents.hpp>
 
 #include <SDL3/SDL_events.h>
 
@@ -7,12 +7,12 @@
 namespace
 {
 
-using asge::event::EventType;
-using asge::event::MouseButtonEvent;
-using asge::event::MouseMotionEvent;
-using asge::event::MouseWheelEvent;
-using asge::event::SystemEvent;
-using asge::event::_internal::ProcessEvent;
+using asge::sysevent::SystemEventType;
+using asge::sysevent::SystemMouseButtonEvent;
+using asge::sysevent::SystemMouseMotionEvent;
+using asge::sysevent::SystemMouseWheelEvent;
+using asge::sysevent::SystemEvent;
+using asge::sysevent::_internal::ProcessEvent;
 using asge::input::MouseButton;
 
 SDL_Event MakeSdlEvent()
@@ -38,9 +38,9 @@ TEST(MouseEventTranslationTest, Motion_ProducesMouseMotionEvent)
 
     SystemEvent sysEvent = ProcessEvent( &sdlEvent );
 
-    auto const* motion = sysEvent.TryGet<MouseMotionEvent>();
+    auto const* motion = sysEvent.TryGet<SystemMouseMotionEvent>();
     ASSERT_NE( motion, nullptr );
-    EXPECT_EQ( motion->s_Type, EventType::MOUSE_MOTION );
+    EXPECT_EQ( motion->s_Type, SystemEventType::MOUSE_MOTION );
     EXPECT_EQ( motion->s_WindowId, 7u );
     EXPECT_EQ( motion->s_MouseId, 1u );
     EXPECT_FLOAT_EQ( motion->s_Position.x(), 12.f );
@@ -65,9 +65,9 @@ TEST(MouseEventTranslationTest, ButtonDown_ProducesPressedEvent)
 
     SystemEvent sysEvent = ProcessEvent( &sdlEvent );
 
-    auto const* button = sysEvent.TryGet<MouseButtonEvent>();
+    auto const* button = sysEvent.TryGet<SystemMouseButtonEvent>();
     ASSERT_NE( button, nullptr );
-    EXPECT_EQ( button->s_Type, EventType::MOUSE_BUTTON_PRESSED );
+    EXPECT_EQ( button->s_Type, SystemEventType::MOUSE_BUTTON_PRESSED );
     EXPECT_EQ( button->s_Button, MouseButton::LEFT );
     EXPECT_TRUE( button->s_Down );
     EXPECT_EQ( button->s_Clicks, 1u );
@@ -84,9 +84,9 @@ TEST(MouseEventTranslationTest, ButtonUp_ProducesReleasedEvent)
 
     SystemEvent sysEvent = ProcessEvent( &sdlEvent );
 
-    auto const* button = sysEvent.TryGet<MouseButtonEvent>();
+    auto const* button = sysEvent.TryGet<SystemMouseButtonEvent>();
     ASSERT_NE( button, nullptr );
-    EXPECT_EQ( button->s_Type, EventType::MOUSE_BUTTON_RELEASED );
+    EXPECT_EQ( button->s_Type, SystemEventType::MOUSE_BUTTON_RELEASED );
     EXPECT_EQ( button->s_Button, MouseButton::RIGHT );
     EXPECT_FALSE( button->s_Down );
 }
@@ -106,9 +106,9 @@ TEST(MouseEventTranslationTest, Wheel_ProducesWheelEvent)
 
     SystemEvent sysEvent = ProcessEvent( &sdlEvent );
 
-    auto const* wheel = sysEvent.TryGet<MouseWheelEvent>();
+    auto const* wheel = sysEvent.TryGet<SystemMouseWheelEvent>();
     ASSERT_NE( wheel, nullptr );
-    EXPECT_EQ( wheel->s_Type, EventType::MOUSE_WHEEL_MOTION );
+    EXPECT_EQ( wheel->s_Type, SystemEventType::MOUSE_WHEEL_MOTION );
     EXPECT_EQ( wheel->s_WindowId, 9u );
     EXPECT_FLOAT_EQ( wheel->s_Scroll.y(), 3.f );
     EXPECT_FLOAT_EQ( wheel->s_Position.x(), 40.f );
@@ -124,9 +124,9 @@ TEST(MouseEventTranslationTest, QuitEvent_IsNotAMouseEvent)
 
     SystemEvent sysEvent = ProcessEvent( &sdlEvent );
 
-    EXPECT_EQ( sysEvent.TryGet<MouseMotionEvent>(), nullptr );
-    EXPECT_EQ( sysEvent.TryGet<MouseButtonEvent>(), nullptr );
-    EXPECT_EQ( sysEvent.TryGet<MouseWheelEvent>(), nullptr );
+    EXPECT_EQ( sysEvent.TryGet<SystemMouseMotionEvent>(), nullptr );
+    EXPECT_EQ( sysEvent.TryGet<SystemMouseButtonEvent>(), nullptr );
+    EXPECT_EQ( sysEvent.TryGet<SystemMouseWheelEvent>(), nullptr );
 }
 
 }

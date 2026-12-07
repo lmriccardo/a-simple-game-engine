@@ -1,7 +1,7 @@
 #pragma once
 
 #include <ASGE/Core/Graphics/Color.hpp>
-#include <ASGE/Core/Patterns/Signal.hpp>
+#include <ASGE/Core/Events/Signal.hpp>
 #include <ASGE/Game/Scene/Serialize.hpp>
 
 namespace asge::game::components
@@ -30,7 +30,7 @@ enum class FillDirection
 struct UIProgressBar
 {
     using Color  = graphics::RGBA_Color;
-    using Signal = signals::Signal<float>;
+    using Signal = asge::events::Signal<float>;
 
     // Serializable fields
     FillDirection   m_Direction         { FillDirection::LeftToRight };          // Direction the fill grows

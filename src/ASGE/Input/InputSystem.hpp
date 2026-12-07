@@ -39,7 +39,7 @@ public:
      * to InputState::Consume(), which ignores event types that carry no
      * keyboard or mouse data, so it is safe to pass the whole event stream.
      */
-    void ProcessEvent( event::SystemEvent const& inEvent ) noexcept;
+    void ProcessEvent( sysevent::SystemEvent const& inEvent ) noexcept;
 
     /**
      * @brief Read-only access to the queryable input state.

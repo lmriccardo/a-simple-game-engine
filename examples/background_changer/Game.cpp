@@ -11,9 +11,9 @@ void BackgroundChangingState::Render(asge::video::IRenderer &inRenderer)
     inRenderer.Clear(m_BackgroundComponent.GetColor());
 }
 
-void BackgroundChangingState::OnSystemEvent(asge::event::SystemEvent const &inSysEvent)
+void BackgroundChangingState::OnSystemEvent(asge::sysevent::SystemEvent const &inSysEvent)
 {
-    if ( auto const* keyEvent = inSysEvent.TryGet<asge::event::KeyboardEvent>() )
+    if ( auto const* keyEvent = inSysEvent.TryGet<asge::sysevent::SystemKeyboardEvent>() )
     {
         if ( keyEvent->s_Down && keyEvent->s_Keycode == asge::input::Keycode::SPACE )
         {

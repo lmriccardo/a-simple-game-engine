@@ -56,7 +56,7 @@ void ShapesDemoState::Render(asge::video::IRenderer &inRenderer)
     );
 }
 
-void ShapesDemoState::OnSystemEvent([[maybe_unused]] asge::event::SystemEvent const &inSysEvent)
+void ShapesDemoState::OnSystemEvent([[maybe_unused]] asge::sysevent::SystemEvent const &inSysEvent)
 {
 }
 

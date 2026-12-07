@@ -7,7 +7,7 @@
 #include "../Components/PathFollow.hpp"
 #include "../Components/Path.hpp"
 #include "../Components/Hierarchy.hpp"
-#include "../Events.hpp"
+#include "../Signals.hpp"
 #include "../Resources/FrozenScenes.hpp"
 
 #include <ASGE/Core/Math/Geometry/Collision.hpp>
@@ -445,9 +445,9 @@ void asge::game::systems::CollisionSystem(ecs::Registry &inRegistry, PhysicsStat
     {
         auto const event = contact.m_Enter ? TriggerEvent::Enter : TriggerEvent::Stay;
         if ( contact.m_Enter )
-            events::OnCollisionTriggerEnter().Emit( contact.m_First, contact.m_Second );
+            signals::OnCollisionTriggerEnter().Emit( contact.m_First, contact.m_Second );
         else
-            events::OnCollisionTriggerStay().Emit( contact.m_First, contact.m_Second );
+            signals::OnCollisionTriggerStay().Emit( contact.m_First, contact.m_Second );
 
         EmitOnBothSides( inRegistry, contact.m_First, contact.m_Second, event );
     }
@@ -458,7 +458,7 @@ void asge::game::systems::CollisionSystem(ecs::Registry &inRegistry, PhysicsStat
     {
         if ( triggerPairs.contains( pair ) ) continue;
 
-        events::OnCollisionTriggerExit().Emit( pair.m_First, pair.m_Second );
+        signals::OnCollisionTriggerExit().Emit( pair.m_First, pair.m_Second );
         EmitExit( inRegistry, pair, sides );
     }
 
@@ -559,6 +559,6 @@ void asge::game::systems::PathFollowingSystem(ecs::Registry &inRegistry, float i
         }
 
         // A finished follower is skipped by the early-out above, so m_Finished being set here means it flipped this frame: once per run.
-        if ( pathFollow.m_Finished ) events::OnPathFinished().Emit( e );
+        if ( pathFollow.m_Finished ) signals::OnPathFinished().Emit( e );
     }
 }

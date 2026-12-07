@@ -203,7 +203,7 @@ void CompositingDemoState::Render([[maybe_unused]] asge::video::IRenderer& inRen
     // Nothing to draw: Game<> already rendered the scene sprites and the ScreenFade overlay.
 }
 
-void CompositingDemoState::OnSystemEvent([[maybe_unused]] asge::event::SystemEvent const& inSysEvent)
+void CompositingDemoState::OnSystemEvent([[maybe_unused]] asge::sysevent::SystemEvent const& inSysEvent)
 {
 }
 

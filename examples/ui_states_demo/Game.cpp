@@ -220,7 +220,7 @@ void UIStatesDemoState::Render( [[maybe_unused]] asge::video::IRenderer& inRende
 {
 }
 
-void UIStatesDemoState::OnSystemEvent( [[maybe_unused]] asge::event::SystemEvent const& inSysEvent )
+void UIStatesDemoState::OnSystemEvent( [[maybe_unused]] asge::sysevent::SystemEvent const& inSysEvent )
 {
 }
 

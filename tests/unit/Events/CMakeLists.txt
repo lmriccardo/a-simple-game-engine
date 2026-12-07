@@ -1,6 +1,5 @@
 add_executable(ASGE_EventsTests
-    MouseEventTranslationTests.cpp
-    KeycodeTranslationTests.cpp
+    EventBusTests.cpp
 )
 
 target_link_libraries(ASGE_EventsTests

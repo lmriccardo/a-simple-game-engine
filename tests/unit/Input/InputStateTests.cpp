@@ -1,24 +1,24 @@
 #include <ASGE/Input/InputState.hpp>
-#include <ASGE/Events/Events.hpp>
+#include <ASGE/SystemEvents/SystemEvents.hpp>
 
 #include <gtest/gtest.h>
 
 namespace
 {
 
-using asge::event::KeyboardEvent;
-using asge::event::MouseButtonEvent;
-using asge::event::MouseMotionEvent;
-using asge::event::MouseWheelEvent;
-using asge::event::QuitEvent;
-using asge::event::SystemEvent;
+using asge::sysevent::SystemKeyboardEvent;
+using asge::sysevent::SystemMouseButtonEvent;
+using asge::sysevent::SystemMouseMotionEvent;
+using asge::sysevent::SystemMouseWheelEvent;
+using asge::sysevent::SystemQuitEvent;
+using asge::sysevent::SystemEvent;
 using asge::input::InputState;
 using asge::input::Keycode;
 using asge::input::MouseButton;
 
 SystemEvent KeyEvent(Keycode inKey, bool inDown)
 {
-    KeyboardEvent e{};
+    SystemKeyboardEvent e{};
     e.s_Keycode = inKey;
     e.s_Down = inDown;
     return SystemEvent{ std::move(e) };
@@ -26,7 +26,7 @@ SystemEvent KeyEvent(Keycode inKey, bool inDown)
 
 SystemEvent MouseButtonEv(MouseButton inButton, bool inDown)
 {
-    MouseButtonEvent e{};
+    SystemMouseButtonEvent e{};
     e.s_Button = inButton;
     e.s_Down = inDown;
     return SystemEvent{ std::move(e) };
@@ -34,14 +34,14 @@ SystemEvent MouseButtonEv(MouseButton inButton, bool inDown)
 
 SystemEvent MotionEvent(float inX, float inY)
 {
-    MouseMotionEvent e{};
+    SystemMouseMotionEvent e{};
     e.s_Position = { inX, inY };
     return SystemEvent{ std::move(e) };
 }
 
 SystemEvent WheelEvent(float inX, float inY)
 {
-    MouseWheelEvent e{};
+    SystemMouseWheelEvent e{};
     e.s_Scroll = { inX, inY };
     return SystemEvent{ std::move(e) };
 }
@@ -158,7 +158,7 @@ TEST(InputStateTest, ScrollDelta_AccumulatesWithinAFrameAndResetsOnNewFrame)
 TEST(InputStateTest, Consume_IgnoresUnrelatedEventsWithoutCrashing)
 {
     InputState state;
-    EXPECT_NO_THROW( state.Consume( SystemEvent{ QuitEvent{} } ) );
+    EXPECT_NO_THROW( state.Consume( SystemEvent{ SystemQuitEvent{} } ) );
     EXPECT_FALSE( state.IsKeyDown(Keycode::W) );
 }
 

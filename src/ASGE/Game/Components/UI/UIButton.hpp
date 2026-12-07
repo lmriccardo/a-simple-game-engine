@@ -1,6 +1,6 @@
 #pragma once
 
-#include <ASGE/Core/Patterns/Signal.hpp>
+#include <ASGE/Core/Events/Signal.hpp>
 #include <ASGE/Game/Scene/Serialize.hpp>
 #include "Common.hpp"
 
@@ -23,7 +23,7 @@ struct UIButton
     details::StateColors m_Colors; // Fill colors for normal, hover and pressed
 
     // Runtime
-    signals::Signal<> m_OnClick{}; // Fired by systems::UIInteractionSystem on click
+    asge::events::Signal<> m_OnClick{}; // Fired by systems::UIInteractionSystem on click
 };
 
 }

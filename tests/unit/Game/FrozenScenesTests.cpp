@@ -4,7 +4,7 @@
 #include <ASGE/Game/Components/Velocity.hpp>
 #include <ASGE/Game/Components/Collider.hpp>
 #include <ASGE/Game/Components/Rigidbody.hpp>
-#include <ASGE/Game/Events.hpp>
+#include <ASGE/Game/Signals.hpp>
 
 #include <gtest/gtest.h>
 
@@ -130,7 +130,7 @@ TEST_F(FrozenScenesTest, CollisionSystem_FreezingAnOverlappingTriggerPairEmitsNo
     trigger( 6.0f );
 
     int exits = 0;
-    auto connection = asge::game::events::OnCollisionTriggerExit().Connect(
+    auto connection = asge::game::signals::OnCollisionTriggerExit().Connect(
         [&]( Entity, Entity ) { ++exits; } );
 
     asge::game::systems::PhysicsState state;

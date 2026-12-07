@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <array>
 #include <ASGE/Core/Math/LinearAlgebra/Vector2.hpp>
-#include <ASGE/Events/Events.hpp>
+#include <ASGE/SystemEvents/SystemEvents.hpp>
 #include "Keycode.hpp"
 #include "MouseButton.hpp"
 
@@ -81,7 +81,7 @@ public:
      * add to the scroll accumulator. Any other event type is ignored, and
      * out-of-range keycodes/buttons are dropped instead of indexing the arrays.
      */
-    void Consume( event::SystemEvent const& inEvent ) noexcept;
+    void Consume( sysevent::SystemEvent const& inEvent ) noexcept;
 
     /**
      * @brief Rolls the current frame into the previous one and clears the scroll.

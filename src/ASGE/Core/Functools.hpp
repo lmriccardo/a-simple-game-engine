@@ -242,9 +242,9 @@ namespace _internal
  */
 template<std::size_t Icurr, std::size_t Iend, typename Tuple, typename BinOp>
 auto ReduceTupleImpl( Tuple const& t, BinOp&& b )
-    -> asge::_internal::traits::tuple_fold_type_t<Tuple>
+    -> asge::traits::tuple_fold_type_t<Tuple>
 {
-    auto c = asge::_internal::traits::get_element_as_fold_type<Icurr>(t);
+    auto c = asge::traits::get_element_as_fold_type<Icurr>(t);
     if constexpr ( Icurr + 1 == Iend ) return c;
     else {
         return b( ReduceTupleImpl<Icurr+1,Iend>(t, std::forward<BinOp>(b)), c );

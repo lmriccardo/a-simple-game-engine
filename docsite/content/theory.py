@@ -143,7 +143,7 @@ public:
     std::optional<asge::game::state::Transition<StateId>>
     Update( float inDt, asge::input::InputState const& inInput ) override { return std::nullopt; }
     void Render( asge::video::IRenderer& ) override {}
-    void OnSystemEvent( asge::event::SystemEvent const& ) override {}
+    void OnSystemEvent( asge::sysevent::SystemEvent const& ) override {}
 };
 
 class MyGame final : public asge::game::Game<StateId>
@@ -245,7 +245,7 @@ a named <code>TimingBucket</code> held by the <code>TimingProfiler</code> single
 <a href="../../examples/scoped_profiler.html">Scoped profiler example</a> &middot; <a href="../../examples/moving_box.html">Moving box</a></p>
 """
 
-SIGNAL_SNIPPET = """asge::signals::Signal<int> onScore;
+SIGNAL_SNIPPET = """asge::events::Signal<int> onScore;
 
 // Slot signature must match the signal's: void(int)
 auto connection = onScore.Connect( []( int points ) { /* update HUD */ } );
@@ -253,9 +253,9 @@ auto connection = onScore.Connect( []( int points ) { /* update HUD */ } );
 onScore.Emit( 10 );        // runs every connected slot
 connection.Disconnect();   // or pass a lifetime token to Connect() for automatic cleanup"""
 
-EVENTS_SNIPPET = """void OnSystemEvent( asge::event::SystemEvent const& inSysEvent ) override
+EVENTS_SNIPPET = """void OnSystemEvent( asge::sysevent::SystemEvent const& inSysEvent ) override
 {
-    if ( auto const* key = inSysEvent.TryGet<asge::event::KeyboardEvent>() )
+    if ( auto const* key = inSysEvent.TryGet<asge::sysevent::SystemKeyboardEvent>() )
     {
         // react to the key press
     }
@@ -289,16 +289,16 @@ automatically when the listener goes away.</p>
 <h2>How ASGE does it</h2>
 """ + EVENTS_DIAGRAM + """
 <h3>System events</h3>
-<p>SDL events are translated once, in <code>event::_internal::ProcessEvent</code>, into
-<code>asge::event::SystemEvent</code>: a <code>std::variant</code> over <code>QuitEvent</code>,
-<code>WindowEvent</code>, <code>KeyboardEvent</code>, <code>MouseMotionEvent</code>, <code>MouseButtonEvent</code>,
-<code>MouseWheelEvent</code> and <code>UnknownEvent</code>. Game code never sees SDL types; it asks for the case it cares
+<p>SDL events are translated once, in <code>sysevent::_internal::ProcessEvent</code>, into
+<code>asge::sysevent::SystemEvent</code>: a <code>std::variant</code> over <code>SystemQuitEvent</code>,
+<code>SystemWindowEvent</code>, <code>SystemKeyboardEvent</code>, <code>SystemMouseMotionEvent</code>, <code>SystemMouseButtonEvent</code>,
+<code>SystemMouseWheelEvent</code> and <code>SystemUnknownEvent</code>. Game code never sees SDL types; it asks for the case it cares
 about with <code>TryGet&lt;EventT&gt;()</code>, which returns a pointer or null. <code>Application</code> forwards each event
 to the input system and then to <code>Game::OnSystemEvent</code>.</p>
 """ + code_card("state.cpp", "cpp", EVENTS_SNIPPET) + """
 
 <h3>Signals</h3>
-<p><code>asge::signals::Signal&lt;Args...&gt;</code> is a thread-safe, type-checked signal: every slot must have the
+<p><code>asge::events::Signal&lt;Args...&gt;</code> is a thread-safe, type-checked signal: every slot must have the
 signature of the signal. <code>Connect()</code> returns a <code>Connection</code>. A connection ends when you call
 <code>Disconnect()</code> or when the optional <em>lifetime token</em> (a weak pointer you pass to <code>Connect()</code>)
 expires. Dead connections are pruned automatically on the next <code>Emit()</code>.</p>
@@ -309,7 +309,7 @@ expires. Dead connections are pruned automatically on the next <code>Emit()</cod
 announcing a score change to the HUD.</p>
 
 <h2>See also</h2>
-<p>Source: """ + src("Events/Events.hpp") + ", " + src("Core/Patterns/Signal.hpp") + """.
+<p>Source: """ + src("SystemEvents/SystemEvents.hpp") + ", " + src("Core/Events/Signal.hpp") + """.
 <a href="../../examples/input_demo.html">Input demo</a></p>
 """
 

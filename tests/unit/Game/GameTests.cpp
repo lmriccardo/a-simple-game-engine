@@ -54,7 +54,7 @@ public:
 
     asge::graphics::RGBA_Color m_Clear{ 0, 0, 0, 255 };
 
-    void OnSystemEvent(asge::event::SystemEvent const&) override { ++m_EventCount; }
+    void OnSystemEvent(asge::sysevent::SystemEvent const&) override { ++m_EventCount; }
     void OnEnter() override { ++m_EnterCount; }
     void OnExit()  override { ++m_ExitCount; }
 
@@ -187,7 +187,7 @@ TEST_F(GameTest, Update_PopTransition_ExitsTopAndReturnsToPrevious)
     EXPECT_EQ(m_Game.m_Created[1]->m_ExitCount, 1);
 
     // Only state 0 should be left on the stack -- events reach it again.
-    m_Game.OnSystemEvent(asge::event::SystemEvent{});
+    m_Game.OnSystemEvent(asge::sysevent::SystemEvent{});
     EXPECT_EQ(m_Game.m_Created[0]->m_EventCount, 1);
 }
 
@@ -202,7 +202,7 @@ TEST_F(GameTest, Update_ReplaceTransition_ExitsOldEntersNewAtSameDepth)
     EXPECT_EQ(m_Game.m_Created[1]->m_EnterCount, 1);
 
     // Replace keeps the stack depth at one -- an event now reaches only state 1.
-    m_Game.OnSystemEvent(asge::event::SystemEvent{});
+    m_Game.OnSystemEvent(asge::sysevent::SystemEvent{});
     EXPECT_EQ(m_Game.m_Created[1]->m_EventCount, 1);
     EXPECT_EQ(m_Game.m_Created[0]->m_EventCount, 0);
 }
@@ -278,7 +278,7 @@ TEST_F(GameTest, OnSystemEvent_ForwardsToTopmostState)
 {
     m_Game.SetInitialState(0);
 
-    m_Game.OnSystemEvent(asge::event::SystemEvent{});
+    m_Game.OnSystemEvent(asge::sysevent::SystemEvent{});
 
     EXPECT_EQ(m_Game.m_Created[0]->m_EventCount, 1);
 }
