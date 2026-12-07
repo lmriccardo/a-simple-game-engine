@@ -345,6 +345,28 @@ inline void LogError( std::error_code ec, asge::str::String detail={} ) noexcept
     };                                                                                          \
     }
 
+// ---------------------------------------------------------------------------
+// BEGIN_ASGE_TOSTRING / ASGE_TOSTRING_CASE / END_ASGE_TOSTRING — generate the
+// ToErrorString(EnumType) REGISTER_ASGE_ERROR needs. Expand them in the
+// enum's own namespace (ADL). Cases take the bare enumerator (`using enum`);
+// leave out a default so -Wswitch / C4062 flag an enumerator with no message.
+// ---------------------------------------------------------------------------
+
+#define BEGIN_ASGE_TOSTRING(ErrorType)                           \
+    inline asge::str::String ToErrorString(ErrorType e) noexcept \
+    {                                                            \
+        using enum ErrorType;                                    \
+        switch (e)                                               \
+        {
+
+#define ASGE_TOSTRING_CASE(Value, Message)                      \
+        case Value: return Message;
+
+#define END_ASGE_TOSTRING                                       \
+        }                                                       \
+        return "unknown error";                                 \
+    }
+
 namespace asge::errors
 {
 
@@ -367,19 +389,14 @@ enum class FileWatcherError : std::uint8_t
  *
  * Looked up by the error category REGISTER_ASGE_ERROR creates.
  */
-inline str::String ToErrorString(FileWatcherError e) noexcept
-{
-    switch (e)
-    {
-    case FileWatcherError::AlreadyWatched: return "path is already being watched";
-    case FileWatcherError::FailedDirRegister: return "failed to register directory changes window.";
-    case FileWatcherError::InvalidFwHandle: return "invalid file watcher handle";
+BEGIN_ASGE_TOSTRING(FileWatcherError)
+    ASGE_TOSTRING_CASE(AlreadyWatched, "path is already being watched")
+    ASGE_TOSTRING_CASE(FailedDirRegister, "failed to register directory changes window.")
+    ASGE_TOSTRING_CASE(InvalidFwHandle, "invalid file watcher handle")
 #ifndef _WIN32
-    case FileWatcherError::InvalidWatchDescriptor: return "invalid watch descriptor";
+    ASGE_TOSTRING_CASE(InvalidWatchDescriptor, "invalid watch descriptor")
 #endif
-    }
-    return "uknown file watcher error";
-}
+END_ASGE_TOSTRING
 
 // ---------------------------------------------------------------------------------------------
 // CONFIGURATION LOADING ERRORS
@@ -417,30 +434,25 @@ enum class ConfError : std::uint8_t
  *
  * Looked up by the error category REGISTER_ASGE_ERROR creates.
  */
-inline str::String ToErrorString(ConfError e) noexcept
-{
-    switch (e)
-    {
-    case ConfError::InvalidInputPath: return "invalid configuration input path";
-    case ConfError::ConfigurationNotLoaded: return "no configuration has been loaded yet";
-    case ConfError::TomlExpectedNestedArray: return "expected nested array";
-    case ConfError::TomlTypeMismatch: return "invalid type mismatch";
-    case ConfError::TomlAlreadyExistingKey: return "key already exists";
-    case ConfError::TomlNoSubtable: return "no existing subtable";
-    case ConfError::TomlInvalidString: return "invalid string format";
-    case ConfError::TomlBadFormatting: return "bad toml configuration formatting";
-    case ConfError::TomlUnexpectedToken: return "unexpected token in toml configuration";
-    case ConfError::TomlNoAttribute: return "no existing attribute";
-    case ConfError::XmlAttributeNotFound: return "no existing xml attribute";
-    case ConfError::NumberParseTrailingJunk: return "partial num parsing left from trailing junk";
-    case ConfError::NonFiniteNumber: return "parsing non finite number";
-    case ConfError::XmlDuplicatedAttribute: return "attribute already exists";
-    case ConfError::XmlNestingTooDeep: return "nesting too deep";
-    case ConfError::XmlNonMatchingClosingTag: return "closing tag does not match expected name";
-    case ConfError::XmlBadFormat: return "bad formatted xml";
-    }
-    return "uknown configuration error";
-}
+BEGIN_ASGE_TOSTRING(ConfError)
+    ASGE_TOSTRING_CASE(InvalidInputPath, "invalid configuration input path")
+    ASGE_TOSTRING_CASE(ConfigurationNotLoaded, "no configuration has been loaded yet")
+    ASGE_TOSTRING_CASE(TomlExpectedNestedArray, "expected nested array")
+    ASGE_TOSTRING_CASE(TomlTypeMismatch, "invalid type mismatch")
+    ASGE_TOSTRING_CASE(TomlAlreadyExistingKey, "key already exists")
+    ASGE_TOSTRING_CASE(TomlNoSubtable, "no existing subtable")
+    ASGE_TOSTRING_CASE(TomlInvalidString, "invalid string format")
+    ASGE_TOSTRING_CASE(TomlBadFormatting, "bad toml configuration formatting")
+    ASGE_TOSTRING_CASE(TomlUnexpectedToken, "unexpected token in toml configuration")
+    ASGE_TOSTRING_CASE(TomlNoAttribute, "no existing attribute")
+    ASGE_TOSTRING_CASE(XmlAttributeNotFound, "no existing xml attribute")
+    ASGE_TOSTRING_CASE(NumberParseTrailingJunk, "partial num parsing left from trailing junk")
+    ASGE_TOSTRING_CASE(NonFiniteNumber, "parsing non finite number")
+    ASGE_TOSTRING_CASE(XmlDuplicatedAttribute, "attribute already exists")
+    ASGE_TOSTRING_CASE(XmlNestingTooDeep, "nesting too deep")
+    ASGE_TOSTRING_CASE(XmlNonMatchingClosingTag, "closing tag does not match expected name")
+    ASGE_TOSTRING_CASE(XmlBadFormat, "bad formatted xml")
+END_ASGE_TOSTRING
 
 // ---------------------------------------------------------------------------------------------
 // IMAGE LOADING ERRORS
@@ -456,14 +468,9 @@ enum class ImageError
  *
  * Looked up by the error category REGISTER_ASGE_ERROR creates.
  */
-inline str::String ToErrorString(ImageError e) noexcept
-{
-    switch (e)
-    {
-    case ImageError::DecodeFailed: return "failed to decode image data";
-    }
-    return "unknown image error";
-}
+BEGIN_ASGE_TOSTRING(ImageError)
+    ASGE_TOSTRING_CASE(DecodeFailed, "failed to decode image data")
+END_ASGE_TOSTRING
 
 // ---------------------------------------------------------------------------------------------
 // FONT LOADING ERRORS
@@ -482,17 +489,12 @@ enum class FontError
  *
  * Looked up by the error category REGISTER_ASGE_ERROR creates.
  */
-inline str::String ToErrorString(FontError e) noexcept
-{
-    switch (e)
-    {
-    case FontError::InitFailed: return "failed to parse the font data";
-    case FontError::BakeFailed: return "failed to bake the glyph atlas";
-    case FontError::GlyphNotFound: return "codepoint not found in the baked glyph range";
-    case FontError::UnexistingCodepoint: return "given codepoint does not exists";
-    }
-    return "unknown font error";
-}
+BEGIN_ASGE_TOSTRING(FontError)
+    ASGE_TOSTRING_CASE(InitFailed, "failed to parse the font data")
+    ASGE_TOSTRING_CASE(BakeFailed, "failed to bake the glyph atlas")
+    ASGE_TOSTRING_CASE(GlyphNotFound, "codepoint not found in the baked glyph range")
+    ASGE_TOSTRING_CASE(UnexistingCodepoint, "given codepoint does not exists")
+END_ASGE_TOSTRING
 
 // ---------------------------------------------------------------------------------------------
 // ENTITY COMPONENT SYSTEM ERRORS
@@ -513,19 +515,14 @@ enum class EcsError
  *
  * Looked up by the error category REGISTER_ASGE_ERROR creates.
  */
-inline str::String ToErrorString(EcsError e) noexcept
-{
-    switch (e)
-    {
-    case EcsError::NoMoreEntityAvailable: return "no more available entity slots";
-    case EcsError::EntityIsNotAlive: return "entity is no more alive";
-    case EcsError::NoMoreComponentsAvailable: return "no more available component slots";
-    case EcsError::EntityNotAttachedToComponent: return "entity does not have component of this type";
-    case EcsError::InvalidComponent: return "invalid component";
-    case EcsError::ResourceNotSet: return "resource not set";
-    }
-    return "unknown ecs error";
-}
+BEGIN_ASGE_TOSTRING(EcsError)
+    ASGE_TOSTRING_CASE(NoMoreEntityAvailable, "no more available entity slots")
+    ASGE_TOSTRING_CASE(EntityIsNotAlive, "entity is no more alive")
+    ASGE_TOSTRING_CASE(NoMoreComponentsAvailable, "no more available component slots")
+    ASGE_TOSTRING_CASE(EntityNotAttachedToComponent, "entity does not have component of this type")
+    ASGE_TOSTRING_CASE(InvalidComponent, "invalid component")
+    ASGE_TOSTRING_CASE(ResourceNotSet, "resource not set")
+END_ASGE_TOSTRING
 
 // ---------------------------------------------------------------------------------------------
 // VIRTUAL FILE SYSTEM ERRORS
@@ -543,16 +540,11 @@ enum class VfsError
  *
  * Looked up by the error category REGISTER_ASGE_ERROR creates.
  */
-inline str::String ToErrorString(VfsError e) noexcept
-{
-    switch (e)
-    {
-    case VfsError::NotMounted: return "mount not found in vtable";
-    case VfsError::AlreadyMounted: return "input path already mounted to the same virtual root";
-    case VfsError::EmptyMounts: return "no mounts yet defined";
-    }
-    return "unknown vfs error";
-}
+BEGIN_ASGE_TOSTRING(VfsError)
+    ASGE_TOSTRING_CASE(NotMounted, "mount not found in vtable")
+    ASGE_TOSTRING_CASE(AlreadyMounted, "input path already mounted to the same virtual root")
+    ASGE_TOSTRING_CASE(EmptyMounts, "no mounts yet defined")
+END_ASGE_TOSTRING
 
 // ---------------------------------------------------------------------------------------------
 // AUDIO ERRORS
@@ -576,22 +568,17 @@ enum class AudioError
  *
  * Looked up by the error category REGISTER_ASGE_ERROR creates.
  */
-inline str::String ToErrorString(AudioError e) noexcept
-{
-    switch (e)
-    {
-    case AudioError::InvalidFormat: return "currently supported audio format .wav .ogg";
-    case AudioError::DecodeFailed: return "audio decode has failed";
-    case AudioError::SubsystemInitFailed: return "audio SDL subsystem initialization failed";
-    case AudioError::SubsystemNotInitialized: return "SDL audio subsystem not initialized";
-    case AudioError::DeviceOpenFailed: return "SDL failed to open a new audio device";
-    case AudioError::StreamCreationFailed: return "failed to create a new audio stream";
-    case AudioError::InvalidStream: return "invalid or expired stream";
-    case AudioError::InvalidDevice: return "invalid device";
-    case AudioError::StreamDetachFailed: return "stream detaching failed";
-    }
-    return "unknown audio error";
-}
+BEGIN_ASGE_TOSTRING(AudioError)
+    ASGE_TOSTRING_CASE(InvalidFormat, "currently supported audio format .wav .ogg")
+    ASGE_TOSTRING_CASE(DecodeFailed, "audio decode has failed")
+    ASGE_TOSTRING_CASE(SubsystemInitFailed, "audio SDL subsystem initialization failed")
+    ASGE_TOSTRING_CASE(SubsystemNotInitialized, "SDL audio subsystem not initialized")
+    ASGE_TOSTRING_CASE(DeviceOpenFailed, "SDL failed to open a new audio device")
+    ASGE_TOSTRING_CASE(StreamCreationFailed, "failed to create a new audio stream")
+    ASGE_TOSTRING_CASE(InvalidStream, "invalid or expired stream")
+    ASGE_TOSTRING_CASE(InvalidDevice, "invalid device")
+    ASGE_TOSTRING_CASE(StreamDetachFailed, "stream detaching failed")
+END_ASGE_TOSTRING
 
 // ---------------------------------------------------------------------------------------------
 // SCENE ERRORS
@@ -609,16 +596,11 @@ enum class SceneError : std::uint8_t
  *
  * Looked up by the error category REGISTER_ASGE_ERROR creates.
  */
-inline str::String ToErrorString(SceneError e) noexcept
-{
-    switch (e)
-    {
-    case SceneError::NoActiveScene: return "no scene is currently active";
-    case SceneError::EmptyProject: return "project lists no scenes to load";
-    case SceneError::SceneLoadedAdditively: return "scene is loaded additively and cannot become the primary scene";
-    }
-    return "unknown scene error";
-}
+BEGIN_ASGE_TOSTRING(SceneError)
+    ASGE_TOSTRING_CASE(NoActiveScene, "no scene is currently active")
+    ASGE_TOSTRING_CASE(EmptyProject, "project lists no scenes to load")
+    ASGE_TOSTRING_CASE(SceneLoadedAdditively, "scene is loaded additively and cannot become the primary scene")
+END_ASGE_TOSTRING
 
 }
 

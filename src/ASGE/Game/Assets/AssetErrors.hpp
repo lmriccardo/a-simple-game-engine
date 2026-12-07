@@ -18,18 +18,13 @@ enum class AssetError
     ScenePrefab_RootNotFirst
 };
 
-inline str::String ToErrorString(AssetError e) noexcept
-{
-    switch (e)
-    {
-    case AssetError::ScenePrefab_AtLeastOneEntity: return "at least one entity must be defined in the prefab";
-    case AssetError::ScenePrefab_TooManyRoots: return "too many root entities";
-    case AssetError::ScenePrefab_MissingRootEntity: return "missing root entity in the scene prefab";
-    case AssetError::ScenePrefab_UnresolvedRootEntity: return "unresolved root entity with Id 0";
-    case AssetError::ScenePrefab_RootNotFirst: return "the root entity must be the first entity, with Id 0";
-    }
-    return "uknown asset error";
-}
+BEGIN_ASGE_TOSTRING(AssetError)
+    ASGE_TOSTRING_CASE(ScenePrefab_AtLeastOneEntity, "at least one entity must be defined in the prefab")
+    ASGE_TOSTRING_CASE(ScenePrefab_TooManyRoots, "too many root entities")
+    ASGE_TOSTRING_CASE(ScenePrefab_MissingRootEntity, "missing root entity in the scene prefab")
+    ASGE_TOSTRING_CASE(ScenePrefab_UnresolvedRootEntity, "unresolved root entity with Id 0")
+    ASGE_TOSTRING_CASE(ScenePrefab_RootNotFirst, "the root entity must be the first entity, with Id 0")
+END_ASGE_TOSTRING
 
 }
 

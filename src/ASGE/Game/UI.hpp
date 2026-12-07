@@ -28,14 +28,9 @@ enum class UIWidgetError
  *
  * Looked up by the error category REGISTER_ASGE_ERROR creates.
  */
-inline str::String ToErrorString(UIWidgetError e) noexcept
-{
-    switch (e)
-    {
-    case UIWidgetError::TextWithNoFont: return "text provided but there is no font path available";
-    }
-    return "unknown UI widget error";
-}
+BEGIN_ASGE_TOSTRING(UIWidgetError)
+    ASGE_TOSTRING_CASE(TextWithNoFont, "text provided but there is no font path available")
+END_ASGE_TOSTRING
 
 }
 

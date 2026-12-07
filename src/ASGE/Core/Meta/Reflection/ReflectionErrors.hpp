@@ -13,15 +13,10 @@ enum class ReflectionError
 };
 
 /** @brief Message text for e, used by the registered error category. */
-inline str::String ToErrorString(ReflectionError e) noexcept
-{
-    switch ( e )
-    {
-    case ReflectionError::FieldInfo_NoMatchingType: return "no matching type for field";
-    case ReflectionError::FieldInfo_WrongOwner: return "wrong owner for field";
-    }
-    return "unknown reflection error";
-}
+BEGIN_ASGE_TOSTRING(ReflectionError)
+    ASGE_TOSTRING_CASE(FieldInfo_NoMatchingType, "no matching type for field")
+    ASGE_TOSTRING_CASE(FieldInfo_WrongOwner, "wrong owner for field")
+END_ASGE_TOSTRING
 
 }
 
