@@ -6,38 +6,39 @@
 #include <ASGE/Core/Math/LinearAlgebra/Vector2.hpp>
 #include <ASGE/Input/Keycode.hpp>
 #include <ASGE/Input/MouseButton.hpp>
+#include <ASGE/Core/Traits.hpp>
 #include "Enums.hpp"
 
 /* #ifdef SDL_DEFINED */
 #include "Translation/SDL_TranslationUnit.hpp"
 /* #endif */
 
-namespace asge::event
+namespace asge::sysevent
 {
 
 namespace _internal
 {
 
 /* Just a simple event holding its type and timestamp */
-template<SystemEventType SType>
-struct CommonEvent
+template<SystemEventCategory SType>
+struct SystemCommonEvent
 {
-    static constexpr SystemEventType tag = SType; // Compile-time tag of the owning event set
+    static constexpr SystemEventCategory tag = SType; // Compile-time tag of the owning event set
 
-    EventType     s_Type;      // The type of the event
+    SystemEventType     s_Type;      // The type of the event
     std::uint64_t s_Timestamp; // Timestamp in nanoseconds
 };
 
 }
 
 /* Event class for unknown events */
-struct UnknownEvent : public _internal::CommonEvent<SystemEventType::UKNOWN> {};
+struct SystemUnknownEvent : public _internal::SystemCommonEvent<SystemEventCategory::UKNOWN> {};
 
 /* Event class just for the Quit event */
-struct QuitEvent : public _internal::CommonEvent<SystemEventType::QUIT> {};
+struct SystemQuitEvent : public _internal::SystemCommonEvent<SystemEventCategory::QUIT> {};
 
 /* Handles window-releated events */
-struct WindowEvent : public _internal::CommonEvent<SystemEventType::WINDOW>
+struct SystemWindowEvent : public _internal::SystemCommonEvent<SystemEventCategory::WINDOW>
 {
     std::uint32_t s_WindowId; // The ID of the window
     std::int32_t  s_Data1;    // Event dependent data1
@@ -45,7 +46,7 @@ struct WindowEvent : public _internal::CommonEvent<SystemEventType::WINDOW>
 };
 
 /* Handles keyboard-releated events */
-struct KeyboardEvent : public _internal::CommonEvent<SystemEventType::KEYBOARD>
+struct SystemKeyboardEvent : public _internal::SystemCommonEvent<SystemEventCategory::KEYBOARD>
 {
     std::uint32_t  s_WindowId;   // The ID of the window
     std::uint32_t  s_KeyboardId; // The ID of the keyboard ( 0 if unknown )
@@ -56,7 +57,7 @@ struct KeyboardEvent : public _internal::CommonEvent<SystemEventType::KEYBOARD>
 };
 
 /* Handles mouse-movement events */
-struct MouseMotionEvent : public _internal::CommonEvent<SystemEventType::MOUSE>
+struct SystemMouseMotionEvent : public _internal::SystemCommonEvent<SystemEventCategory::MOUSE>
 {
     std::uint32_t s_WindowId; // The ID of the window
     std::uint32_t s_MouseId;  // The ID of the mouse ( 0 if unknown, or touch-emulated )
@@ -65,7 +66,7 @@ struct MouseMotionEvent : public _internal::CommonEvent<SystemEventType::MOUSE>
 };
 
 /* Handles mouse-button-press/release events */
-struct MouseButtonEvent : public _internal::CommonEvent<SystemEventType::MOUSE>
+struct SystemMouseButtonEvent : public _internal::SystemCommonEvent<SystemEventCategory::MOUSE>
 {
     std::uint32_t      s_WindowId; // The ID of the window
     std::uint32_t      s_MouseId;  // The ID of the mouse ( 0 if unknown, or touch-emulated )
@@ -76,7 +77,7 @@ struct MouseButtonEvent : public _internal::CommonEvent<SystemEventType::MOUSE>
 };
 
 /* Handles mouse-wheel/scroll events */
-struct MouseWheelEvent : public _internal::CommonEvent<SystemEventType::MOUSE>
+struct SystemMouseWheelEvent : public _internal::SystemCommonEvent<SystemEventCategory::MOUSE>
 {
     std::uint32_t s_WindowId; // The ID of the window
     std::uint32_t s_MouseId;  // The ID of the mouse ( 0 if unknown, or touch-emulated )
@@ -87,23 +88,15 @@ struct MouseWheelEvent : public _internal::CommonEvent<SystemEventType::MOUSE>
 namespace _internal
 {
 
-template<typename T, typename ...U>
-struct is_any_same : std::disjunction<
-    std::is_same<std::remove_cvref_t<T>,U>...>
-{};
-
-template<typename T, typename ...U>
-inline constexpr bool is_any_same_v = is_any_same<T, U...>::value;
-
 template<typename T>
 concept IsSystemEvent =
-    is_any_same_v<T, UnknownEvent, QuitEvent, WindowEvent, KeyboardEvent,
-        MouseMotionEvent, MouseButtonEvent, MouseWheelEvent>;
+    asge::traits::is_any_same_v<T, SystemUnknownEvent, SystemQuitEvent, SystemWindowEvent, SystemKeyboardEvent,
+        SystemMouseMotionEvent, SystemMouseButtonEvent, SystemMouseWheelEvent>;
 
 /* Variant type that comprises all possible events */
 using _SystemEvent = std::variant<
-    UnknownEvent, QuitEvent, WindowEvent, KeyboardEvent,
-    MouseMotionEvent, MouseButtonEvent, MouseWheelEvent
+    SystemUnknownEvent, SystemQuitEvent, SystemWindowEvent, SystemKeyboardEvent,
+    SystemMouseMotionEvent, SystemMouseButtonEvent, SystemMouseWheelEvent
 >;
 
 }
@@ -114,7 +107,7 @@ class SystemEvent
     _internal::_SystemEvent m_Event; // The actual emitted event
 public:
     /**
-     * @brief Creates an empty event holding an UnknownEvent.
+     * @brief Creates an empty event holding an SystemUnknownEvent.
      *
      * The variant's first alternative is default-constructed, so IsUnknown()
      * is true until a real event is assigned.
@@ -138,7 +131,7 @@ public:
      *
      * The non-throwing accessor: returns nullptr when the variant holds a
      * different event type, so it doubles as the type test in
-     * `if ( auto const* e = ev.TryGet<KeyboardEvent>() )`. The pointer
+     * `if ( auto const* e = ev.TryGet<SystemKeyboardEvent>() )`. The pointer
      * refers into this SystemEvent and dies with it.
      */
     template<_internal::IsSystemEvent EventT>

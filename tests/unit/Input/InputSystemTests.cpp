@@ -1,19 +1,19 @@
 #include <ASGE/Input/InputSystem.hpp>
-#include <ASGE/Events/Events.hpp>
+#include <ASGE/SystemEvents/SystemEvents.hpp>
 
 #include <gtest/gtest.h>
 
 namespace
 {
 
-using asge::event::KeyboardEvent;
-using asge::event::SystemEvent;
+using asge::sysevent::SystemKeyboardEvent;
+using asge::sysevent::SystemEvent;
 using asge::input::InputSystem;
 using asge::input::Keycode;
 
 SystemEvent KeyEvent(Keycode inKey, bool inDown)
 {
-    KeyboardEvent e{};
+    SystemKeyboardEvent e{};
     e.s_Keycode = inKey;
     e.s_Down = inDown;
     return SystemEvent{ std::move(e) };

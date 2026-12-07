@@ -1,28 +1,28 @@
 #include "SDL_TranslationUnit.hpp"
-#include <ASGE/Events/Events.hpp>
+#include <ASGE/SystemEvents/SystemEvents.hpp>
 
 /* #ifdef SDL_DEFINED */
 
-using namespace asge::event;
+using namespace asge::sysevent;
 
-EventType asge::event::_internal::ToEventType(std::uint32_t inType) noexcept
+SystemEventType asge::sysevent::_internal::ToSystemEventType(std::uint32_t inType) noexcept
 {
     switch (inType)
     {
-    case SDL_EVENT_QUIT: return EventType::QUIT;
-    case SDL_EVENT_WINDOW_RESIZED: return EventType::WINDOW_RESIZED;
-    case SDL_EVENT_KEY_DOWN: return EventType::KEYBOARD_KEY_PRESSED;
-    case SDL_EVENT_KEY_UP: return EventType::KEYBOARD_KEY_RELEASED;
-    case SDL_EVENT_MOUSE_MOTION: return EventType::MOUSE_MOTION;
-    case SDL_EVENT_MOUSE_BUTTON_DOWN: return EventType::MOUSE_BUTTON_PRESSED;
-    case SDL_EVENT_MOUSE_BUTTON_UP: return EventType::MOUSE_BUTTON_RELEASED;
-    case SDL_EVENT_MOUSE_WHEEL: return EventType::MOUSE_WHEEL_MOTION;
+    case SDL_EVENT_QUIT: return SystemEventType::QUIT;
+    case SDL_EVENT_WINDOW_RESIZED: return SystemEventType::WINDOW_RESIZED;
+    case SDL_EVENT_KEY_DOWN: return SystemEventType::KEYBOARD_KEY_PRESSED;
+    case SDL_EVENT_KEY_UP: return SystemEventType::KEYBOARD_KEY_RELEASED;
+    case SDL_EVENT_MOUSE_MOTION: return SystemEventType::MOUSE_MOTION;
+    case SDL_EVENT_MOUSE_BUTTON_DOWN: return SystemEventType::MOUSE_BUTTON_PRESSED;
+    case SDL_EVENT_MOUSE_BUTTON_UP: return SystemEventType::MOUSE_BUTTON_RELEASED;
+    case SDL_EVENT_MOUSE_WHEEL: return SystemEventType::MOUSE_WHEEL_MOTION;
     default:
-        return EventType::UKNOWN;
+        return SystemEventType::UKNOWN;
     }
 }
 
-asge::input::Keycode asge::event::_internal::ToKeycode(SDL_Keycode inSdlKeycode) noexcept
+asge::input::Keycode asge::sysevent::_internal::ToKeycode(SDL_Keycode inSdlKeycode) noexcept
 {
     switch (inSdlKeycode)
     {
@@ -76,7 +76,7 @@ asge::input::Keycode asge::event::_internal::ToKeycode(SDL_Keycode inSdlKeycode)
     }
 }
 
-SDL_Keycode asge::event::_internal::ToSdlKeycode(input::Keycode inKeycode) noexcept
+SDL_Keycode asge::sysevent::_internal::ToSdlKeycode(input::Keycode inKeycode) noexcept
 {
     switch (inKeycode)
     {
@@ -131,32 +131,32 @@ SDL_Keycode asge::event::_internal::ToSdlKeycode(input::Keycode inKeycode) noexc
     }
 }
 
-void asge::event::_internal::ProcessEvent_SDL(
+void asge::sysevent::_internal::ProcessEvent_SDL(
     SystemEvent *inSysEvent, SDL_Event const &inSdlEvent) noexcept
 {
-    EventType innType = ToEventType(inSdlEvent.type);
+    SystemEventType innType = ToSystemEventType(inSdlEvent.type);
     *inSysEvent = SystemEvent::GetUnknown();
-    if ( innType == EventType::UKNOWN ) return;
+    if ( innType == SystemEventType::UKNOWN ) return;
 
     // If the event is not unknown then we can process it
-    SystemEventType sysType = ToSysEventType( innType );
+    SystemEventCategory sysType = ToSystemEventCategory( innType );
     GetProcessMap().at(sysType)( inSysEvent, inSdlEvent );
     return;
 }
 
-void asge::event::_internal::__processQuit(
+void asge::sysevent::_internal::__processQuit(
     SystemEvent *inSysEvent, SDL_Event const &inSdlEvent) noexcept
 {
-    QuitEvent qEvent;
-    qEvent.s_Type = EventType::QUIT;
+    SystemQuitEvent qEvent;
+    qEvent.s_Type = SystemEventType::QUIT;
     qEvent.s_Timestamp = inSdlEvent.quit.timestamp;
     *inSysEvent = SystemEvent{ std::move(qEvent) };
 }
 
-void asge::event::_internal::__processWindow(
+void asge::sysevent::_internal::__processWindow(
     SystemEvent *inSysEvent, SDL_Event const &inSdlEvent) noexcept
 {
-    WindowEvent winEvent;
+    SystemWindowEvent winEvent;
 
     __processCommonEvent_SDL( winEvent, inSdlEvent.type, inSdlEvent.window );
     
@@ -167,10 +167,10 @@ void asge::event::_internal::__processWindow(
     *inSysEvent = SystemEvent{ std::move(winEvent) };
 }
 
-void asge::event::_internal::__processKeyboard(
+void asge::sysevent::_internal::__processKeyboard(
     SystemEvent *inSysEvent, SDL_Event const &inSdlEvent) noexcept
 {
-    KeyboardEvent keyEvent;
+    SystemKeyboardEvent keyEvent;
     
     __processCommonEvent_SDL(keyEvent, inSdlEvent.type, inSdlEvent.key);
 
@@ -184,14 +184,14 @@ void asge::event::_internal::__processKeyboard(
     *inSysEvent = SystemEvent{ std::move(keyEvent) };
 }
 
-void asge::event::_internal::__processMouse(
+void asge::sysevent::_internal::__processMouse(
     SystemEvent *inSysEvent, SDL_Event const &inSdlEvent) noexcept
 {
     switch (inSdlEvent.type)
     {
     case SDL_EVENT_MOUSE_MOTION:
     {
-        MouseMotionEvent moveEvent;
+        SystemMouseMotionEvent moveEvent;
 
         __processCommonEvent_SDL(moveEvent, inSdlEvent.type, inSdlEvent.motion);
 
@@ -206,7 +206,7 @@ void asge::event::_internal::__processMouse(
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
     case SDL_EVENT_MOUSE_BUTTON_UP:
     {
-        MouseButtonEvent btnEvent;
+        SystemMouseButtonEvent btnEvent;
 
         __processCommonEvent_SDL(btnEvent, inSdlEvent.type, inSdlEvent.button);
 
@@ -222,7 +222,7 @@ void asge::event::_internal::__processMouse(
     }
     case SDL_EVENT_MOUSE_WHEEL:
     {
-        MouseWheelEvent wheelEvent;
+        SystemMouseWheelEvent wheelEvent;
 
         __processCommonEvent_SDL(wheelEvent, inSdlEvent.type, inSdlEvent.wheel);
 

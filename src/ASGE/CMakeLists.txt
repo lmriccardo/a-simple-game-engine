@@ -1,7 +1,7 @@
 add_library(ASGE STATIC
-    # Event system components of the Engine
-    Events/Translation/SDL_TranslationUnit.cpp
-    Events/Events.cpp
+    # System (OS/window/input) events of the Engine
+    SystemEvents/Translation/SDL_TranslationUnit.cpp
+    SystemEvents/SystemEvents.cpp
 
     # Queryable input state, built on top of the event system
     Input/InputState.cpp

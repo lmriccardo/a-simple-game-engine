@@ -136,12 +136,12 @@ void EcsDemoState::Render(asge::video::IRenderer &inRenderer)
     EnsureSpritesAttached(inRenderer);
 }
 
-void EcsDemoState::OnSystemEvent(asge::event::SystemEvent const &inSysEvent)
+void EcsDemoState::OnSystemEvent(asge::sysevent::SystemEvent const &inSysEvent)
 {
-    auto const* keyEvent = inSysEvent.TryGet<asge::event::KeyboardEvent>();
+    auto const* keyEvent = inSysEvent.TryGet<asge::sysevent::SystemKeyboardEvent>();
     if ( !keyEvent ) return;
 
-    bool const pressed = keyEvent->s_Type == asge::event::EventType::KEYBOARD_KEY_PRESSED;
+    bool const pressed = keyEvent->s_Type == asge::sysevent::SystemEventType::KEYBOARD_KEY_PRESSED;
     switch ( keyEvent->s_Keycode )
     {
     case asge::input::Keycode::W: m_Up = pressed; break;

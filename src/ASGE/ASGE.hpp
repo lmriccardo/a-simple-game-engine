@@ -23,8 +23,8 @@
 #include <ASGE/Application/ApplicationConfig.hpp>
 
 // ASGE System Events
-#include <ASGE/Events/Enums.hpp>
-#include <ASGE/Events/Events.hpp>
+#include <ASGE/SystemEvents/Enums.hpp>
+#include <ASGE/SystemEvents/SystemEvents.hpp>
 #include <ASGE/Input/Keycode.hpp>
 #include <ASGE/Input/MouseButton.hpp>
 #include <ASGE/Input/InputState.hpp>

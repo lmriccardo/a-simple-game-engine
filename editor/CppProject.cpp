@@ -350,7 +350,7 @@ public:
     }
 
     void Render( asge::video::IRenderer& ) override {}
-    void OnSystemEvent( asge::event::SystemEvent const& ) override {}
+    void OnSystemEvent( asge::sysevent::SystemEvent const& ) override {}
 };
 
 /**

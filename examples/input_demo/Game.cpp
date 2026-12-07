@@ -100,7 +100,7 @@ void InputDemoState::Render(asge::video::IRenderer &inRenderer)
         kCursorRadius, { 90, 170, 240, 255 }, m_CursorHeld );
 }
 
-void InputDemoState::OnSystemEvent([[maybe_unused]] asge::event::SystemEvent const &inSysEvent)
+void InputDemoState::OnSystemEvent([[maybe_unused]] asge::sysevent::SystemEvent const &inSysEvent)
 {
     // Deliberately empty -- every reaction to input in this example comes from
     // polling InputState in Update() instead.

@@ -214,12 +214,12 @@ void CameraFollowDemoState::Render(asge::video::IRenderer &inRenderer)
     RenderHud( inRenderer );
 }
 
-void CameraFollowDemoState::OnSystemEvent(asge::event::SystemEvent const &inSysEvent)
+void CameraFollowDemoState::OnSystemEvent(asge::sysevent::SystemEvent const &inSysEvent)
 {
-    auto const* keyEvent = inSysEvent.TryGet<asge::event::KeyboardEvent>();
+    auto const* keyEvent = inSysEvent.TryGet<asge::sysevent::SystemKeyboardEvent>();
     if ( !keyEvent ) return;
 
-    bool const pressed = keyEvent->s_Type == asge::event::EventType::KEYBOARD_KEY_PRESSED;
+    bool const pressed = keyEvent->s_Type == asge::sysevent::SystemEventType::KEYBOARD_KEY_PRESSED;
     switch ( keyEvent->s_Keycode )
     {
     case Keycode::W: m_Up = pressed; break;

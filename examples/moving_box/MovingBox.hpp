@@ -15,5 +15,5 @@ class MovingBox
 public:
     void Update(float inDeltaTime);
     void Render(asge::video::IRenderer& inRender);
-    void OnKeyboardEvent(asge::event::KeyboardEvent const& inKeyEvent);
+    void OnKeyboardEvent(asge::sysevent::SystemKeyboardEvent const& inKeyEvent);
 };

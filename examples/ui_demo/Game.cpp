@@ -428,7 +428,7 @@ void UIDemoState::Render(asge::video::IRenderer &inRenderer)
     RenderSpriteButtonOutline( inRenderer );
 }
 
-void UIDemoState::OnSystemEvent([[maybe_unused]] asge::event::SystemEvent const &inSysEvent)
+void UIDemoState::OnSystemEvent([[maybe_unused]] asge::sysevent::SystemEvent const &inSysEvent)
 {
 }
 

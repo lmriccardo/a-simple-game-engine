@@ -234,11 +234,11 @@ void PathFollowingDemoState::Render(asge::video::IRenderer& inRenderer)
     RenderHud( inRenderer );
 }
 
-void PathFollowingDemoState::OnSystemEvent(asge::event::SystemEvent const& inSysEvent)
+void PathFollowingDemoState::OnSystemEvent(asge::sysevent::SystemEvent const& inSysEvent)
 {
-    auto const* keyEvent = inSysEvent.TryGet<asge::event::KeyboardEvent>();
+    auto const* keyEvent = inSysEvent.TryGet<asge::sysevent::SystemKeyboardEvent>();
     if ( !keyEvent ) return;
-    if ( keyEvent->s_Type != asge::event::EventType::KEYBOARD_KEY_PRESSED ) return;
+    if ( keyEvent->s_Type != asge::sysevent::SystemEventType::KEYBOARD_KEY_PRESSED ) return;
     if ( keyEvent->s_Repeat ) return; // edge-triggered: one toggle per physical press
 
     if ( keyEvent->s_Keycode == Keycode::SPACE )    m_Paused = !m_Paused;

@@ -282,7 +282,7 @@ void PhysicsDemoState::Render(asge::video::IRenderer &inRenderer)
     }
 }
 
-void PhysicsDemoState::OnSystemEvent([[maybe_unused]] asge::event::SystemEvent const &inSysEvent)
+void PhysicsDemoState::OnSystemEvent([[maybe_unused]] asge::sysevent::SystemEvent const &inSysEvent)
 {
     // Everything here is driven by polling InputState in Update() instead.
 }

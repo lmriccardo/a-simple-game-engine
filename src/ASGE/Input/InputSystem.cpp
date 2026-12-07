@@ -7,7 +7,7 @@ void InputSystem::NewFrame() noexcept
     m_State.NewFrame();
 }
 
-void InputSystem::ProcessEvent(event::SystemEvent const &inEvent) noexcept
+void InputSystem::ProcessEvent(sysevent::SystemEvent const &inEvent) noexcept
 {
     m_State.Consume( inEvent );
 }

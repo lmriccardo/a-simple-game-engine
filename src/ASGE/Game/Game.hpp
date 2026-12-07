@@ -6,7 +6,7 @@
 
 #include <ASGE/Video/Graphics/Renderer.hpp>
 #include <ASGE/Audio/AudioDevice.hpp>
-#include <ASGE/Events/Events.hpp>
+#include <ASGE/SystemEvents/SystemEvents.hpp>
 #include <ASGE/Input/InputState.hpp>
 #include <ASGE/Core/Filesystem/VirtualFileSystem.hpp>
 
@@ -61,7 +61,7 @@ public:
      *
      * Window, keyboard and mouse events arrive here before the next Update().
      */
-    virtual void OnSystemEvent(event::SystemEvent const& inSysEvent) = 0;
+    virtual void OnSystemEvent(sysevent::SystemEvent const& inSysEvent) = 0;
 
     /**
      * @brief True once a state has requested a clean shutdown via TransitionKind::Quit.
@@ -331,7 +331,7 @@ public:
     /**
      * @brief Forwards the event to the topmost state.
      */
-    void OnSystemEvent( event::SystemEvent const& inSysEvent ) override
+    void OnSystemEvent( sysevent::SystemEvent const& inSysEvent ) override
     {
         m_States.OnSystemEvent( inSysEvent );
     }

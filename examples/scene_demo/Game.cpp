@@ -130,7 +130,7 @@ void SceneDemoState::Render([[maybe_unused]] asge::video::IRenderer &inRenderer)
 {
 }
 
-void SceneDemoState::OnSystemEvent([[maybe_unused]] asge::event::SystemEvent const &inSysEvent)
+void SceneDemoState::OnSystemEvent([[maybe_unused]] asge::sysevent::SystemEvent const &inSysEvent)
 {
     // Deliberately empty -- every reaction to input in this example comes
     // from polling InputState in Update() instead (see input_demo).
@@ -151,7 +151,7 @@ PauseState::Update([[maybe_unused]] float inDeltaTime, asge::input::InputState c
 
 void PauseState::Render([[maybe_unused]] asge::video::IRenderer& inRenderer) {}
 
-void PauseState::OnSystemEvent([[maybe_unused]] asge::event::SystemEvent const& inSysEvent) {}
+void PauseState::OnSystemEvent([[maybe_unused]] asge::sysevent::SystemEvent const& inSysEvent) {}
 
 void PauseState::OnEnter()
 {

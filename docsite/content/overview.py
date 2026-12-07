@@ -166,7 +166,7 @@ public:
         // Draw calls go here
     }
 
-    void OnSystemEvent(asge::event::SystemEvent const& inSysEvent) override
+    void OnSystemEvent(asge::sysevent::SystemEvent const& inSysEvent) override
     {
         // Handle window/system events
     }

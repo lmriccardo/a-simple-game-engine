@@ -84,7 +84,7 @@ void AnimatorDemoState::Render([[maybe_unused]] asge::video::IRenderer& inRender
 {
 }
 
-void AnimatorDemoState::OnSystemEvent([[maybe_unused]] asge::event::SystemEvent const& inSysEvent)
+void AnimatorDemoState::OnSystemEvent([[maybe_unused]] asge::sysevent::SystemEvent const& inSysEvent)
 {
 }
 

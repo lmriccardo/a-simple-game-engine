@@ -167,7 +167,7 @@ EVENTS = _figure(
     + _arrow("ev", "M310 84H370Q378 84 378 76V72Q378 64 386 64H420")
     + _arrow("ev", "M310 116H370Q378 116 378 124V128Q378 136 386 136H420")
     + _node(420, 36, 326, 56, "Input system", "gets each event first")
-    + _node(420, 108, 326, 56, "Game::OnSystemEvent", "TryGet&lt;KeyboardEvent&gt;()")
+    + _node(420, 108, 326, 56, "Game::OnSystemEvent", "TryGet&lt;SystemKeyboardEvent&gt;()")
     + '<path class="d-rule" d="M14 188H746"/>'
     + '<text x="14" y="214" class="d-lane">Your own code</text>'
     + _node(14, 232, 160, 64, "Gameplay system", "Emit(10)")

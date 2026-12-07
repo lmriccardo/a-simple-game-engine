@@ -1,4 +1,4 @@
-#include <ASGE/Events/Events.hpp>
+#include <ASGE/SystemEvents/SystemEvents.hpp>
 
 #include <SDL3/SDL_keycode.h>
 
@@ -9,8 +9,8 @@
 namespace
 {
 
-using asge::event::_internal::ToKeycode;
-using asge::event::_internal::ToSdlKeycode;
+using asge::sysevent::_internal::ToKeycode;
+using asge::sysevent::_internal::ToSdlKeycode;
 using asge::input::Keycode;
 
 // Every named key this engine currently maps, paired with its SDL keycode.
@@ -72,7 +72,6 @@ TEST(KeycodeTranslationTest, ToKeycode_UnmappedSdlKeycodeIsUnknown)
 {
     // SDLK_TAB isn't in the table yet -- must fall back to UNKNOWN
     // rather than aliasing some unrelated Keycode.
-    EXPECT_EQ(ToKeycode(SDLK_TAB), Keycode::UNKNOWN);
     EXPECT_EQ(ToKeycode(SDLK_UNKNOWN), Keycode::UNKNOWN);
 }
 

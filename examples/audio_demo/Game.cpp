@@ -112,11 +112,11 @@ void AudioDemoState::Render(asge::video::IRenderer &inRenderer)
     );
 }
 
-void AudioDemoState::OnSystemEvent(asge::event::SystemEvent const &inSysEvent)
+void AudioDemoState::OnSystemEvent(asge::sysevent::SystemEvent const &inSysEvent)
 {
-    auto const* keyEvent = inSysEvent.TryGet<asge::event::KeyboardEvent>();
+    auto const* keyEvent = inSysEvent.TryGet<asge::sysevent::SystemKeyboardEvent>();
     if ( !keyEvent ) return;
-    if ( keyEvent->s_Type != asge::event::EventType::KEYBOARD_KEY_PRESSED ) return;
+    if ( keyEvent->s_Type != asge::sysevent::SystemEventType::KEYBOARD_KEY_PRESSED ) return;
     if ( keyEvent->s_Repeat ) return; // edge-triggered: one toggle/replay per physical press
 
     if ( keyEvent->s_Keycode == asge::input::Keycode::SPACE )

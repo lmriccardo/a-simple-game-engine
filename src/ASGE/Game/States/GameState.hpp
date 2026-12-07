@@ -5,7 +5,7 @@
 #include <ASGE/Core/Graphics/Color.hpp>
 #include <ASGE/Input/InputState.hpp>
 #include <ASGE/Video/Graphics/Renderer.hpp>
-#include <ASGE/Events/Events.hpp>
+#include <ASGE/SystemEvents/SystemEvents.hpp>
 
 namespace asge::game::state
 {
@@ -83,7 +83,7 @@ public:
      *
      * States below the top never see events.
      */
-    virtual void OnSystemEvent( event::SystemEvent const& inSysEvent ) = 0;
+    virtual void OnSystemEvent( sysevent::SystemEvent const& inSysEvent ) = 0;
 
     /**
      * @brief Called once when this state becomes topmost via Push/Replace.

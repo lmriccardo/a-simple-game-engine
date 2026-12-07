@@ -3,7 +3,7 @@
 #include <optional>
 
 #include <ASGE/Game/Game.hpp>
-#include <ASGE/Events/Events.hpp>
+#include <ASGE/SystemEvents/SystemEvents.hpp>
 #include <ASGE/Core/Logger/Logger.hpp>
 #include <ASGE/Video/VideoSystem.hpp>
 #include <ASGE/Input/InputSystem.hpp>
@@ -42,15 +42,15 @@ private:
      *
      * The raw SDL event is translated to a SystemEvent, handed to the
      * InputSystem first so polling state is current, then forwarded to the
-     * game's OnSystemEvent. A QuitEvent is consumed here instead: it clears
+     * game's OnSystemEvent. A SystemQuitEvent is consumed here instead: it clears
      * m_Running and is not forwarded to the game. Assumes m_Game is engaged.
      */
     void processEvent(SDL_Event const* inSdlEventPtr) noexcept
     {
-        event::SystemEvent sysEvent = event::_internal::ProcessEvent( inSdlEventPtr );
+        sysevent::SystemEvent sysEvent = sysevent::_internal::ProcessEvent( inSdlEventPtr );
         m_InputSys.ProcessEvent( sysEvent );
 
-        if ( auto const* event = sysEvent.TryGet<event::QuitEvent>() )
+        if ( auto const* event = sysEvent.TryGet<sysevent::SystemQuitEvent>() )
         {
             LOG_DEBUG("Application quit requested");
             m_Running = false;
