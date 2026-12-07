@@ -1,96 +1,78 @@
 # Quest system plan (ASGE)
 
+## What a quest is
+- A **quest** is one task the player can take on (e.g. "Wolves of the Forest"). It is not a level: a level can contain many quests, and a quest can span levels.
+- A quest is made of **stages** (steps, played in order). A stage has **objectives** (things to do). When all non-optional objectives of a stage are done, the quest moves to the next stage. A stage marked final completes the quest.
+- One XML file is one quest. The game loads as many files as it has quests. The game decides when a quest starts (entering a level, talking to an NPC, picking up an item); the quest system does not know about levels.
+- Several active quests can count the same event independently.
+
+## Who does what
+
+### Classes (things with a job)
+| Class | Job | Lives in |
+|---|---|---|
+| **EventBus** | Delivers typed events from emitters to subscribers. Knows nothing about quests. | engine |
+| **QuestEventRegistry** | Lookup table of the events quests can use: event name, its fields' names, how to read each field (getter), how to convert XML text to the field's value (converter), and a matching function. Does not load XML and does not run quests. | engine (owned by `QuestManager`) |
+| **QuestLoader** | Reads one quest XML file and builds a `QuestDef`. Uses the registry to validate names and convert filter text into values; reports errors. | engine |
+| **QuestManager** | Owns the registry and the running quests. Subscribes to events, matches objectives, counts progress, advances stages. Also does save / load of running quests. | engine |
+
+### Data types (no logic)
+- `QuestDef`, `StageDef`, `ObjectiveDef`: the quest as loaded from XML. Never changed at runtime.
+- `QuestInstance`: the state of one running quest (state, current stage, one progress counter per objective). Points back at its `QuestDef`.
+
+### Functionality (belongs to a class, not a component)
+- **Save / load**: done by `QuestManager`. It writes and restores `QuestInstance`s only; definitions are reloaded from XML. Becomes its own class only if serialization grows.
+- **Filter conversion** (XML text to value): done by the registry, using converters registered per field type.
+- **Matching**: done by the registry's per-event matching function, called by the manager.
+
+None of these are ECS components. They are engine-level systems and data types outside the ECS.
+
+### Game side
+- Event structs, and the code that emits them (combat, inventory, triggers).
+- Registrations: `RegisterEvent<T>` per quest-visible event, `RegisterFilterType<F>` per field type.
+- The quest XML files, and starting quests.
+- Rewards and flags that touch game state.
+
+## How it fits together
+1. **Startup (game):** register converters and quest-visible events with the manager.
+2. **Load:** `QuestLoader` reads each XML file. It finds events by name in the registry, converts filter text to values with the converters, and builds a `QuestDef`.
+3. **Start (game):** the game starts a quest; the manager creates a `QuestInstance`.
+4. **Play:** gameplay code calls `Emit<T>` on the bus. The manager's subscription for `T` fires, the manager checks only the objectives waiting on `T` using the registry's matching function, and progress / stage changes happen in the same call.
+5. **Save:** the manager writes the instances.
+
+The quest check runs when an event is emitted, never per frame. State-like conditions ("have 5 herbs", "survive 60 seconds") also use events: the inventory emits when the count changes, a timer emits when it elapses.
+
 ## Decisions
 - Quests are data-driven: XML definitions, loaded into `QuestDef` structs.
-- Each quest is a stage-based state machine; progress is advanced by events.
 - **The event bus is typed and generic via templates.** The engine knows no game events. A game event is a plain C++ struct defined by the game, with real field types (e.g. `struct EnemyKilled { EntityTypeId mTarget; EntityId mKiller; };`). No hashes or string ids in gameplay code.
-- Bus API: `Emit<T>( T const& )` and `Subscribe<T>( handler )`. One `Signal<T const&>` per event type, stored by type. The C++ type is the key; the bus derives an internal index from it (a counter assigned on first use per `T`, or `std::type_index`). Game code never defines event ids.
-- **Quest layer bridge.** The quest XML refers to events by name (`type="EnemyKilled" target="wolf"`), and C++ cannot read a field by name. So the game registers each quest-visible event once: event name plus named field getters, e.g. `questEvents.Register<EnemyKilled>( "EnemyKilled", { { "target", &EnemyKilled::mTarget }, { "killer", &EnemyKilled::mKiller } } )`. The registration subscribes the quest manager to that type on the typed bus, stores the field names and getters, and gives the loader and editor the list of valid event names and fields. Events not used by quests need no registration.
-- Hashed names (`NameId`) and a generic event form exist **only inside the quest layer**, to represent XML names. They do not appear in gameplay code or in the bus.
-- Matching (quest layer, equality): an objective has a registered event `type` and a set of `field=value` filters. An event matches if its type is the objective's type and, for every filter, the registered getter for that field returns a value equal to the filter value. Fields not listed in the filters are ignored; an objective with no filters matches every event of its type.
-- Working assumption: quest-visible fields expose a comparable value (ids, enums, ints; e.g. a 32-bit value), and the game provides the conversion from XML text (`"wolf"`) to that value (e.g. a name-to-id lookup for entity types).
+- Bus API: `Emit<T>( T const& )` and `Subscribe<T>( handler )`. One `Signal<T const&>` per event type, stored by type. The C++ type is the key; the bus derives an internal index from it (`TypeIndex<T>()`, a counter assigned on first use per `T`, or `std::type_index`). Game code never defines event ids.
+- **Registering quest-visible events.** The XML refers to events by name (`type="EnemyKilled" target="wolf"`), and C++ cannot read a field by name, so the game registers each quest-visible event once:
+  ```
+  manager.RegisterEvent<EnemyKilled>( "EnemyKilled", {
+      { "target", &EnemyKilled::mTarget },
+      { "killer", &EnemyKilled::mKiller },
+  } );
+  ```
+  `RegisterEvent<T>` adds a registry entry and subscribes the manager to `T` on the bus. Events not used by quests need no registration.
+- **Registry entry** per event: `name`; `fields[]` of `{ name, getter, converter }`; `matches( event, filters )`. The getter is built from the member pointer. The converter is not passed in the call: it is found by the member's type `F` among the converters registered with `RegisterFilterType<F>`. `matches` is built inside `RegisterEvent<T>` (where `T` is known), so it can cast the type-erased event back to `T` and compare `getter( event ) == filter.value` for every filter.
+- **Converters** are registered per field type, as lambdas that capture whatever context they need (ECS registry, prefab table, ...):
+  ```
+  manager.RegisterFilterType<EntityTypeId>( [&]( std::string_view inText, EntityTypeId& outValue )
+      { return prefabs.Find( inText, outValue ); } );
+  ```
+  A field whose type has no registered converter is an error at registration. Unknown text (`target="wolff"`) is an error at load.
+- Conversion happens once, at load time. XML text is turned into the value the struct holds, so runtime matching is plain value comparison.
+- Filters should use stable data ids (entity type, prefab, tag) rather than runtime entity instance ids. "The player" or a specific NPC, if needed, is resolved when the quest starts, not when the XML is loaded.
+- Matching (equality): an event matches an objective if its type is the objective's type and, for every filter, the getter's value equals the filter value. Fields not listed are ignored; an objective with no filters matches every event of its type.
 - Objective XML: reserved attributes are `id`, `type`, `count`, `optional`. Every other attribute is a filter, e.g. `<Objective id="kill_wolves" type="EnemyKilled" target="wolf" count="5"/>`.
 - `optional="true"` on an objective means it does not count toward stage completion.
+- `ObjectiveDef` stores the resolved registry entry (not a string), and filters as `{ field, value }` with values already converted. `next` is resolved to a stage index at load.
 - Range or comparison checks (level requirements, distances) are out of scope until a quest needs them; the extension point is a game-provided predicate hook run after the equality filters.
 - No scripting. New events, conditions and actions are added in C++ and registered.
 - The editor is built last, on top of a working runtime.
+- Meta folders: `Core/Meta/RTTI` holds type identity (`TypeIndex<T>()`, shared with the bus; reuse the ECS component type id if one exists). `Core/Meta/Reflection` is created when its first real code is written (field registration), and depends on RTTI one-way.
 
-## Engine / game split
-- **Engine:** the typed `EventBus`, the quest event registry mechanism, `QuestManager` (state machine, counters, stage progression), matching, XML loader, save/load.
-- **Game:** the event structs, the code that emits them (combat, inventory, triggers), the registrations of quest-visible events and fields, the name-to-value conversions for XML text, the quest XML files, rewards and flags that touch game state, and later the editor's registry contents.
-- Nothing in the engine mentions a specific event name.
-
-## Phase 0: typed event bus (roadmap item: game-event bus built on `asge::signals::Signal`)
-Scope: a thin, synchronous, single-threaded layer over the existing signal. No queue, topics, names or history. Independent of quests: any gameplay system can use it.
-
-Pieces:
-1. **`EventBus`** with `Emit<T>( T const& )` and `Subscribe<T>( handler )` (returns a connection handle if `Signal` supports disconnect).
-2. **Per-type storage**: a map from the type key to a type-erased `Signal<T const&>`, created on first `Subscribe<T>` / `Emit<T>`.
-3. **Type key**: internal counter per `T` (`static` index assigned on first use) or `std::type_index`.
-
-Exit tests:
-- a subscriber receives an emitted event of its type
-- a subscriber does not receive events of other types
-- multiple subscribers to the same type all receive it
-- emitting a type with no subscribers is safe
-- (if disconnect exists) a disconnected handler no longer receives events
-
-Not in this phase: deferred dispatch, global singleton, event names, quest registry.
-
-Check first in the existing code: does `Signal` support disconnect, and how does it pass arguments? This shapes the `Subscribe<T>()` signature.
-
-## Phase 1: quest event registry, definitions and loader
-- **Quest event registry**: `Register<T>( name, fields )` as described in Decisions. It validates names (no duplicate event names, no duplicate field names per event).
-- `QuestDef`, `StageDef`, `ObjectiveDef` (event type, filters, count, optional), `next`.
-- XML loader, following the conventions of the behaviour tree loader.
-- Validation at load: unknown `next`, no final stage, unknown event name, unknown field name for that event, unconvertible filter value.
-- Exit: a sample quest loads against a test event type; invalid files fail with clear errors. Matching tests: filter matches when values are equal, ignores extra event fields, fails on a different value, no-filter objective matches all events of its type.
-
-## Phase 2: QuestManager state machine
-- `QuestInstance { state, stage, progress[] }`; states Available / Active / Completed / Failed.
-- On event: match against active objectives, increment, complete the stage when all non-optional objectives are done, move to `next`.
-- Guard reentrancy: events generated by handlers go into a small internal queue, processed after the current handler returns.
-- Exit: headless test of "kill 3 wolves, then talk to the hunter".
-
-## Phase 3: save / load
-- Serialize instances only (id, state, stage, progress). Definitions are reloaded from XML.
-- Exit: round-trip test in the middle of a quest.
-
-## Phase 4: extend the vocabulary
-- Flag store, `Prerequisites`, `FailIf`, conditional `Transition` (branching), `OnEnter` actions (`SetFlag`), `Reward`.
-- Exit: a branching quest test with two different endings.
-
-## Phase 5: editor panel
-- The quest event registry already provides event names and field names; add equivalent registries for conditions and actions, with field kinds that decide the widget (dropdown of valid ids, text, number). The engine provides the registration mechanism; the game fills it in.
-- Form-based panel: stage list, objective rows with event-type dropdowns, live validation.
-- Save and load through the same serializer as the runtime.
-- Exit: the Phase 2 quest authored in the editor runs unchanged.
-
-## Future steps (add only when a specific problem appears)
-
-### Event side
-1. **Queued dispatch.** Events are pushed to a queue and delivered once per frame at a fixed point. Add on reentrancy bugs, or when events must be emitted from the thread pool.
-2. **Event history and debug logging.** Ring buffer of recent events for tests and for answering "why didn't my quest progress?". Cheap once a queue exists.
-3. **Other consumers.** Achievements, audio triggers, tutorials, UI notifications subscribe to the same typed bus without changes to it.
-4. **Debug names for event types.** Optional, for logging and diagnostics.
-
-### Quest side
-- Predicate hook for range / comparison checks.
-- Timed, repeatable (with cooldown) and escort modifiers, built from existing primitives (a timer event, `FailIf`, a `repeatable` attribute).
-- Hidden / auto-start quests (`StartOn` trigger).
-- Quest chains via flags set at the end of one quest and read as prerequisites by the next.
-- Node graph view in the editor, if the form UI gets painful for branching quests.
-- Lua (or similar) scripting, only if the data-only vocabulary becomes a bottleneck.
-
-## Open questions
-- Do the existing signals support disconnect? If not, the quest manager stays subscribed and ignores events that no active objective matches.
-- How should the bus store type-erased signals per type (map keyed by type index holding a base class pointer, or similar)?
-- Is there already a flag / world-state store, or does Phase 4 create it?
-- Where do the bus and the quest manager live (e.g. `Core/Events` for the bus, and the quest manager next to it or in a separate engine-level gameplay module)?
-- What is the common comparable value for quest-visible fields (32-bit id?) and where do the XML text conversions live?
-
-## Quest Example
-
+## Example quest file (`wolves_of_the_forest.xml`)
 ```xml
 <Quest id="wolves_of_the_forest" title="Wolves of the Forest">
 
@@ -112,3 +94,78 @@ Check first in the existing code: does `Signal` support disconnect, and how does
 
 </Quest>
 ```
+A second quest is a second file. A final stage has no `next` and no objectives.
+
+## Phase 0: typed event bus (roadmap item: game-event bus built on `asge::signals::Signal`)
+Owner: `EventBus`. Scope: a thin, synchronous, single-threaded layer over the existing signal. No queue, topics, names or history. Independent of quests: any gameplay system can use it.
+
+Pieces:
+1. **`EventBus`** with `Emit<T>( T const& )` and `Subscribe<T>( handler )` (returns a connection handle if `Signal` supports disconnect).
+2. **Per-type storage**: a map (or vector indexed by type index) from the type key to a type-erased signal holder: a non-template `HolderBase` with a virtual destructor, and `Holder<T>` containing the `Signal<T const&>`. Created on first `Subscribe<T>` / `Emit<T>`; retrieved with `static_cast`, which is safe because the key comes from `T`.
+3. **Type key**: `TypeIndex<T>()` from `Core/Meta/RTTI`.
+
+Exit tests:
+- a subscriber receives an emitted event of its type
+- a subscriber does not receive events of other types
+- multiple subscribers to the same type all receive it
+- emitting a type with no subscribers is safe
+- (if disconnect exists) a disconnected handler no longer receives events
+
+Not in this phase: deferred dispatch, global singleton, event names, quest registry.
+
+Check first in the existing code: does `Signal` support disconnect, how does it pass arguments, and what is its exact template form?
+
+## Phase 1: quest event registry, definitions and loader
+Owners: `QuestEventRegistry`, `QuestLoader`, data types.
+- Registry: `RegisterEvent<T>( name, fields )` and `RegisterFilterType<F>( converter )` as described in Decisions. Validates names (no duplicate event names, no duplicate field names per event, every field type has a converter).
+- `QuestDef`, `StageDef`, `ObjectiveDef` (event entry, filters, count, optional), `next`.
+- `QuestLoader`: XML loader, following the conventions of the behaviour tree loader.
+- Validation at load: unknown `next`, no final stage, unknown event name, unknown field name for that event, unconvertible filter value.
+- Exit: a sample quest loads against a test event type; invalid files fail with clear errors. Matching tests: filter matches when values are equal, ignores extra event fields, fails on a different value, no-filter objective matches all events of its type.
+
+## Phase 2: QuestManager state machine
+Owner: `QuestManager`.
+- `QuestInstance { state, stage, progress[] }`; states Available / Active / Completed / Failed.
+- On event: match against active objectives, increment, complete the stage when all non-optional objectives are done, move to `next`.
+- Guard reentrancy: events generated by handlers go into a small internal queue, processed after the current handler returns.
+- Exit: headless test of "kill 3 wolves, then talk to the hunter".
+
+## Phase 3: save / load of running quests
+Owner: `QuestManager` (functionality, not a new class).
+- Serialize instances only (quest id, state, stage, progress). Definitions are reloaded from XML.
+- Exit: round-trip test in the middle of a quest.
+
+## Phase 4: extend the vocabulary
+Owners: `QuestManager`, `QuestLoader`, data types.
+- Flag store, `Prerequisites`, `FailIf`, conditional `Transition` (branching), `OnEnter` actions (`SetFlag`), `Reward`.
+- Exit: a branching quest test with two different endings.
+
+## Phase 5: editor panel
+Owner: the editor, reading the registry.
+- The quest event registry already provides event names and field names; add equivalent registries for conditions and actions, with field kinds that decide the widget (dropdown of valid ids, text, number). The engine provides the registration mechanism; the game fills it in.
+- Form-based panel: stage list, objective rows with event-type dropdowns, live validation.
+- Save and load quests through the same serializer / loader as the runtime.
+- Exit: the Phase 2 quest authored in the editor runs unchanged.
+
+## Future steps (add only when a specific problem appears)
+
+### Event side
+1. **Queued dispatch.** Events are pushed to a queue and delivered once per frame at a fixed point. Add on reentrancy bugs, or when events must be emitted from the thread pool.
+2. **Event history and debug logging.** Ring buffer of recent events for tests and for answering "why didn't my quest progress?". Cheap once a queue exists.
+3. **Other consumers.** Achievements, audio triggers, tutorials, UI notifications subscribe to the same typed bus without changes to it.
+4. **Debug names for event types.** Optional, for logging and diagnostics.
+
+### Quest side
+- Predicate hook for range / comparison checks.
+- Timed, repeatable (with cooldown) and escort modifiers, built from existing primitives (a timer event, `FailIf`, a `repeatable` attribute).
+- Hidden / auto-start quests (`StartOn` trigger).
+- Quest chains via flags set at the end of one quest and read as prerequisites by the next.
+- Node graph view in the editor, if the form UI gets painful for branching quests.
+- Lua (or similar) scripting, only if the data-only vocabulary becomes a bottleneck.
+
+## Open questions
+- Do the existing signals support disconnect? If not, the quest manager stays subscribed and ignores events that no active objective matches.
+- Does the ECS already have a per-type id (component type id) that the bus should reuse for `TypeIndex<T>()`?
+- Is there already a flag / world-state store, or does Phase 4 create it?
+- Where do the bus and the quest manager live (e.g. `Core/Events` for the bus, and the quest manager next to it or in a separate engine-level gameplay module)?
+- What do quest-visible field types need besides `operator==` (nothing, if converters and getters cover them)?
