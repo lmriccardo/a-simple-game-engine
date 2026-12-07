@@ -88,3 +88,27 @@ Check first in the existing code: does `Signal` support disconnect, and how does
 - Is there already a flag / world-state store, or does Phase 4 create it?
 - Where do the bus and the quest manager live (e.g. `Core/Events` for the bus, and the quest manager next to it or in a separate engine-level gameplay module)?
 - What is the common comparable value for quest-visible fields (32-bit id?) and where do the XML text conversions live?
+
+## Quest Example
+
+```xml
+<Quest id="wolves_of_the_forest" title="Wolves of the Forest">
+
+  <Stage id="hunt" next="report">
+    <Description>Kill 5 wolves in the forest.</Description>
+    <Objective id="kill_wolves" type="EnemyKilled" target="wolf" count="5"/>
+    <Objective id="find_den"    type="AreaEntered" target="wolf_den" count="1" optional="true"/>
+  </Stage>
+
+  <Stage id="report" next="done">
+    <Description>Bring the pelts back to the hunter.</Description>
+    <Objective id="collect_pelts" type="ItemPickedUp"     target="wolf_pelt"     count="3"/>
+    <Objective id="talk_hunter"   type="DialogueFinished" target="hunter_report" count="1"/>
+  </Stage>
+
+  <Stage id="done" final="true">
+    <Description>The hunter thanks you.</Description>
+  </Stage>
+
+</Quest>
+```
