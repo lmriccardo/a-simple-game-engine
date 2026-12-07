@@ -9,6 +9,7 @@
 #include <ASGE/SystemEvents/SystemEvents.hpp>
 #include <ASGE/Input/InputState.hpp>
 #include <ASGE/Core/Filesystem/VirtualFileSystem.hpp>
+#include <ASGE/Core/Events/EventBus.hpp>
 
 #include "Assets/AssetManager.hpp"
 #include "Project/Project.hpp"
@@ -99,6 +100,7 @@ protected:
     video::IRenderer&             m_Renderer;             // Renderer assets are resolved against; not owned
     audio::AudioDevice&           m_AudioDev;             // Audio device AudioSystem plays on; not owned
     project::ProjectData          m_Project;              // The project last loaded by LoadProject()
+    events::EventBus              m_EventBus;             // The bus where game events would flow
 
 private:
     state::GameStateStack<TStateId>                           m_States;           // The live state stack
