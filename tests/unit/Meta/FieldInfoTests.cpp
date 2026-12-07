@@ -8,7 +8,7 @@
 namespace
 {
 
-using namespace asge::reflection;
+using namespace asge::reflect;
 using asge::errors::ReflectionError;
 using asge::rtti::TypeIdOf;
 

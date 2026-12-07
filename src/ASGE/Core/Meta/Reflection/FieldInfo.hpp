@@ -7,7 +7,7 @@
 
 #include "ReflectionErrors.hpp"
 
-namespace asge::reflection
+namespace asge::reflect
 {
 
 /**
