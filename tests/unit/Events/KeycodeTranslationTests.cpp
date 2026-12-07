@@ -46,6 +46,7 @@ constexpr std::array kKnownMappings = {
     KeycodeMapping{ Keycode::UP, SDLK_UP }, KeycodeMapping{ Keycode::DOWN, SDLK_DOWN },
     KeycodeMapping{ Keycode::LEFT, SDLK_LEFT }, KeycodeMapping{ Keycode::RIGHT, SDLK_RIGHT },
     KeycodeMapping{ Keycode::ENTER, SDLK_RETURN },
+    KeycodeMapping{ Keycode::TAB, SDLK_TAB },
 };
 
 // ─── Keycode is dense ───────────────────────────────────────────────────────

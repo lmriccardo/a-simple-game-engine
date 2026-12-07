@@ -57,6 +57,7 @@ enum class Keycode : std::uint32_t
     RIGHT,
 
     ENTER, // Return and keypad Enter
+    TAB,
 
     COUNT // Sentinel - the number of known keycodes, not a real key
 };

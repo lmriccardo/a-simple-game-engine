@@ -920,7 +920,7 @@ bool DrawStateCropPicker( UIStateAppearance& ioAppearance, asge::video::ITexture
                 look->m_SourceRect->m_X, look->m_SourceRect->m_Y, look->m_SourceRect->m_Width, look->m_SourceRect->m_Height );
         else std::snprintf( row, sizeof(row), "%s  (base)", stateName( i ).c_str() );
         ImGui::PushID( i );
-        if ( ImGui::Selectable( row, selected == i, 0, ImVec2( 220.0f, 0.0f ) ) ) select( i );
+        if ( ImGui::Selectable( row, selected == i, ImGuiSelectableFlags_NoAutoClosePopups, ImVec2( 220.0f, 0.0f ) ) ) select( i );
         ImGui::PopID();
     }
     ImGui::Checkbox( "Auto-advance", &autoAdvance );

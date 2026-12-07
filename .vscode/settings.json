@@ -28,6 +28,7 @@
         "benchmarks",
         "systems",
         "xml",
-        "misc"
+        "misc",
+        "input"
     ]
 }
