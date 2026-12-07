@@ -20,6 +20,9 @@
 namespace asge::rtti
 {
 
+using TypeId = std::uintptr_t;
+using TypeIndex = std::uint32_t;
+
 /**
  * @brief Returns the human-readable, demangled name of type @c T.
  *
@@ -58,6 +61,40 @@ std::string GetDemangledName() noexcept
     // Fallback for other compilers
     return std::string(raw_name);
 #endif
+}
+
+/**
+ * @brief Returns a unique id for type T, the address of a per-type tag.
+ *
+ * Exact type: cv/ref qualified variants get different ids. Ids differ
+ * between runs, so never serialize them.
+ */
+template<typename T> inline TypeId TypeIdOf() noexcept 
+{ 
+    static char tag; 
+    return reinterpret_cast<TypeId>(&tag);
+}
+
+/**
+ * @brief The process-wide counter TypeIndexOf draws new indices from.
+ *
+ * Returned by reference so TypeIndexOf can increment it.
+ */
+inline TypeIndex& NextIndexOf() noexcept
+{
+    static TypeIndex n = 0; return n;
+}
+
+/**
+ * @brief Returns a small, dense unique index for type T.
+ *
+ * Assigned from NextIndexOf() on the first call for T, then fixed for the
+ * rest of the process; the order depends on first use, so never serialize it.
+ */
+template<typename T> inline TypeIndex TypeIndexOf() noexcept
+{
+    static TypeIndex const typeIndex = NextIndexOf()++;
+    return typeIndex;
 }
 
 }

@@ -7,7 +7,7 @@
 #include <system_error>
 #include <utility>
 #include <ASGE/Core/Errors.hpp>
-#include <ASGE/Core/TypeInfo.hpp>
+#include <ASGE/Core/Meta/RTTI/TypeInfo.hpp>
 #include <span>
 #include "Entity.hpp"
 #include "Constant.hpp"

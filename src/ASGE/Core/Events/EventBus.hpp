@@ -4,12 +4,11 @@
 #include <unordered_map>
 #include <memory>
 
+#include <ASGE/Core/Meta/RTTI/TypeInfo.hpp>
 #include "Signal.hpp"
 
 namespace asge::events
 {
-
-using IndexType = std::uint32_t;
 
 /**
  * @brief A type-keyed event bus: one Signal per event type, created on demand.
@@ -35,21 +34,6 @@ class EventBus
     using LfToken = std::shared_ptr<void>;
 
     /**
-     * @brief Returns the unique index of event type T.
-     *
-     * Assigned from NextIndex() on the first call for T, then fixed for the
-     * rest of the process.
-     */
-    template<typename T> static IndexType TypeIndex() noexcept;
-
-    /**
-     * @brief The process-wide counter TypeIndex draws new indices from.
-     *
-     * Returned by reference so TypeIndex can increment it.
-     */
-    static IndexType& NextIndex() noexcept;
-
-    /**
      * @brief Returns T's holder, or nullptr if nobody ever subscribed to T.
      *
      * Never allocates, so Emit on an unsubscribed type stays cheap.
@@ -61,7 +45,8 @@ class EventBus
      */
     template<typename T> Holder<T>& GetOrCreateHolder() noexcept;
 
-    std::unordered_map<IndexType, std::unique_ptr<HolderBase>> m_Holders; // TypeIndex -> holder
+    using HolderPtr = std::unique_ptr<HolderBase>;
+    std::unordered_map<rtti::TypeIndex, HolderPtr> m_Holders; // TypeIndex -> holder
 
 public:
     /**
