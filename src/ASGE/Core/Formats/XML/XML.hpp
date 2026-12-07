@@ -86,11 +86,11 @@ public:
 };
 
 /**
- * @brief An XML element: a name, its attributes and its child elements.
+ * @brief An XML element: a name, its attributes, its text and its child elements.
  *
  * Nodes are normally produced by Parse() but can also be built by hand with
- * SetName(), AddAttribute() and AddChild(). Children are stored by value,
- * in document order, and can be reached by index or by iteration.
+ * SetName(), AddAttribute(), SetText() and AddChild(). Children are stored by
+ * value, in document order, and can be reached by index or by iteration.
  */
 class XMLNode
 {
@@ -100,6 +100,7 @@ class XMLNode
     str::String             m_Name      {}; // Element name
     XMLAttributeMap         m_Attrs     {}; // Attributes by name
     std::vector<XMLNode>    m_Children  {}; // Child elements, document order
+    str::String             m_Text      {}; // Text content, lines joined by a space
     std::uint32_t           m_Line      {}; // Line of the opening tag
 
 public:
@@ -154,6 +155,21 @@ public:
     str::String const& Name() const noexcept;
 
     /**
+     * @brief Returns the element's text content; empty if it has none.
+     *
+     * Parsed text is trimmed, and text spread over several lines (or around
+     * child elements) is joined into one string with single spaces.
+     */
+    str::String const& Text() const noexcept;
+
+    /**
+     * @brief Replaces the element's text content.
+     *
+     * ToString() rejects text containing `<`, `>` or a line break.
+     */
+    void SetText( str::StringView inText );
+
+    /**
      * @brief Returns the child at the given position, in document order.
      *
      * Fails with `std::errc::invalid_argument` when the index is not
@@ -184,11 +200,13 @@ public:
      *
      * Starts with an `<?xml ?>` declaration and writes one tag per line,
      * indented by two spaces, in the format Parse() reads back. Attributes
-     * are sorted by name for stable output, and childless nodes are written
-     * self-closing. Fails with `XmlBadFormat` for names with reserved
-     * characters and for empty values or values containing `"`, `<`, `>` or
-     * a line break (the parser has no escaping), and with `XmlNestingTooDeep`
-     * past 64 levels.
+     * are sorted by name for stable output. A childless node is written
+     * self-closing, or as `<a>text</a>` on one line if it has text; a node
+     * with both writes its text on its own line before the children. Fails
+     * with `XmlBadFormat` for names with reserved characters, for empty
+     * values or values containing `"`, `<`, `>` or a line break, and for
+     * text containing `<`, `>` or a line break (the parser has no escaping),
+     * and with `XmlNestingTooDeep` past 64 levels.
      */
     [[nodiscard]] Result<str::String> ToString() const;
 
@@ -208,8 +226,10 @@ private:
  * @brief Parses an XML file into a tree of nodes and returns its root.
  *
  * A small, line-based parser: each tag sits on its own line, attribute
- * values are double-quoted and non-empty, and text content is not
- * supported. The `<?xml ?>` declaration and comments are skipped, and
+ * values are double-quoted and non-empty. Text goes either inline,
+ * `<a>text</a>` on one line, or on its own lines inside an open element;
+ * it may not contain `<` or `>` (no entity escaping), and text outside the
+ * root is an error. The `<?xml ?>` declaration and comments are skipped, and
  * nesting is limited to 64 levels. A missing file returns
  * `std::errc::no_such_file_or_directory`; malformed input returns the
  * matching `Xml*` ConfError with the offending line in the detail.
