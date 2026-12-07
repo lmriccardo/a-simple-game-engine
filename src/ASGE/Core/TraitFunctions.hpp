@@ -6,7 +6,7 @@
 #include <utility>
 #include "Traits.hpp"
 
-namespace asge::_internal::traits
+namespace asge::traits
 {
 
 /**

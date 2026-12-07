@@ -5,7 +5,7 @@
 #include <variant>
 #include <tuple>
 
-namespace asge::_internal::traits
+namespace asge::traits
 {
 
 // True for any std::vector<T, Alloc> specialization (see is_vector_v).
@@ -79,5 +79,12 @@ using tuple_fold_type_t = typename tuple_fold_type<Tuple>::type;
 
 template<typename T>
 concept ParsableNumber = std::is_arithmetic_v<T> && !std::is_same_v<T, bool>;
+
+template<typename T, typename ...U>
+struct is_any_same : std::disjunction<std::is_same<std::remove_cvref_t<T>,U>...>
+{};
+
+template<typename T, typename ...U>
+inline constexpr bool is_any_same_v = is_any_same<T, U...>::value;
 
 }

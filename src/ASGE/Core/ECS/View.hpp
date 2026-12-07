@@ -200,7 +200,7 @@ public:
     View( std::function<bool(Entity)> inIsDisabled, Pool<Ts>*&& ... inPools )
         : m_IsDisabled(std::move(inIsDisabled))
         , m_Pools(std::forward<Pool<Ts>*>(inPools)...)
-        , m_Valid(!_internal::traits::has_nullptr(m_Pools))
+        , m_Valid(!traits::has_nullptr(m_Pools))
         , m_SmallestPool( m_Valid ? GetSmallestPool() : nullptr )
     {
     }

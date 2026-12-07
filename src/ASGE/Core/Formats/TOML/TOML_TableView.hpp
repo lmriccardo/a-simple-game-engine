@@ -38,7 +38,7 @@ public:
      * logged rather than breaking the chain.
      */
     template<typename T>
-    requires asge::_internal::traits::variant_contains_v<T, _internal::ValueType>
+    requires asge::traits::variant_contains_v<T, _internal::ValueType>
     TOMLTableView& Set( std::string const& inKey, T inValue )
     {
         m_Table->template SetOrCreate<T>( inKey, std::move(inValue) ).LogError();
@@ -122,7 +122,7 @@ public:
      * read-side counterpart to Set().
      */
     template<typename T>
-    requires asge::_internal::traits::variant_contains_v<T, _internal::ValueType>
+    requires asge::traits::variant_contains_v<T, _internal::ValueType>
     T Get( std::string const& inKey, T inDefault = T{} ) const
     {
         auto result = m_Table->template Get<T>( inKey );
