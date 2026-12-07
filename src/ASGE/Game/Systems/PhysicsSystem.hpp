@@ -84,7 +84,7 @@ void PhysicsUpdate( ecs::Registry& inRegistry, PhysicsState& inState, float inDe
  * @brief Moves each PathFollow entity along its parent's components::Path.
  *
  * Applies the follower's offsets and optional tangent alignment, and always
- * writes the tangent into PathFollow::m_Heading. Emits events::OnPathFinished
+ * writes the tangent into PathFollow::m_Heading. Emits signals::OnPathFinished
  * at the end of a non-looping Path, warns once per follower whose parent has
  * no Path, and skips followers paused with components::PathFollowPause.
  */

@@ -130,7 +130,7 @@ add_library(ASGE STATIC
     Game/Scene/IdContext.cpp
 
     # Game Events
-    Game/Events.cpp
+    Game/Signals.cpp
 
     # Game UI
     Game/UI.cpp

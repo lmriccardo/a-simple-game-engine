@@ -5,7 +5,7 @@
 #include <ASGE/Core/Math/Geometry/Circle.hpp>
 #include <ASGE/Core/Strings.hpp>
 #include <ASGE/Game/Scene/Serialize.hpp>
-#include <ASGE/Core/Patterns/Signal.hpp>
+#include <ASGE/Core/Events/Signal.hpp>
 
 namespace asge::game::components
 {
@@ -33,7 +33,7 @@ using CollisionLayer = std::uint32_t;
 enum class ResolutionType
 {
     Unknown, // Unrecognized/not-yet-configured — CollisionSystem ignores the pair entirely (no push-out, no trigger event)
-    Trigger, // Non-blocking sensor — never pushed out or pushes anything out; overlap fires events::OnCollisionTriggerEnter/Stay/Exit instead
+    Trigger, // Non-blocking sensor — never pushed out or pushes anything out; overlap fires signals::OnCollisionTriggerEnter/Stay/Exit instead
     Solid    // The default — participates in normal push-out collision response
 };
 
@@ -52,31 +52,31 @@ struct Collider
     CollisionLayer m_Layer{1u};                            // which layer(s) this Collider itself occupies
     CollisionLayer m_Mask{ ~CollisionLayer{0} };           // which layer(s) this Collider is willing to collide with
 
-    signals::LazySignal<ecs::Entity> m_OnEnter{}; // Per-entity enter listeners, created on first OnEnter()
-    signals::LazySignal<ecs::Entity> m_OnExit{};  // Per-entity exit listeners, created on first OnExit()
-    signals::LazySignal<ecs::Entity> m_OnStay{};  // Per-entity stay listeners, created on first OnStay()
+    asge::events::LazySignal<ecs::Entity> m_OnEnter{}; // Per-entity enter listeners, created on first OnEnter()
+    asge::events::LazySignal<ecs::Entity> m_OnExit{};  // Per-entity exit listeners, created on first OnExit()
+    asge::events::LazySignal<ecs::Entity> m_OnStay{};  // Per-entity stay listeners, created on first OnStay()
 
     /**
      * @brief Signal fired with the *other* entity when something starts overlapping this Trigger.
      *
      * Created on first call, so only colliders someone listens to pay for it. Only emitted
-     * while this Collider is a Trigger; the global events::OnCollisionTriggerEnter still fires too.
+     * while this Collider is a Trigger; the global signals::OnCollisionTriggerEnter still fires too.
      */
-    signals::Signal<ecs::Entity>& OnEnter() noexcept;
+    asge::events::Signal<ecs::Entity>& OnEnter() noexcept;
 
     /**
      * @brief Same as OnEnter(), fired when an overlap with this Trigger ends.
      *
      * Also fires when the other entity was destroyed.
      */
-    signals::Signal<ecs::Entity>& OnExit () noexcept;
+    asge::events::Signal<ecs::Entity>& OnExit () noexcept;
 
     /**
      * @brief Same as OnEnter(), fired every call the overlap with this Trigger continues.
      *
      * Created only when requested.
      */
-    signals::Signal<ecs::Entity>& OnStay () noexcept;
+    asge::events::Signal<ecs::Entity>& OnStay () noexcept;
 };
 
 /**

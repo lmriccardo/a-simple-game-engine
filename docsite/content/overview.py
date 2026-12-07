@@ -12,7 +12,7 @@ PAGE = register(Page(
 FEATURES = [
     ("Performance", "Thin abstractions over SDL3, custom allocators, and a thread pool for concurrent work. It stays out of your frame budget’s way."),
     ("Simplicity", "Small, composable subsystems instead of one monolithic framework. Pull in what a game needs through the <code>ASGE.hpp</code> umbrella header."),
-    ("Extensibility", "An ECS-based gameplay layer plus a signal/event system (<code>asge::signals::Signal</code>) for decoupling systems from each other."),
+    ("Extensibility", "An ECS-based gameplay layer plus a signal/event system (<code>asge::events::Signal</code>) for decoupling systems from each other."),
     ("Tooling", "A debug logger, timing/profiling utilities (<code>ScopedTimer</code>), a virtual filesystem, and a growing set of runnable examples."),
 ]
 

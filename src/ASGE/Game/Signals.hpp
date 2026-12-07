@@ -1,9 +1,9 @@
 #pragma once
 
-#include <ASGE/Core/Patterns/Signal.hpp>
+#include <ASGE/Core/Events/Signal.hpp>
 #include <ASGE/Core/ECS/Entity.hpp>
 
-namespace asge::game::events
+namespace asge::game::signals
 {
 
 /**
@@ -14,7 +14,7 @@ namespace asge::game::events
  * this fires vs. OnCollisionTriggerStay/Exit. If exactly one side of the
  * pair is a Trigger, it's reported first.
  */
-signals::Signal<ecs::Entity, ecs::Entity>& OnCollisionTriggerEnter() noexcept;
+asge::events::Signal<ecs::Entity, ecs::Entity>& OnCollisionTriggerEnter() noexcept;
 
 /**
  * @brief Fires the frame a previously-overlapping Trigger pair stops overlapping.
@@ -22,14 +22,14 @@ signals::Signal<ecs::Entity, ecs::Entity>& OnCollisionTriggerEnter() noexcept;
  * Also fires when that's because one side was destroyed. See
  * OnCollisionTriggerEnter for the other half.
  */
-signals::Signal<ecs::Entity, ecs::Entity>& OnCollisionTriggerExit() noexcept;
+asge::events::Signal<ecs::Entity, ecs::Entity>& OnCollisionTriggerExit() noexcept;
 
 /**
  * @brief Fires every frame after the first that a Trigger pair keeps overlapping.
  *
  * See OnCollisionTriggerEnter for the other half.
  */
-signals::Signal<ecs::Entity, ecs::Entity>& OnCollisionTriggerStay() noexcept;
+asge::events::Signal<ecs::Entity, ecs::Entity>& OnCollisionTriggerStay() noexcept;
 
 /**
  * @brief Fires when a non-looping Animator state reaches its last frame.
@@ -38,7 +38,7 @@ signals::Signal<ecs::Entity, ecs::Entity>& OnCollisionTriggerStay() noexcept;
  * synchronously from systems::AnimatorSystem, once per playback of a state;
  * looping states never emit it.
  */
-signals::Signal<ecs::Entity>& OnAnimationFinished() noexcept;
+asge::events::Signal<ecs::Entity>& OnAnimationFinished() noexcept;
 
 /**
  * @brief Fires when a non-looping PathFollow reaches the end of its Path.
@@ -48,6 +48,6 @@ signals::Signal<ecs::Entity>& OnAnimationFinished() noexcept;
  * again only if m_Finished is reset and the end is reached again; followers on
  * a looping Path never emit it.
  */
-signals::Signal<ecs::Entity>& OnPathFinished() noexcept;
+asge::events::Signal<ecs::Entity>& OnPathFinished() noexcept;
 
 }

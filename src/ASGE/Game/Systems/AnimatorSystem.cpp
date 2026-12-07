@@ -8,7 +8,7 @@
 #include <ASGE/Game/Components/Animator.hpp>
 #include <ASGE/Game/Components/PathFollow.hpp>
 #include <ASGE/Game/Components/Velocity.hpp>
-#include <ASGE/Game/Events.hpp>
+#include <ASGE/Game/Signals.hpp>
 #include <ASGE/Game/Resources/FrozenScenes.hpp>
 
 namespace
@@ -241,6 +241,6 @@ void asge::game::systems::AnimatorSystem(ecs::Registry &inRegistry, float inDelt
             }
         }
 
-        if ( finishedNow ) events::OnAnimationFinished().Emit( e );
+        if ( finishedNow ) signals::OnAnimationFinished().Emit( e );
     }
 }

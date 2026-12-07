@@ -8,7 +8,7 @@
 #include <ASGE/Game/Components/Path.hpp>
 #include <ASGE/Game/Components/PathFollow.hpp>
 #include <ASGE/Game/Components/Hierarchy.hpp>
-#include <ASGE/Game/Events.hpp>
+#include <ASGE/Game/Signals.hpp>
 
 #include <gtest/gtest.h>
 
@@ -331,7 +331,7 @@ TEST(PhysicsSystemTest, OverlappingSharedLayerBit_StillCollidesNormally)
 
 // ─── CollisionResolution — Trigger colliders ────────────────────────────────
 
-// events::OnCollisionTriggerEnter/Stay/Exit are process-wide signals (not
+// signals::OnCollisionTriggerEnter/Stay/Exit are process-wide signals (not
 // per-Registry), so every test here must disconnect its own listeners in
 // TearDown -- a listener left connected past its test would still fire
 // (against a dangling capture) the next time any test runs collision
@@ -345,11 +345,11 @@ protected:
     Registry m_Registry;
     PhysicsState m_PhysicsState;
     std::vector<std::pair<Entity, Entity>> m_Overlaps;
-    asge::signals::Connection<Entity, Entity> m_Connection;
+    asge::events::Connection<Entity, Entity> m_Connection;
 
     void SetUp() override
     {
-        m_Connection = asge::game::events::OnCollisionTriggerEnter().Connect(
+        m_Connection = asge::game::signals::OnCollisionTriggerEnter().Connect(
             [this]( Entity inA, Entity inB ) { m_Overlaps.emplace_back( inA, inB ); }
         );
     }
@@ -462,7 +462,7 @@ TEST_F(TriggerCollisionTest, UnknownResolutionOnEitherSide_SkipsBothPushOutAndTr
 TEST_F(TriggerCollisionTest, StillOverlappingNextCall_FiresStayNotAnotherEnter)
 {
     std::vector<std::pair<Entity, Entity>> stays;
-    auto stayConnection = asge::game::events::OnCollisionTriggerStay().Connect(
+    auto stayConnection = asge::game::signals::OnCollisionTriggerStay().Connect(
         [&stays]( Entity inA, Entity inB ) { stays.emplace_back( inA, inB ); }
     );
 
@@ -483,7 +483,7 @@ TEST_F(TriggerCollisionTest, StillOverlappingNextCall_FiresStayNotAnotherEnter)
 TEST_F(TriggerCollisionTest, NoLongerOverlappingNextCall_FiresExitOnce)
 {
     std::vector<std::pair<Entity, Entity>> exits;
-    auto exitConnection = asge::game::events::OnCollisionTriggerExit().Connect(
+    auto exitConnection = asge::game::signals::OnCollisionTriggerExit().Connect(
         [&exits]( Entity inA, Entity inB ) { exits.emplace_back( inA, inB ); }
     );
 
@@ -510,7 +510,7 @@ TEST_F(TriggerCollisionTest, DestroyedOverlappingEntity_StillFiresExit)
     // missing from this frame's contacts because one side no longer exists
     // must still resolve to Exit, the same as if it had simply moved away.
     std::vector<std::pair<Entity, Entity>> exits;
-    auto exitConnection = asge::game::events::OnCollisionTriggerExit().Connect(
+    auto exitConnection = asge::game::signals::OnCollisionTriggerExit().Connect(
         [&exits]( Entity inA, Entity inB ) { exits.emplace_back( inA, inB ); }
     );
 
@@ -535,10 +535,10 @@ TEST_F(TriggerCollisionTest, AllCollidersRemoved_StillFiresExitAndNextOverlapIsE
     // stale pair survives and a later re-overlap is reported as Stay.
     std::vector<std::pair<Entity, Entity>> exits;
     std::vector<std::pair<Entity, Entity>> stays;
-    auto exitConnection = asge::game::events::OnCollisionTriggerExit().Connect(
+    auto exitConnection = asge::game::signals::OnCollisionTriggerExit().Connect(
         [&exits]( Entity inA, Entity inB ) { exits.emplace_back( inA, inB ); }
     );
-    auto stayConnection = asge::game::events::OnCollisionTriggerStay().Connect(
+    auto stayConnection = asge::game::signals::OnCollisionTriggerStay().Connect(
         [&stays]( Entity inA, Entity inB ) { stays.emplace_back( inA, inB ); }
     );
 
@@ -750,7 +750,7 @@ TEST(PathFollowingSystemTest, OnPathFinished_FiresOncePerRunWithTheFollower)
     auto scene = MakePathFollower(registry, {{0.0f, 0.0f}, {10.0f, 0.0f}}, 5.0f);
 
     std::vector<Entity> finished;
-    auto conn = asge::game::events::OnPathFinished().Connect([&finished](Entity inEntity) { finished.push_back(inEntity); });
+    auto conn = asge::game::signals::OnPathFinished().Connect([&finished](Entity inEntity) { finished.push_back(inEntity); });
 
     asge::game::systems::PathFollowingSystem(registry, 0.5f);   // mid-route: not yet
     EXPECT_TRUE(finished.empty());
@@ -775,7 +775,7 @@ TEST(PathFollowingSystemTest, OnPathFinished_NeverFiresForALoopingPath)
     MakePathFollower(registry, {{0.0f, 0.0f}, {10.0f, 0.0f}}, 5.0f, /*inLoop=*/true);
 
     int count = 0;
-    auto conn = asge::game::events::OnPathFinished().Connect([&count](Entity) { ++count; });
+    auto conn = asge::game::signals::OnPathFinished().Connect([&count](Entity) { ++count; });
     for ( int i = 0; i < 5; ++i ) asge::game::systems::PathFollowingSystem(registry, 3.0f);
     conn.Disconnect();
 

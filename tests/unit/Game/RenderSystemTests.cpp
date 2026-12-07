@@ -4,7 +4,7 @@
 #include <ASGE/Game/Systems/AnimatorSystem.hpp>
 #include <ASGE/Game/Assets/AssetManager.hpp>
 #include <ASGE/Core/Filesystem/VirtualFileSystem.hpp>
-#include <ASGE/Game/Events.hpp>
+#include <ASGE/Game/Signals.hpp>
 #include <ASGE/Game/Components/Camera.hpp>
 #include <ASGE/Game/Components/Hierarchy.hpp>
 #include <ASGE/Game/Components/PathFollow.hpp>
@@ -2403,7 +2403,7 @@ TEST_F(AnimatorSystemTest, HoldStateClampsOnLastFrameAndFinishesOnce)
 
     int finished = 0;
     Entity finishedEntity = Entity::Null();
-    auto conn = asge::game::events::OnAnimationFinished().Connect(
+    auto conn = asge::game::signals::OnAnimationFinished().Connect(
         [&](Entity inEntity) { ++finished; finishedEntity = inEntity; });
 
     asge::game::systems::AnimatorSystem(m_Registry, 1.0f); // well past the end
@@ -2421,7 +2421,7 @@ TEST_F(AnimatorSystemTest, LoopingStateNeverEmitsFinished)
 {
     Spawn();
     int finished = 0;
-    auto conn = asge::game::events::OnAnimationFinished().Connect([&](Entity) { ++finished; });
+    auto conn = asge::game::signals::OnAnimationFinished().Connect([&](Entity) { ++finished; });
 
     asge::game::systems::AnimatorSystem(m_Registry, 1.0f);
 

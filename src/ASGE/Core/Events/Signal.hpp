@@ -11,7 +11,7 @@
 
 #include <ASGE/Core/Functools.hpp>
 
-namespace asge::signals
+namespace asge::events
 {
 
 // Forward declaration of the Connection class

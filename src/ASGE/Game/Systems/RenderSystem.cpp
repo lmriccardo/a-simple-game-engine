@@ -9,7 +9,7 @@
 
 #include <ASGE/Core/Math/Scalar.hpp>
 #include <ASGE/Game/Systems/AnimatorSystem.hpp>
-#include <ASGE/Game/Events.hpp>
+#include <ASGE/Game/Signals.hpp>
 #include <ASGE/Game/Components/Camera.hpp>
 #include <ASGE/Game/Components/RenderInfo.hpp>
 #include <ASGE/Game/Components/Hierarchy.hpp>

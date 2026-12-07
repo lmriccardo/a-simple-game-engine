@@ -233,7 +233,7 @@ protected:
 
     /** @brief Connects inCallback to inSignal until DisconnectAll(). */
     template<typename... Args, typename Callback>
-    void Connect( asge::signals::Signal<Args...>& inSignal, Callback&& inCallback )
+    void Connect( asge::events::Signal<Args...>& inSignal, Callback&& inCallback )
     {
         auto connection = inSignal.Connect( std::forward<Callback>( inCallback ) );
         m_Disconnectors.push_back( [connection]() mutable { connection.Disconnect(); } );

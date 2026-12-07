@@ -36,7 +36,7 @@
 #include <ASGE/Game/Utils/SpriteGeometry.hpp>
 #include <ASGE/Game/Systems.hpp>
 #include <ASGE/Game/Assets/AssetManager.hpp>
-#include <ASGE/Game/Events.hpp>
+#include <ASGE/Game/Signals.hpp>
 #include <ASGE/Game/Resources/ActiveCamera.hpp>
 #include <ASGE/Game/Resources/HitEntry.hpp>
 #include <ASGE/Game/Resources/ScreenFade.hpp>
@@ -62,7 +62,7 @@
 #include <ASGE/Core/Math/Math.hpp>
 
 // ASGE Core Patterns
-#include <ASGE/Core/Patterns/Signal.hpp>
+#include <ASGE/Core/Events/Signal.hpp>
 
 // ASGE Core Concurrent
 #include <ASGE/Core/Concurrent/Thread.hpp>

@@ -1,6 +1,6 @@
 #pragma once
 
-#include <ASGE/Core/Patterns/Signal.hpp>
+#include <ASGE/Core/Events/Signal.hpp>
 #include <ASGE/Game/Scene/Serialize.hpp>
 #include "Common.hpp"
 
@@ -27,7 +27,7 @@ struct UICheckbox
     bool                 m_Checked      { false };                     // Whether the box is currently checked
 
     // Runtime attributes
-    signals::Signal<bool> m_OnToggled; // Fires when new check state
+    asge::events::Signal<bool> m_OnToggled; // Fires when new check state
 };
 
 }

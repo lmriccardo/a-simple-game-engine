@@ -11,7 +11,7 @@
 #include <utility>
 
 #include <ASGE/Core/Time/TimeUtils.hpp>
-#include <ASGE/Core/Patterns/Signal.hpp>
+#include <ASGE/Core/Events/Signal.hpp>
 #include <ASGE/Core/Strings.hpp>
 
 #if defined(__clang__) || defined(__GNUC__)
@@ -120,7 +120,7 @@ private:
     atomic_ll          m_Level; // The current logging level of the logger
     mutable std::mutex m_Mutex; // Mutex for console/file output contention
 
-    mutable signals::Signal<LogRecord const&> m_OnLog; // Signal emitting the log record
+    mutable events::Signal<LogRecord const&> m_OnLog; // Signal emitting the log record
 
     /**
      * @brief Creates the logger at Info level.
@@ -183,8 +183,8 @@ public:
      * the logger's mutex is held, so it must not log or block. Returns the
      * connection so the caller can disconnect it.
      */
-    signals::Signal<LogRecord const&>::conn_type
-    OnLogConnect( signals::Signal<LogRecord const&>::slot_type inCallback );
+    events::Signal<LogRecord const&>::conn_type
+    OnLogConnect( events::Signal<LogRecord const&>::slot_type inCallback );
 };
 
 }

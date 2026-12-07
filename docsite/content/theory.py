@@ -245,7 +245,7 @@ a named <code>TimingBucket</code> held by the <code>TimingProfiler</code> single
 <a href="../../examples/scoped_profiler.html">Scoped profiler example</a> &middot; <a href="../../examples/moving_box.html">Moving box</a></p>
 """
 
-SIGNAL_SNIPPET = """asge::signals::Signal<int> onScore;
+SIGNAL_SNIPPET = """asge::events::Signal<int> onScore;
 
 // Slot signature must match the signal's: void(int)
 auto connection = onScore.Connect( []( int points ) { /* update HUD */ } );
@@ -298,7 +298,7 @@ to the input system and then to <code>Game::OnSystemEvent</code>.</p>
 """ + code_card("state.cpp", "cpp", EVENTS_SNIPPET) + """
 
 <h3>Signals</h3>
-<p><code>asge::signals::Signal&lt;Args...&gt;</code> is a thread-safe, type-checked signal: every slot must have the
+<p><code>asge::events::Signal&lt;Args...&gt;</code> is a thread-safe, type-checked signal: every slot must have the
 signature of the signal. <code>Connect()</code> returns a <code>Connection</code>. A connection ends when you call
 <code>Disconnect()</code> or when the optional <em>lifetime token</em> (a weak pointer you pass to <code>Connect()</code>)
 expires. Dead connections are pruned automatically on the next <code>Emit()</code>.</p>
@@ -309,7 +309,7 @@ expires. Dead connections are pruned automatically on the next <code>Emit()</cod
 announcing a score change to the HUD.</p>
 
 <h2>See also</h2>
-<p>Source: """ + src("Events/Events.hpp") + ", " + src("Core/Patterns/Signal.hpp") + """.
+<p>Source: """ + src("SystemEvents/SystemEvents.hpp") + ", " + src("Core/Events/Signal.hpp") + """.
 <a href="../../examples/input_demo.html">Input demo</a></p>
 """
 
