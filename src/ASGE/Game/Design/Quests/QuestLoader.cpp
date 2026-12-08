@@ -146,7 +146,8 @@ asge::BoolResult LoadQuestAttributes(
  *
  * id and type are required, count (default 1, must not be 0) and optional are
  * not; every other attribute becomes a filter. Fails if type is not a
- * registered event or a filter names a field that event does not expose.
+ * registered event, a filter names a field that event does not expose, or
+ * the field's filter type rejects the filter text.
  */
 asge::BoolResult LoadObjective(
     asge::formats::xml::XMLNode const& inNode, asge::game::quest::ObjectiveDef& outObjective,
@@ -172,8 +173,16 @@ asge::BoolResult LoadObjective(
     {
         if ( std::ranges::contains( k_ObjectiveReserved, asge::str::StringView( name ) ) ) continue;
 
-        bool const known = std::ranges::any_of( *fields, [&]( auto const& f ) { return f.Name() == name; } );
-        if ( !known ) return Fail( Loader_UnknownEventField, outObjective.m_Type + "." + name );
+        auto field = std::ranges::find( *fields, name, &asge::reflect::FieldInfo::Name );
+        if ( field == fields->end() ) return Fail( Loader_UnknownEventField, outObjective.m_Type + "." + name );
+
+        // Register guarantees every field type has a filter type
+        auto const& validate = inRegistry.FindFilterType( field->Type() )->m_Validate;
+        if ( validate && !validate( attr.Value() ) )
+        {
+            return Fail( Loader_InvalidFilterValue,
+                outObjective.m_Id + "." + name + "=\"" + asge::str::String( attr.Value() ) + "\"" );
+        }
 
         outObjective.m_Filters.emplace_back( name, asge::str::String( attr.Value() ) );
     }

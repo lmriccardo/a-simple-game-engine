@@ -12,6 +12,7 @@ enum class QuestError
     Registry_EventAlreadyExists, // Event name is already registered
     Registry_FieldOwnerMismatch, // A field does not belong to the event type
     Registry_DuplicateFieldName, // Two fields of one event share a name
+    Registry_NoFilterType,       // A field type has no registered filter type
 
     // -----------------------------------
     // QUEST LOADER ERRORS
@@ -33,12 +34,14 @@ enum class QuestError
     Loader_StageHasNoNext,               // A non-final stage has no next stage
     Loader_StageHasNoRequiredObjectives, // A non-final stage has no non-optional objective
     Loader_StageCycle,                   // Following next from the initial stage loops
+    Loader_InvalidFilterValue,           // A filter value is rejected by its field's filter type
 };
 
 BEGIN_ASGE_TOSTRING(QuestError)
     ASGE_TOSTRING_CASE(Registry_EventAlreadyExists,         "quest event is already registered")
     ASGE_TOSTRING_CASE(Registry_FieldOwnerMismatch,         "quest event field does not belong to the event type")
     ASGE_TOSTRING_CASE(Registry_DuplicateFieldName,         "quest event has two fields with the same name")
+    ASGE_TOSTRING_CASE(Registry_NoFilterType,               "quest event field type has no registered filter type")
     ASGE_TOSTRING_CASE(Loader_InvalidXmlNodeName,           "invalid XML node name")
     ASGE_TOSTRING_CASE(Loader_RequiredAttributeNotFound,    "required attribute not found")
     ASGE_TOSTRING_CASE(Loader_InvalidChildName,             "invalid child name for a node")
@@ -56,6 +59,7 @@ BEGIN_ASGE_TOSTRING(QuestError)
     ASGE_TOSTRING_CASE(Loader_StageHasNoNext,               "a non-final stage must have a next stage")
     ASGE_TOSTRING_CASE(Loader_StageHasNoRequiredObjectives, "a non-final stage needs at least one required objective")
     ASGE_TOSTRING_CASE(Loader_StageCycle,                   "following next from the initial stage loops")
+    ASGE_TOSTRING_CASE(Loader_InvalidFilterValue,           "filter value is not valid for its field type")
 END_ASGE_TOSTRING
 
 END_ASGE_ERRORS_NS
