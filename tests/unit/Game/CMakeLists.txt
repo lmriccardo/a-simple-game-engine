@@ -11,6 +11,7 @@ add_executable(ASGE_GameTests
     ProjectTests.cpp
     QuestLoaderTests.cpp
     QuestEventRegistryTests.cpp
+    QuestManagerTests.cpp
 )
 
 target_link_libraries(ASGE_GameTests
