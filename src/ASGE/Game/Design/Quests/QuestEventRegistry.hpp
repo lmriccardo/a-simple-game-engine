@@ -50,6 +50,17 @@ public:
     QuestEventRegistry& operator=( QuestEventRegistry const& ) = delete;
 
     /**
+     * @brief Returns the quest-visible fields of the event registered as inEventName.
+     *
+     * nullptr when no event has that name.
+     */
+    EntryFields const* Fields( str::String const& inEventName ) const noexcept
+    {
+        auto it = m_Entries.find( inEventName );
+        return it == m_Entries.end() ? nullptr : &it->second;
+    }
+
+    /**
      * @brief Registers event type T under inEventName with the fields quests may filter on.
      *
      * Fails with Registry_EventAlreadyExists if the name is taken, Registry_FieldOwnerMismatch if a field is 

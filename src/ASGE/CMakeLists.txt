@@ -115,6 +115,7 @@ add_library(ASGE STATIC
 
     # Quests
     Game/Design/Quests/QuestEventRegistry.cpp
+    Game/Design/Quests/QuestLoader.cpp
 
     # Asset Manager
     Game/Assets/AssetManager.cpp
