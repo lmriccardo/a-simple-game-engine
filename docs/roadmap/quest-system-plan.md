@@ -140,6 +140,72 @@ Owners: `QuestManager`, `QuestLoader`, data types.
 - Flag store, `Prerequisites`, `FailIf`, conditional `Transition` (branching), `OnEnter` actions (`SetFlag`), `Reward`.
 - Exit: a branching quest test with two different endings.
 
+### Proposed XML shapes
+These are proposed shapes for Phase 4, not final syntax.
+
+**1. Quest chain** ("start this one after that one is done"):
+```xml
+<Quest id="the_hunters_trust" title="The Hunter's Trust">
+  <Prerequisites>
+    <QuestCompleted quest="wolves_of_the_forest"/>
+  </Prerequisites>
+```
+The manager re-checks locked quests whenever a quest completes, so this one becomes `Available` right after the wolves quest finishes.
+
+**2. A flag set by the player's choices:**
+```xml
+<!-- in the quest "wolves_of_the_forest", final stage -->
+<Stage id="done" final="true">
+  <OnEnter>
+    <SetFlag name="hunter_trusts_you" value="true"/>
+  </OnEnter>
+</Stage>
+
+<!-- in another quest -->
+<Prerequisites>
+  <Flag name="hunter_trusts_you" value="true"/>
+</Prerequisites>
+```
+Flags are how quests and the rest of the game communicate without knowing each other.
+
+**3. A requirement from the game** (level, registered by the game):
+```xml
+<Prerequisites>
+  <MinLevel value="5"/>
+</Prerequisites>
+```
+
+**4. Several conditions together.** All of them must hold by default (AND):
+```xml
+<Prerequisites>
+  <QuestCompleted quest="lost_ring"/>
+  <Flag name="met_hunter" value="true"/>
+  <MinLevel value="3"/>
+</Prerequisites>
+```
+For "either one", a wrapper such as `<AnyOf> ... </AnyOf>` could be added later if you need it.
+
+**5. Failing a quest** when something goes wrong:
+```xml
+<FailIf>
+  <Event type="NpcDied" target="hunter"/>
+</FailIf>
+```
+This works like an objective's filters, but when it matches, the quest moves to `Failed` instead of progressing.
+
+**6. Branching, where a choice sends the quest to different stages:**
+```xml
+<Stage id="decide" next="complete">
+  <Objective id="talk" type="DialogueFinished" target="hunter_report" count="1"/>
+  <Transition if="flag:spared_pup" goto="mercy_end"/>
+</Stage>
+<Stage id="mercy_end" final="true"> ... </Stage>
+<Stage id="complete"  final="true"> ... </Stage>
+```
+After the objectives finish, the transitions are checked in order. The first one whose condition holds wins, and if none holds the stage uses `next`.
+
+**Reading these together:** a prerequisite decides *whether a quest can start*, `OnEnter` and `SetFlag` change the world, `FailIf` ends a quest early, and `Transition` picks the *path* inside a quest. All of them use the same two ingredients: events (what happened) and flags (what's true now).
+
 ## Phase 5: editor panel
 Owner: the editor, reading the registry.
 - The quest event registry already provides event names and field names; add equivalent registries for conditions and actions, with field kinds that decide the widget (dropdown of valid ids, text, number). The engine provides the registration mechanism; the game fills it in.
@@ -162,6 +228,13 @@ Owner: the editor, reading the registry.
 - Quest chains via flags set at the end of one quest and read as prerequisites by the next.
 - Node graph view in the editor, if the form UI gets painful for branching quests.
 - Lua (or similar) scripting, only if the data-only vocabulary becomes a bottleneck.
+
+### Event matching performance
+Today every registered event walks every quest instance; for each objective of an active quest's current stage, `QuestEventRegistry::Matches` compares the event name as a string, looks the event up by name, finds each filter's field by name, looks up its filter type and, for numbers, re-parses the filter text. That is O(quests × objectives × filters) with string work at every step. At realistic sizes (tens of active quests, a few objectives, 0–2 filters, a few quest events per frame) this is microseconds, so nothing is done yet. Profile `HandleQuestEvent` in a real game first; optimize in this order, only if it shows up:
+
+1. **Resolve at load time.** The loader stores what matching keeps looking up: the objective's event as a pointer to its registry entry, each filter's `FieldInfo` and filter type as pointers, and number filters already parsed. `OnEvent` passes the entry pointer instead of the name. Matching becomes pointer and typed comparisons: no string compares, hashing or parsing per event. Moderate change, mostly `ObjectiveDef` filters and the loader.
+2. **Event → objective index.** The manager keeps, per event, the (instance, objective) pairs of active quests' current stages, updated in `Start`, `AdvanceStage` and `LoadProgress` (the only places a current stage changes). An event then touches only the objectives listening for it, O(listeners × filters). Worth it with many active quests; the cost is bookkeeping that must stay in sync with every stage change.
+3. **Skip unwanted dispatch.** With the index, the registry can skip `OnEvent` for event types no active objective uses. Small add-on to step 2.
 
 ## Open questions
 - Do the existing signals support disconnect? If not, the quest manager stays subscribed and ignores events that no active objective matches.
