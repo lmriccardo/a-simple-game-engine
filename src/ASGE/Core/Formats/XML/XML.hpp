@@ -151,6 +151,13 @@ public:
     /** @brief Returns the attribute with the given name, or nullptr if missing. */
     XMLAttribute const* Find( str::StringView inAttrName ) const noexcept;
 
+    /**
+     * @brief Returns every attribute of this element, keyed by name.
+     *
+     * Iteration order is unspecified.
+     */
+    XMLAttributeMap const& Attributes() const noexcept { return m_Attrs; }
+
     /** @brief Returns the element name; empty for a default-constructed node. */
     str::String const& Name() const noexcept;
 
