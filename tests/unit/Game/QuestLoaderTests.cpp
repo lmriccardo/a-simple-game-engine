@@ -19,6 +19,9 @@ struct EnemyKilled
     int         m_Level{};
 };
 
+// A final stage every test can end on
+constexpr char const* k_EndStage = "<Stage id=\"end\" final=\"true\"/>\n";
+
 class QuestLoaderTest : public ::testing::Test
 {
 protected:
@@ -59,6 +62,15 @@ protected:
         return LoadText("<Quest id=\"q\" title=\"Q\">\n" + inStages + "</Quest>\n");
     }
 
+    // A valid two-stage quest whose first stage holds only inObjective
+    asge::Result<QuestDef> LoadObjective(std::string const& inObjective) const
+    {
+        return LoadStages(
+            "<Stage id=\"s\" initial=\"true\" next=\"end\">\n"
+            "  " + inObjective + "\n"
+            "</Stage>\n" + k_EndStage);
+    }
+
     static void ExpectError(asge::Result<QuestDef> const& inResult, QuestError inError)
     {
         ASSERT_FALSE(inResult);
@@ -72,7 +84,7 @@ TEST_F(QuestLoaderTest, Load_SampleQuestBuildsEveryStageAndObjective)
 {
     auto result = LoadText(
         "<Quest id=\"wolves\" title=\"Wolves of the Forest\">\n"
-        "  <Stage id=\"hunt\" next=\"report\">\n"
+        "  <Stage id=\"hunt\" initial=\"true\" next=\"report\">\n"
         "    <Description>Kill 5 wolves in the forest.</Description>\n"
         "    <Objective id=\"kill_wolves\" type=\"EnemyKilled\" target=\"wolf\" count=\"5\"/>\n"
         "    <Objective id=\"kill_alpha\" type=\"EnemyKilled\" target=\"alpha\" optional=\"true\"/>\n"
@@ -116,21 +128,31 @@ TEST_F(QuestLoaderTest, Load_SampleQuestBuildsEveryStageAndObjective)
 
     StageDef const& done = quest.m_Stages[2];
     EXPECT_TRUE(done.m_Final);
+    EXPECT_FALSE(done.m_Initial);
     EXPECT_EQ(done.m_Next, k_NullNext);
     EXPECT_TRUE(done.m_Objectives.empty());
 }
 
-TEST_F(QuestLoaderTest, Load_ObjectiveWithoutFiltersHasNone)
+TEST_F(QuestLoaderTest, Load_InitialStageNeedNotBeFirst)
 {
     auto result = LoadStages(
-        "<Stage id=\"s\" final=\"true\">\n"
+        std::string(k_EndStage) +
+        "<Stage id=\"s\" initial=\"true\" next=\"end\">\n"
         "  <Objective id=\"o\" type=\"EnemyKilled\"/>\n"
         "</Stage>\n");
+    ASSERT_TRUE(result) << result.Error().s_Detail;
+    EXPECT_FALSE(result.Value().m_Stages[0].m_Initial);
+    EXPECT_TRUE(result.Value().m_Stages[1].m_Initial);
+}
+
+TEST_F(QuestLoaderTest, Load_ObjectiveWithoutFiltersHasNone)
+{
+    auto result = LoadObjective("<Objective id=\"o\" type=\"EnemyKilled\"/>");
     ASSERT_TRUE(result) << result.Error().s_Detail;
     EXPECT_TRUE(result.Value().m_Stages[0].m_Objectives[0].m_Filters.empty());
 }
 
-// ─── Errors ───────────────────────────────────────────────────────────────────
+// ─── Document errors ──────────────────────────────────────────────────────────
 
 TEST_F(QuestLoaderTest, Load_MissingFileReturnsParserError)
 {
@@ -156,90 +178,170 @@ TEST_F(QuestLoaderTest, Load_UnknownQuestChildReturnsInvalidChildName)
 
 TEST_F(QuestLoaderTest, Load_UnknownStageChildReturnsInvalidChildName)
 {
-    ExpectError(LoadStages(
-        "<Stage id=\"s\" final=\"true\">\n"
-        "  <Reward id=\"gold\"/>\n"
-        "</Stage>\n"), QuestError::Loader_InvalidChildName);
+    ExpectError(LoadObjective("<Reward id=\"gold\"/>"), QuestError::Loader_InvalidChildName);
 }
+
+// ─── Objective errors ─────────────────────────────────────────────────────────
 
 TEST_F(QuestLoaderTest, Load_MissingObjectiveTypeReturnsRequiredAttributeNotFound)
 {
-    ExpectError(LoadStages(
-        "<Stage id=\"s\" final=\"true\">\n"
-        "  <Objective id=\"o\"/>\n"
-        "</Stage>\n"), QuestError::Loader_RequiredAttributeNotFound);
+    ExpectError(LoadObjective("<Objective id=\"o\"/>"), QuestError::Loader_RequiredAttributeNotFound);
 }
 
 TEST_F(QuestLoaderTest, Load_NonNumericCountReturnsInvalidAttributeValue)
 {
-    ExpectError(LoadStages(
-        "<Stage id=\"s\" final=\"true\">\n"
-        "  <Objective id=\"o\" type=\"EnemyKilled\" count=\"many\"/>\n"
-        "</Stage>\n"), QuestError::Loader_InvalidAttributeValue);
+    ExpectError(LoadObjective("<Objective id=\"o\" type=\"EnemyKilled\" count=\"many\"/>"),
+        QuestError::Loader_InvalidAttributeValue);
 }
 
 TEST_F(QuestLoaderTest, Load_ZeroCountReturnsInvalidAttributeValue)
 {
-    ExpectError(LoadStages(
-        "<Stage id=\"s\" final=\"true\">\n"
-        "  <Objective id=\"o\" type=\"EnemyKilled\" count=\"0\"/>\n"
-        "</Stage>\n"), QuestError::Loader_InvalidAttributeValue);
-}
-
-TEST_F(QuestLoaderTest, Load_NonBooleanFinalReturnsInvalidAttributeValue)
-{
-    ExpectError(LoadStages("<Stage id=\"s\" final=\"yes\"/>\n"), QuestError::Loader_InvalidAttributeValue);
+    ExpectError(LoadObjective("<Objective id=\"o\" type=\"EnemyKilled\" count=\"0\"/>"),
+        QuestError::Loader_InvalidAttributeValue);
 }
 
 TEST_F(QuestLoaderTest, Load_UnregisteredEventReturnsUnknownEvent)
 {
-    ExpectError(LoadStages(
-        "<Stage id=\"s\" final=\"true\">\n"
-        "  <Objective id=\"o\" type=\"ItemPickedUp\"/>\n"
-        "</Stage>\n"), QuestError::Loader_UnknownEvent);
+    ExpectError(LoadObjective("<Objective id=\"o\" type=\"ItemPickedUp\"/>"), QuestError::Loader_UnknownEvent);
 }
 
 TEST_F(QuestLoaderTest, Load_UnexposedFilterFieldReturnsUnknownEventField)
 {
-    ExpectError(LoadStages(
-        "<Stage id=\"s\" final=\"true\">\n"
-        "  <Objective id=\"o\" type=\"EnemyKilled\" weapon=\"sword\"/>\n"
-        "</Stage>\n"), QuestError::Loader_UnknownEventField);
-}
-
-TEST_F(QuestLoaderTest, Load_DuplicateStageIdReturnsDuplicateId)
-{
-    ExpectError(LoadStages(
-        "<Stage id=\"s\"/>\n"
-        "<Stage id=\"s\" final=\"true\"/>\n"), QuestError::Loader_DuplicateId);
+    ExpectError(LoadObjective("<Objective id=\"o\" type=\"EnemyKilled\" weapon=\"sword\"/>"),
+        QuestError::Loader_UnknownEventField);
 }
 
 TEST_F(QuestLoaderTest, Load_DuplicateObjectiveIdAcrossStagesReturnsDuplicateId)
 {
     ExpectError(LoadStages(
-        "<Stage id=\"a\" next=\"b\">\n"
+        "<Stage id=\"a\" initial=\"true\" next=\"b\">\n"
         "  <Objective id=\"o\" type=\"EnemyKilled\"/>\n"
         "</Stage>\n"
-        "<Stage id=\"b\" final=\"true\">\n"
+        "<Stage id=\"b\" next=\"end\">\n"
         "  <Objective id=\"o\" type=\"EnemyKilled\"/>\n"
-        "</Stage>\n"), QuestError::Loader_DuplicateId);
+        "</Stage>\n" + std::string(k_EndStage)), QuestError::Loader_DuplicateId);
+}
+
+// ─── Stage errors ─────────────────────────────────────────────────────────────
+
+TEST_F(QuestLoaderTest, Load_NonBooleanInitialReturnsInvalidAttributeValue)
+{
+    ExpectError(LoadStages("<Stage id=\"s\" initial=\"yes\"/>\n"), QuestError::Loader_InvalidAttributeValue);
+}
+
+TEST_F(QuestLoaderTest, Load_DuplicateStageIdReturnsDuplicateId)
+{
+    ExpectError(LoadStages(
+        "<Stage id=\"end\" initial=\"true\" next=\"end\">\n"
+        "  <Objective id=\"o\" type=\"EnemyKilled\"/>\n"
+        "</Stage>\n" + std::string(k_EndStage)), QuestError::Loader_DuplicateId);
 }
 
 TEST_F(QuestLoaderTest, Load_UnknownNextReturnsUnknownStage)
 {
     ExpectError(LoadStages(
-        "<Stage id=\"a\" next=\"missing\"/>\n"
-        "<Stage id=\"b\" final=\"true\"/>\n"), QuestError::Loader_UnknownStage);
+        "<Stage id=\"s\" initial=\"true\" next=\"missing\">\n"
+        "  <Objective id=\"o\" type=\"EnemyKilled\"/>\n"
+        "</Stage>\n" + std::string(k_EndStage)), QuestError::Loader_UnknownStage);
 }
+
+TEST_F(QuestLoaderTest, Load_FinalStageWithNextReturnsFinalStageHasNext)
+{
+    ExpectError(LoadStages(
+        "<Stage id=\"s\" initial=\"true\" next=\"end\">\n"
+        "  <Objective id=\"o\" type=\"EnemyKilled\"/>\n"
+        "</Stage>\n"
+        "<Stage id=\"end\" final=\"true\" next=\"s\"/>\n"), QuestError::Loader_FinalStageHasNext);
+}
+
+TEST_F(QuestLoaderTest, Load_FinalStageWithObjectivesReturnsFinalStageHasObjectives)
+{
+    ExpectError(LoadStages(
+        "<Stage id=\"s\" initial=\"true\" next=\"end\">\n"
+        "  <Objective id=\"o\" type=\"EnemyKilled\"/>\n"
+        "</Stage>\n"
+        "<Stage id=\"end\" final=\"true\">\n"
+        "  <Objective id=\"p\" type=\"EnemyKilled\"/>\n"
+        "</Stage>\n"), QuestError::Loader_FinalStageHasObjectives);
+}
+
+TEST_F(QuestLoaderTest, Load_InitialFinalStageReturnsInitialStageIsFinal)
+{
+    ExpectError(LoadStages("<Stage id=\"s\" initial=\"true\" final=\"true\"/>\n"),
+        QuestError::Loader_InitialStageIsFinal);
+}
+
+TEST_F(QuestLoaderTest, Load_StageWithoutNextReturnsStageHasNoNext)
+{
+    ExpectError(LoadStages(
+        "<Stage id=\"s\" initial=\"true\">\n"
+        "  <Objective id=\"o\" type=\"EnemyKilled\"/>\n"
+        "</Stage>\n" + std::string(k_EndStage)), QuestError::Loader_StageHasNoNext);
+}
+
+TEST_F(QuestLoaderTest, Load_StageWithoutObjectivesReturnsStageHasNoRequiredObjectives)
+{
+    ExpectError(LoadStages("<Stage id=\"s\" initial=\"true\" next=\"end\"/>\n" + std::string(k_EndStage)),
+        QuestError::Loader_StageHasNoRequiredObjectives);
+}
+
+TEST_F(QuestLoaderTest, Load_StageWithOnlyOptionalObjectivesReturnsStageHasNoRequiredObjectives)
+{
+    ExpectError(LoadObjective("<Objective id=\"o\" type=\"EnemyKilled\" optional=\"true\"/>"),
+        QuestError::Loader_StageHasNoRequiredObjectives);
+}
+
+// ─── Quest flow errors ────────────────────────────────────────────────────────
 
 TEST_F(QuestLoaderTest, Load_NoFinalStageReturnsNoFinalStage)
 {
-    ExpectError(LoadStages("<Stage id=\"a\"/>\n"), QuestError::Loader_NoFinalStage);
+    ExpectError(LoadStages(
+        "<Stage id=\"s\" initial=\"true\" next=\"s\">\n"
+        "  <Objective id=\"o\" type=\"EnemyKilled\"/>\n"
+        "</Stage>\n"), QuestError::Loader_NoFinalStage);
 }
 
 TEST_F(QuestLoaderTest, Load_NoStagesReturnsNoFinalStage)
 {
     ExpectError(LoadText("<Quest id=\"q\" title=\"Q\"/>\n"), QuestError::Loader_NoFinalStage);
+}
+
+TEST_F(QuestLoaderTest, Load_NoInitialStageReturnsNoInitialStage)
+{
+    ExpectError(LoadStages(
+        "<Stage id=\"s\" next=\"end\">\n"
+        "  <Objective id=\"o\" type=\"EnemyKilled\"/>\n"
+        "</Stage>\n" + std::string(k_EndStage)), QuestError::Loader_NoInitialStage);
+}
+
+TEST_F(QuestLoaderTest, Load_TwoInitialStagesReturnsMultipleInitialStages)
+{
+    ExpectError(LoadStages(
+        "<Stage id=\"a\" initial=\"true\" next=\"end\">\n"
+        "  <Objective id=\"o\" type=\"EnemyKilled\"/>\n"
+        "</Stage>\n"
+        "<Stage id=\"b\" initial=\"true\" next=\"end\">\n"
+        "  <Objective id=\"p\" type=\"EnemyKilled\"/>\n"
+        "</Stage>\n" + std::string(k_EndStage)), QuestError::Loader_MultipleInitialStages);
+}
+
+TEST_F(QuestLoaderTest, Load_SelfNextReturnsStageCycle)
+{
+    ExpectError(LoadStages(
+        "<Stage id=\"s\" initial=\"true\" next=\"s\">\n"
+        "  <Objective id=\"o\" type=\"EnemyKilled\"/>\n"
+        "</Stage>\n" + std::string(k_EndStage)), QuestError::Loader_StageCycle);
+}
+
+TEST_F(QuestLoaderTest, Load_NextLoopReturnsStageCycle)
+{
+    ExpectError(LoadStages(
+        "<Stage id=\"a\" initial=\"true\" next=\"b\">\n"
+        "  <Objective id=\"o\" type=\"EnemyKilled\"/>\n"
+        "</Stage>\n"
+        "<Stage id=\"b\" next=\"a\">\n"
+        "  <Objective id=\"p\" type=\"EnemyKilled\"/>\n"
+        "</Stage>\n" + std::string(k_EndStage)), QuestError::Loader_StageCycle);
 }
 
 }
