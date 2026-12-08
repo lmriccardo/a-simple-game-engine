@@ -169,6 +169,27 @@ public:
      * nothing and succeeds (no repeatable quests yet).
      */
     BoolResult Start( str::StringView inQuestId ) noexcept;
+
+    /**
+     * @brief Writes every quest's runtime state to a <QuestSave> node.
+     *
+     * One <Quest id state stage> per loaded quest, with one <Objective id
+     * progress> per objective of its current stage; stage is omitted before
+     * Start. Only runtime state is written: definitions come from the quest
+     * files. Embed the node in a save file or write it with SaveToFile.
+     */
+    [[nodiscard]] formats::xml::XMLNode SaveProgress() const;
+
+    /**
+     * @brief Restores quest runtime state from a node written by SaveProgress.
+     *
+     * Load the quest files first: stages and objectives are matched by id,
+     * so a save survives reordering them. Quests missing from the save
+     * return to Available; saved counters above an objective's count are
+     * clamped. Fails with Manager_NoSuchQuest for a quest that is not loaded
+     * and Manager_InvalidSave for anything malformed, changing nothing.
+     */
+    [[nodiscard]] BoolResult LoadProgress( formats::xml::XMLNode const& inSave );
 };
 
 }

@@ -42,6 +42,7 @@ enum class QuestError
     Manager_DuplicatedQuestId,  // Two quest definitions share an id
     Manager_NoSuchQuest,        // There is no such registered quest id 
     Manager_LockedQuest,        // The quest is locked
+    Manager_InvalidSave,        // Saved quest progress is malformed or does not fit the quest
 };
 
 BEGIN_ASGE_TOSTRING(QuestError)
@@ -70,6 +71,7 @@ BEGIN_ASGE_TOSTRING(QuestError)
     ASGE_TOSTRING_CASE(Manager_DuplicatedQuestId,           "duplicated quest id")
     ASGE_TOSTRING_CASE(Manager_NoSuchQuest,                 "no such quest id")
     ASGE_TOSTRING_CASE(Manager_LockedQuest,                 "this quest is locked")
+    ASGE_TOSTRING_CASE(Manager_InvalidSave,                 "saved quest progress is invalid")
 END_ASGE_TOSTRING
 
 END_ASGE_ERRORS_NS

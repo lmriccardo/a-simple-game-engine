@@ -4,6 +4,11 @@
 
 #include <ASGE/Core/Functools.hpp>
 
+#include <algorithm>
+#include <array>
+#include <optional>
+#include <string>
+
 using enum asge::errors::QuestError;
 
 namespace
@@ -12,6 +17,117 @@ namespace
 asge::BoolResult Fail( asge::errors::QuestError inE, asge::str::StringCRef inD )
 {
     return asge::BoolResult::Err( make_error_code( inE ), inD );
+}
+
+// ─── Progress save format ────────────────────────────────────────────────────
+
+using namespace asge::game::quest;
+using asge::formats::xml::XMLNode;
+using asge::str::StringView;
+
+constexpr StringView k_SaveRoot      = "QuestSave";
+constexpr StringView k_SaveQuest     = "Quest";
+constexpr StringView k_SaveObjective = "Objective";
+
+constexpr std::array<std::pair<StringView, QuestState>, 5> k_StateNames = { {
+    { "Locked",    QuestState::Locked    },
+    { "Available", QuestState::Available },
+    { "Active",    QuestState::Active    },
+    { "Completed", QuestState::Completed },
+    { "Failed",    QuestState::Failed    },
+} };
+
+/**
+ * @brief The save-file name of inState.
+ */
+StringView StateName( QuestState inState ) noexcept
+{
+    return std::ranges::find( k_StateNames, inState, &std::pair<StringView, QuestState>::second )->first;
+}
+
+/**
+ * @brief The state saved as inName; nullopt for an unknown name.
+ */
+std::optional<QuestState> StateFromName( StringView inName ) noexcept
+{
+    auto it = std::ranges::find( k_StateNames, inName, &std::pair<StringView, QuestState>::first );
+    if ( it == k_StateNames.end() ) return std::nullopt;
+    return it->second;
+}
+
+/**
+ * @brief A quest's runtime state read from a save, applied once the whole save is valid.
+ */
+struct SavedQuest
+{
+    std::size_t                m_Instance; // Index into QuestManager::m_Instancies
+    QuestState                 m_State;    // Saved state
+    StageId                    m_Stage;    // Saved stage; k_NullNext if not started
+    std::vector<std::uint32_t> m_Progress; // Saved counters of that stage
+};
+
+/**
+ * @brief Builds a failed result of type R carrying Manager_InvalidSave and a detail.
+ */
+template<typename R>
+R InvalidSave( asge::str::String inDetail )
+{
+    return R::Err( make_error_code( Manager_InvalidSave ), std::move( inDetail ) );
+}
+
+/**
+ * @brief Reads one saved <Quest> element against its definition.
+ *
+ * A Locked or Available quest has no stage. Any other state needs a stage
+ * of inDef, named by id, and each <Objective> must name an objective of that
+ * stage; counters are clamped to the objective's count, missing ones are 0.
+ */
+asge::Result<SavedQuest> ReadSavedQuest( XMLNode const& inNode, QuestDef const& inDef )
+{
+    using RetType = asge::Result<SavedQuest>;
+    asge::str::String const& questId = inDef.m_Id;
+
+    auto const* stateAttr = inNode.Find( "state" );
+    auto const  state     = stateAttr ? StateFromName( stateAttr->Value() ) : std::nullopt;
+    if ( !state ) return InvalidSave<RetType>( questId + ".state" );
+
+    SavedQuest saved{ inDef.m_Instance, *state, k_NullNext, {} };
+    if ( *state == QuestState::Locked || *state == QuestState::Available ) return RetType::Ok( std::move( saved ) );
+
+    auto const* stageAttr = inNode.Find( "stage" );
+    if ( !stageAttr ) return InvalidSave<RetType>( questId + ".stage" );
+
+    auto stageIt = std::ranges::find( inDef.m_Stages, stageAttr->Value(), &StageDef::m_Name );
+    if ( stageIt == inDef.m_Stages.end() )
+        return InvalidSave<RetType>( questId + ".stage=\"" + asge::str::String( stageAttr->Value() ) + "\"" );
+
+    auto const& objectives = stageIt->m_Objectives;
+    saved.m_Stage = static_cast<StageId>( stageIt - inDef.m_Stages.begin() );
+    saved.m_Progress.assign( objectives.size(), 0 );
+
+    for ( XMLNode const& objectiveNode : inNode )
+    {
+        if ( StringView( objectiveNode.Name() ) != k_SaveObjective )
+            return InvalidSave<RetType>( questId + ": unexpected " + objectiveNode.Name() );
+
+        auto const* idAttr = objectiveNode.Find( "id" );
+        auto objectiveIt = idAttr
+            ? std::ranges::find( objectives, idAttr->Value(), &ObjectiveDef::m_Id )
+            : objectives.end();
+        if ( objectiveIt == objectives.end() ) return InvalidSave<RetType>( questId + ": unknown objective" );
+
+        asge::str::String const progressDetail = questId + "." + objectiveIt->m_Id + ".progress";
+
+        auto const* progressAttr = objectiveNode.Find( "progress" );
+        if ( !progressAttr ) return InvalidSave<RetType>( progressDetail );
+
+        auto const progress = progressAttr->AsUInt();
+        if ( !progress ) return InvalidSave<RetType>( progressDetail );
+
+        saved.m_Progress[ objectiveIt - objectives.begin() ] = std::min( progress.Value(), objectiveIt->m_Count );
+    }
+
+    return RetType::Ok( std::move( saved ) );
 }
 
 }
@@ -125,6 +241,84 @@ asge::BoolResult asge::game::quest::QuestManager::Start(str::StringView inQuestI
 
     std::size_t nObjectives = questIt->second.m_Stages[ instance.m_Stage ].m_Objectives.size();
     instance.m_Progress.assign( nObjectives, 0 );
+
+    return BoolResult::Ok();
+}
+
+asge::formats::xml::XMLNode asge::game::quest::QuestManager::SaveProgress() const
+{
+    XMLNode root( k_SaveRoot );
+
+    for ( auto const& [ id, def ] : m_Quests )
+    {
+        QuestInstance const& instance = m_Instancies[ def.m_Instance ];
+
+        // Attributes cannot fail here: names are fixed and unique, values are non-empty
+        XMLNode& questNode = root.AddChild();
+        questNode.SetName( k_SaveQuest );
+        (void)questNode.AddAttribute( "id", id );
+        (void)questNode.AddAttribute( "state", StateName( instance.m_State ) );
+
+        if ( instance.m_Stage == k_NullNext ) continue;
+
+        StageDef const& stage = def.m_Stages[ instance.m_Stage ];
+        (void)questNode.AddAttribute( "stage", stage.m_Name );
+
+        for ( std::size_t i = 0; i < stage.m_Objectives.size(); ++i )
+        {
+            XMLNode& objectiveNode = questNode.AddChild();
+            objectiveNode.SetName( k_SaveObjective );
+            (void)objectiveNode.AddAttribute( "id", stage.m_Objectives[i].m_Id );
+            (void)objectiveNode.AddAttribute( "progress", std::to_string( instance.m_Progress[i] ) );
+        }
+    }
+
+    return root;
+}
+
+asge::BoolResult asge::game::quest::QuestManager::LoadProgress( formats::xml::XMLNode const& inSave )
+{
+    if ( StringView( inSave.Name() ) != k_SaveRoot )
+        return InvalidSave<BoolResult>( "expected " + str::String( k_SaveRoot ) + " got " + inSave.Name() );
+
+    // Read everything first, so a bad save changes nothing
+    std::vector<SavedQuest> savedQuests;
+
+    for ( XMLNode const& questNode : inSave )
+    {
+        if ( StringView( questNode.Name() ) != k_SaveQuest )
+            return InvalidSave<BoolResult>( "unexpected " + questNode.Name() );
+
+        auto const* idAttr = questNode.Find( "id" );
+        if ( !idAttr ) return InvalidSave<BoolResult>( "Quest.id" );
+
+        auto questIt = m_Quests.find( idAttr->Value() );
+        if ( questIt == m_Quests.end() ) return Fail( Manager_NoSuchQuest, str::String( idAttr->Value() ) );
+
+        bool const duplicate = std::ranges::contains( savedQuests, questIt->second.m_Instance, &SavedQuest::m_Instance );
+        if ( duplicate ) return InvalidSave<BoolResult>( questIt->first + " saved twice" );
+
+        auto saved = ReadSavedQuest( questNode, questIt->second );
+        if ( !saved ) return BoolResult::Err( saved.Error() );
+
+        savedQuests.push_back( std::move( saved ).Value() );
+    }
+
+    // Quests missing from the save start over as Available
+    for ( QuestInstance& instance : m_Instancies )
+    {
+        instance.m_State = QuestState::Available;
+        instance.m_Stage = k_NullNext;
+        instance.m_Progress.clear();
+    }
+
+    for ( SavedQuest& saved : savedQuests )
+    {
+        QuestInstance& instance = m_Instancies[ saved.m_Instance ];
+        instance.m_State    = saved.m_State;
+        instance.m_Stage    = saved.m_Stage;
+        instance.m_Progress = std::move( saved.m_Progress );
+    }
 
     return BoolResult::Ok();
 }

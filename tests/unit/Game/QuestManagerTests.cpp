@@ -68,13 +68,46 @@ protected:
         std::filesystem::create_directories(m_Dir);
         ASSERT_TRUE(m_Vfs.Mount("quests", m_Dir.string()));
 
-        ASSERT_TRUE(m_Manager.RegisterEvent<EnemyKilled>("EnemyKilled", {
+        RegisterEvents(m_Manager);
+    }
+
+    static void RegisterEvents(QuestManager& ioManager)
+    {
+        ASSERT_TRUE(ioManager.RegisterEvent<EnemyKilled>("EnemyKilled", {
             FieldInfo::Make<&EnemyKilled::m_Kind>("kind"),
             FieldInfo::Make<&EnemyKilled::m_Level>("level"),
         }));
-        ASSERT_TRUE(m_Manager.RegisterEvent<AreaEntered>("AreaEntered", {
+        ASSERT_TRUE(ioManager.RegisterEvent<AreaEntered>("AreaEntered", {
             FieldInfo::Make<&AreaEntered::m_Area>("area"),
         }));
+    }
+
+    void WriteFile(std::string const& inFile, std::string const& inText) const
+    {
+        std::ofstream file(m_Dir / inFile, std::ios::trunc);
+        file << inText;
+    }
+
+    // Parses inXml as a save node
+    asge::formats::xml::XMLNode ParseSave(std::string const& inXml) const
+    {
+        WriteFile("save.xml", inXml);
+        auto parsed = asge::formats::xml::Parse(m_Dir / "save.xml");
+        EXPECT_TRUE(parsed) << parsed.Error().s_Detail;
+        return parsed ? parsed.Value() : asge::formats::xml::XMLNode{};
+    }
+
+    // Loads the wolves quest and restores a save holding only inQuestXml
+    asge::BoolResult LoadWolvesSave(std::string const& inQuestXml)
+    {
+        EXPECT_TRUE(Load("wolves.quest", k_WolvesQuest));
+        return m_Manager.LoadProgress(ParseSave("<QuestSave>\n" + inQuestXml + "</QuestSave>\n"));
+    }
+
+    static void ExpectError(asge::BoolResult const& inResult, QuestError inError)
+    {
+        ASSERT_FALSE(inResult);
+        EXPECT_EQ(inResult.Error().s_Code, make_error_code(inError)) << inResult.Error().s_Detail;
     }
 
     void TearDown() override
@@ -86,10 +119,7 @@ protected:
     // Writes inXml as quests/<inFile> and loads it
     asge::BoolResult Load(std::string const& inFile, std::string const& inXml)
     {
-        {
-            std::ofstream file(m_Dir / inFile, std::ios::trunc);
-            file << inXml;
-        }
+        WriteFile(inFile, inXml);
         return m_Manager.LoadQuest("quests/" + inFile);
     }
 
@@ -342,6 +372,154 @@ TEST_F(QuestManagerTest, RegisterEvent_FieldWithoutFilterTypeFails)
     });
     ASSERT_FALSE(result);
     EXPECT_EQ(result.Error().s_Code, make_error_code(QuestError::Registry_NoFilterType));
+}
+
+// ─── Save / load progress ─────────────────────────────────────────────────────
+
+TEST_F(QuestManagerTest, SaveLoad_RoundTripMidQuestRestoresStateAndContinues)
+{
+    StartWolves();
+    m_Bus.Emit(EnemyKilled{ "wolf", 1 });
+    m_Bus.Emit(EnemyKilled{ "alpha", 1 });
+
+    // Through text and a file, as a game save would go
+    auto text = m_Manager.SaveProgress().ToString();
+    ASSERT_TRUE(text) << text.Error().s_Detail;
+
+    QuestManager restored{ m_Vfs, m_Bus };
+    RegisterEvents(restored);
+    ASSERT_TRUE(restored.LoadQuest("quests/wolves.quest"));
+    ASSERT_TRUE(restored.LoadProgress(ParseSave(text.Value())));
+
+    auto const* instance = restored.Find("wolves");
+    EXPECT_EQ(instance->m_State, QuestState::Active);
+    EXPECT_EQ(instance->m_Stage, k_Hunt);
+    EXPECT_EQ(instance->m_Progress, (std::vector<std::uint32_t>{ 1, 1 }));
+
+    m_Bus.Emit(EnemyKilled{ "wolf", 1 });
+    EXPECT_EQ(restored.Find("wolves")->m_Stage, k_Report);
+}
+
+TEST_F(QuestManagerTest, SaveProgress_WritesStageAndObjectivesById)
+{
+    StartWolves();
+    m_Bus.Emit(EnemyKilled{ "wolf", 1 });
+
+    auto const save = m_Manager.SaveProgress();
+    ASSERT_EQ(save.Name(), "QuestSave");
+
+    auto const& quest = save.Child(0).Value().get();
+    EXPECT_EQ(quest.Find("id")->Value(), "wolves");
+    EXPECT_EQ(quest.Find("state")->Value(), "Active");
+    EXPECT_EQ(quest.Find("stage")->Value(), "hunt");
+
+    auto const& objective = quest.Child(0).Value().get();
+    EXPECT_EQ(objective.Find("id")->Value(), "kill_wolves");
+    EXPECT_EQ(objective.Find("progress")->Value(), "1");
+}
+
+TEST_F(QuestManagerTest, SaveProgress_UnstartedQuestHasNoStage)
+{
+    ASSERT_TRUE(Load("wolves.quest", k_WolvesQuest));
+
+    auto const  save  = m_Manager.SaveProgress();
+    auto const& quest = save.Child(0).Value().get();
+    EXPECT_EQ(quest.Find("state")->Value(), "Available");
+    EXPECT_EQ(quest.Find("stage"), nullptr);
+}
+
+TEST_F(QuestManagerTest, LoadProgress_RestoresACompletedQuest)
+{
+    ASSERT_TRUE(LoadWolvesSave("<Quest id=\"wolves\" state=\"Completed\" stage=\"done\"/>\n"));
+
+    EXPECT_EQ(Wolves().m_State, QuestState::Completed);
+    EXPECT_EQ(Wolves().m_Stage, k_Done);
+    EXPECT_TRUE(Wolves().m_Progress.empty());
+}
+
+TEST_F(QuestManagerTest, LoadProgress_MissingObjectivesStartAtZero)
+{
+    ASSERT_TRUE(LoadWolvesSave("<Quest id=\"wolves\" state=\"Active\" stage=\"hunt\"/>\n"));
+    EXPECT_EQ(Wolves().m_Progress, (std::vector<std::uint32_t>{ 0, 0 }));
+}
+
+TEST_F(QuestManagerTest, LoadProgress_ProgressAboveTheCountIsClamped)
+{
+    ASSERT_TRUE(LoadWolvesSave(
+        "<Quest id=\"wolves\" state=\"Active\" stage=\"hunt\">\n"
+        "  <Objective id=\"kill_wolves\" progress=\"99\"/>\n"
+        "</Quest>\n"));
+    EXPECT_EQ(Wolves().m_Progress[0], 2u);
+}
+
+TEST_F(QuestManagerTest, LoadProgress_QuestMissingFromTheSaveBecomesAvailable)
+{
+    StartWolves();
+    m_Bus.Emit(EnemyKilled{ "wolf", 1 });
+
+    ASSERT_TRUE(m_Manager.LoadProgress(ParseSave("<QuestSave/>\n")));
+    EXPECT_EQ(Wolves().m_State, QuestState::Available);
+    EXPECT_EQ(Wolves().m_Stage, k_NullNext);
+    EXPECT_TRUE(Wolves().m_Progress.empty());
+}
+
+TEST_F(QuestManagerTest, LoadProgress_WrongRootReturnsInvalidSave)
+{
+    ExpectError(m_Manager.LoadProgress(ParseSave("<Save/>\n")), QuestError::Manager_InvalidSave);
+}
+
+TEST_F(QuestManagerTest, LoadProgress_UnknownQuestReturnsNoSuchQuest)
+{
+    ExpectError(LoadWolvesSave("<Quest id=\"bears\" state=\"Active\" stage=\"hunt\"/>\n"),
+        QuestError::Manager_NoSuchQuest);
+}
+
+TEST_F(QuestManagerTest, LoadProgress_UnknownStateReturnsInvalidSave)
+{
+    ExpectError(LoadWolvesSave("<Quest id=\"wolves\" state=\"Sleeping\"/>\n"), QuestError::Manager_InvalidSave);
+}
+
+TEST_F(QuestManagerTest, LoadProgress_UnknownStageReturnsInvalidSave)
+{
+    ExpectError(LoadWolvesSave("<Quest id=\"wolves\" state=\"Active\" stage=\"swim\"/>\n"),
+        QuestError::Manager_InvalidSave);
+}
+
+TEST_F(QuestManagerTest, LoadProgress_ObjectiveOfAnotherStageReturnsInvalidSave)
+{
+    ExpectError(LoadWolvesSave(
+        "<Quest id=\"wolves\" state=\"Active\" stage=\"hunt\">\n"
+        "  <Objective id=\"enter_village\" progress=\"1\"/>\n"
+        "</Quest>\n"), QuestError::Manager_InvalidSave);
+}
+
+TEST_F(QuestManagerTest, LoadProgress_NonNumericProgressReturnsInvalidSave)
+{
+    ExpectError(LoadWolvesSave(
+        "<Quest id=\"wolves\" state=\"Active\" stage=\"hunt\">\n"
+        "  <Objective id=\"kill_wolves\" progress=\"lots\"/>\n"
+        "</Quest>\n"), QuestError::Manager_InvalidSave);
+}
+
+TEST_F(QuestManagerTest, LoadProgress_SameQuestTwiceReturnsInvalidSave)
+{
+    ExpectError(LoadWolvesSave(
+        "<Quest id=\"wolves\" state=\"Available\"/>\n"
+        "<Quest id=\"wolves\" state=\"Available\"/>\n"), QuestError::Manager_InvalidSave);
+}
+
+TEST_F(QuestManagerTest, LoadProgress_InvalidSaveChangesNothing)
+{
+    StartWolves();
+    m_Bus.Emit(EnemyKilled{ "wolf", 1 });
+
+    ExpectError(m_Manager.LoadProgress(ParseSave(
+        "<QuestSave>\n"
+        "  <Quest id=\"wolves\" state=\"Sleeping\"/>\n"
+        "</QuestSave>\n")), QuestError::Manager_InvalidSave);
+
+    EXPECT_EQ(Wolves().m_State, QuestState::Active);
+    EXPECT_EQ(Wolves().m_Progress[0], 1u);
 }
 
 }
