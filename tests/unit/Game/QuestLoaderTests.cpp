@@ -211,6 +211,20 @@ TEST_F(QuestLoaderTest, Load_UnexposedFilterFieldReturnsUnknownEventField)
         QuestError::Loader_UnknownEventField);
 }
 
+TEST_F(QuestLoaderTest, Load_FilterValueRejectedByFieldTypeReturnsInvalidFilterValue)
+{
+    ExpectError(LoadObjective("<Objective id=\"o\" type=\"EnemyKilled\" level=\"abc\"/>"),
+        QuestError::Loader_InvalidFilterValue);
+}
+
+TEST_F(QuestLoaderTest, Load_FilterValueAcceptedByFieldTypeIsKept)
+{
+    auto result = LoadObjective("<Objective id=\"o\" type=\"EnemyKilled\" level=\"3\"/>");
+    ASSERT_TRUE(result) << result.Error().s_Detail;
+    ASSERT_EQ(result.Value().m_Stages[0].m_Objectives[0].m_Filters.size(), 1u);
+    EXPECT_EQ(result.Value().m_Stages[0].m_Objectives[0].m_Filters[0].second, "3");
+}
+
 TEST_F(QuestLoaderTest, Load_DuplicateObjectiveIdAcrossStagesReturnsDuplicateId)
 {
     ExpectError(LoadStages(

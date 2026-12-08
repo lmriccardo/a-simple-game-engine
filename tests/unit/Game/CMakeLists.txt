@@ -10,6 +10,7 @@ add_executable(ASGE_GameTests
     FrozenScenesTests.cpp
     ProjectTests.cpp
     QuestLoaderTests.cpp
+    QuestEventRegistryTests.cpp
 )
 
 target_link_libraries(ASGE_GameTests
