@@ -9,6 +9,7 @@ add_executable(ASGE_GameTests
     GameTests.cpp
     FrozenScenesTests.cpp
     ProjectTests.cpp
+    QuestLoaderTests.cpp
 )
 
 target_link_libraries(ASGE_GameTests
