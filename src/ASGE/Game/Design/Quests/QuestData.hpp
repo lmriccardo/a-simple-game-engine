@@ -10,6 +10,8 @@
 namespace asge::game::quest
 {
 
+using StageId = std::uint32_t;
+    
 /**
  * @brief One objective of a stage, as loaded from a quest's XML definition.
  *
@@ -31,7 +33,7 @@ struct ObjectiveDef
 };
 
 /** @brief Sentinel for StageDef::m_Next: the stage has no successor. */
-inline constexpr std::uint32_t k_NullNext = std::numeric_limits<std::uint32_t>::max();
+inline constexpr StageId k_NullNext = std::numeric_limits<std::uint32_t>::max();
 
 /**
  * @brief One stage of a quest: a set of objectives and the stage that follows.
@@ -45,7 +47,7 @@ struct StageDef
     str::String                 m_Description; // Text shown to the player
     std::vector<ObjectiveDef>   m_Objectives;  // Objectives to complete
 
-    std::uint32_t   m_Next    {k_NullNext}; // Index of the next stage in QuestDef::m_Stages
+    StageId         m_Next    {k_NullNext}; // Index of the next stage in QuestDef::m_Stages
     bool            m_Final   {false};      // Completing it completes the quest
     bool            m_Initial {false};      // The stage the quest starts in
 };
@@ -61,6 +63,21 @@ struct QuestDef
     str::String           m_Id;     // Unique quest id
     str::String           m_Title;  // Title shown to the player
     std::vector<StageDef> m_Stages; // Every stage of the quest
+
+    // Runtime
+    std::size_t m_Instance{0}; // The position of the quest instance
+
+    inline StageId GetInitialStage() const noexcept
+    {
+        for ( StageId ii = 0; ii < static_cast<StageId>(m_Stages.size()); ++ii )
+        {
+            if ( m_Stages[ii].m_Initial ) return ii;
+        }
+        
+        return k_NullNext;
+    }
 };
+
+enum class QuestState { Locked, Available, Active, Completed, Failed };
 
 }
