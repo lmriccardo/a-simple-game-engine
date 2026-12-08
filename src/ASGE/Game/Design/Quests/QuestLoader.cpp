@@ -181,34 +181,35 @@ asge::BoolResult LoadObjective(
     return asge::BoolResult::Ok();
 }
 
+// ─── Stage loading and validation ────────────────────────────────────────────
+
+using namespace asge::game::quest;
+using asge::formats::xml::XMLNode;
+
 /**
  * @brief Loads a <Stage> element and appends it to outQuest.m_Stages.
  *
- * Reads id and final, the <Description> text and every <Objective>. Fails on
- * a duplicate stage id and unknown children. next and objective id
- * uniqueness are left to Loader, once every stage exists.
+ * Reads id, initial and final, the <Description> text and every <Objective>.
+ * Fails on a duplicate stage id and unknown children. Everything that needs
+ * the other stages (next, objective ids, stage rules) is left to ValidateQuest.
  */
-asge::BoolResult LoadStage(
-    asge::formats::xml::XMLNode const& inNode, asge::game::quest::QuestDef& outQuest,
-    asge::game::quest::QuestEventRegistry const& inRegistry
-) {
-    using namespace asge;
-    using namespace asge::game::quest;
-
+asge::BoolResult LoadStage( XMLNode const& inNode, QuestDef& outQuest, QuestEventRegistry const& inRegistry )
+{
     StageDef stage;
 
     auto result = LoadXMLAttributes( inNode, stage,
-        MakeField( k_AttributeId,    &StageDef::m_Name,  k_AsString ),
-        MakeField( k_AttributeFinal, &StageDef::m_Final, k_AsBool, false )
+        MakeField( k_AttributeId,      &StageDef::m_Name,    k_AsString ),
+        MakeField( k_AttributeInitial, &StageDef::m_Initial, k_AsBool, false ),
+        MakeField( k_AttributeFinal,   &StageDef::m_Final,   k_AsBool, false )
     );
     if ( !result ) return result;
 
     if ( std::ranges::contains( outQuest.m_Stages, stage.m_Name, &StageDef::m_Name ) )
         return Fail( Loader_DuplicateId, stage.m_Name );
 
-    for ( auto const& child : inNode )
+    for ( XMLNode const& child : inNode )
     {
-        str::StringView childName = child.Name();
+        asge::str::StringView childName = child.Name();
 
         if ( childName == k_DescriptionNode )
         {
@@ -231,6 +232,136 @@ asge::BoolResult LoadStage(
     return asge::BoolResult::Ok();
 }
 
+/**
+ * @brief Resolves every stage's next id to its index in ioQuest.m_Stages.
+ *
+ * Stage i was loaded from child i of inRoot, so the raw next id is read back
+ * from the XML. Fails with Loader_UnknownStage when no stage has that id.
+ */
+asge::BoolResult ResolveNextStages( XMLNode const& inRoot, QuestDef& ioQuest )
+{
+    auto& stages = ioQuest.m_Stages;
+
+    for ( std::size_t i = 0; i < stages.size(); ++i )
+    {
+        auto const* next = inRoot.Child( i ).Value().get().Find( k_AttributeNext );
+        if ( !next ) continue;
+
+        auto it = std::ranges::find( stages, next->Value(), &StageDef::m_Name );
+        if ( it == stages.end() )
+            return Fail( Loader_UnknownStage, stages[i].m_Name + " -> " + asge::str::String( next->Value() ) );
+
+        stages[i].m_Next = static_cast<std::uint32_t>( it - stages.begin() );
+    }
+
+    return asge::BoolResult::Ok();
+}
+
+/**
+ * @brief Fails with Loader_DuplicateId if two objectives of the quest share an id.
+ */
+asge::BoolResult CheckUniqueObjectiveIds( QuestDef const& inQuest )
+{
+    std::unordered_set<asge::str::String> ids;
+
+    for ( StageDef const& stage : inQuest.m_Stages )
+    {
+        for ( ObjectiveDef const& objective : stage.m_Objectives )
+        {
+            if ( !ids.insert( objective.m_Id ).second ) return Fail( Loader_DuplicateId, objective.m_Id );
+        }
+    }
+
+    return asge::BoolResult::Ok();
+}
+
+/**
+ * @brief Checks that the quest has at least one final stage and exactly one initial stage.
+ */
+asge::BoolResult CheckStageCounts( QuestDef const& inQuest )
+{
+    if ( std::ranges::none_of( inQuest.m_Stages, &StageDef::m_Final ) )
+        return Fail( Loader_NoFinalStage, inQuest.m_Id );
+
+    auto const initialCount = std::ranges::count_if( inQuest.m_Stages, &StageDef::m_Initial );
+    if ( initialCount == 0 ) return Fail( Loader_NoInitialStage, inQuest.m_Id );
+    if ( initialCount > 1 )  return Fail( Loader_MultipleInitialStages, inQuest.m_Id );
+
+    return asge::BoolResult::Ok();
+}
+
+/**
+ * @brief Checks the rules a single stage must follow on its own.
+ *
+ * A final stage ends the quest: it has no next, no objectives and is not
+ * initial. Any other stage must lead somewhere (a next) and have at least
+ * one non-optional objective, or it would complete as soon as it starts.
+ */
+asge::BoolResult CheckStageShape( StageDef const& inStage )
+{
+    bool const hasNext = inStage.m_Next != k_NullNext;
+
+    if ( inStage.m_Final )
+    {
+        if ( inStage.m_Initial )                return Fail( Loader_InitialStageIsFinal,     inStage.m_Name );
+        if ( hasNext )                          return Fail( Loader_FinalStageHasNext,       inStage.m_Name );
+        if ( !inStage.m_Objectives.empty() )    return Fail( Loader_FinalStageHasObjectives, inStage.m_Name );
+
+        return asge::BoolResult::Ok();
+    }
+
+    if ( !hasNext ) return Fail( Loader_StageHasNoNext, inStage.m_Name );
+
+    bool const hasRequired = std::ranges::any_of( inStage.m_Objectives,
+        []( ObjectiveDef const& o ) { return !o.m_Optional; } );
+    if ( !hasRequired ) return Fail( Loader_StageHasNoRequiredObjectives, inStage.m_Name );
+
+    return asge::BoolResult::Ok();
+}
+
+/**
+ * @brief Follows next from the initial stage and fails with Loader_StageCycle on a revisit.
+ *
+ * Expects CheckStageCounts and CheckStageShape to have passed: there is one
+ * initial stage and every non-final stage has a next, so the walk either
+ * reaches a final stage or loops.
+ */
+asge::BoolResult CheckNoCycle( QuestDef const& inQuest )
+{
+    auto const& stages = inQuest.m_Stages;
+    std::vector<bool> visited( stages.size(), false );
+
+    auto current = static_cast<std::size_t>(
+        std::ranges::find_if( stages, &StageDef::m_Initial ) - stages.begin() );
+
+    while ( !stages[current].m_Final )
+    {
+        if ( visited[current] ) return Fail( Loader_StageCycle, stages[current].m_Name );
+
+        visited[current] = true;
+        current = stages[current].m_Next;
+    }
+
+    return asge::BoolResult::Ok();
+}
+
+/**
+ * @brief Runs every check that needs the whole quest, in order, stopping at the first failure.
+ */
+asge::BoolResult ValidateQuest( XMLNode const& inRoot, QuestDef& ioQuest )
+{
+    if ( auto r = ResolveNextStages( inRoot, ioQuest ); !r ) return r;
+    if ( auto r = CheckUniqueObjectiveIds( ioQuest );   !r ) return r;
+    if ( auto r = CheckStageCounts( ioQuest );          !r ) return r;
+
+    for ( StageDef const& stage : ioQuest.m_Stages )
+    {
+        if ( auto r = CheckStageShape( stage ); !r ) return r;
+    }
+
+    return CheckNoCycle( ioQuest );
+}
+
 }
 
 asge::Result<asge::game::quest::QuestDef> asge::game::quest::Loader(
@@ -240,32 +371,24 @@ asge::Result<asge::game::quest::QuestDef> asge::game::quest::Loader(
     if ( !xmlResult ) return LoadRetType::Err( xmlResult.Error() );
     formats::xml::XMLNode const& rootNode = xmlResult.Value();
 
-    // First we need to check the name of the rootNode which must be Quest
-    if ( str::StringView(rootNode.Name()) != k_QuestRootNode )
+    if ( str::StringView( rootNode.Name() ) != k_QuestRootNode )
     {
-        return Error(
-            Loader_InvalidXmlNodeName ,
-            "expected " + str::String(k_QuestRootNode) + " got " + rootNode.Name()
-        );
+        return Error( Loader_InvalidXmlNodeName,
+            "expected " + str::String( k_QuestRootNode ) + " got " + rootNode.Name() );
     }
 
-    QuestDef quest; // Initialize the returning quest
-
+    QuestDef quest;
     if ( auto r = LoadQuestAttributes( rootNode, quest ); !r )
     {
         return LoadRetType::Err( r.Error() );
     }
 
     // Unknown quest attributes are ignored
-
     for ( auto const& child : rootNode )
     {
         if ( !std::ranges::contains( k_KnownQuestChildren, str::StringView( child.Name() ) ) )
         {
-            return Error(
-                Loader_InvalidChildName,
-                "parent is " + rootNode.Name() + " child " + child.Name()
-            );
+            return Error( Loader_InvalidChildName, "parent is " + rootNode.Name() + " child " + child.Name() );
         }
 
         if ( auto r = LoadStage( child, quest, inRegistry ); !r )
@@ -274,39 +397,10 @@ asge::Result<asge::game::quest::QuestDef> asge::game::quest::Loader(
         }
     }
 
-    // Resolve next ids to stage indices now that every stage exists.
-    // Stage i was loaded from child i, so the raw next is read back from the XML.
-    for ( std::size_t i = 0; i < quest.m_Stages.size(); ++i )
+    if ( auto r = ValidateQuest( rootNode, quest ); !r )
     {
-        auto const* next = rootNode.Child( i ).Value().get().Find( k_AttributeNext );
-        if ( !next ) continue;
-
-        auto it = std::ranges::find( quest.m_Stages, next->Value(), &StageDef::m_Name );
-        if ( it == quest.m_Stages.end() )
-        {
-            return Error( Loader_UnknownStage,
-                quest.m_Stages[i].m_Name + " -> " + str::String( next->Value() ) );
-        }
-
-        quest.m_Stages[i].m_Next = static_cast<std::uint32_t>( it - quest.m_Stages.begin() );
+        return LoadRetType::Err( r.Error() );
     }
 
-    // Objective ids are unique across the whole quest
-    std::unordered_set<str::String> objectiveIds;
-    for ( StageDef const& stage : quest.m_Stages )
-    {
-        for ( ObjectiveDef const& objective : stage.m_Objectives )
-        {
-            if ( !objectiveIds.insert( objective.m_Id ).second ) 
-                return Error( Loader_DuplicateId, objective.m_Id );
-        }
-    }
-
-    if ( std::ranges::none_of( quest.m_Stages, &StageDef::m_Final ) )
-    {
-        return Error( Loader_NoFinalStage, quest.m_Id );
-    }
-
-    quest.m_Stages.front().m_Initial = true;
-    return LoadRetType::Ok( std::move(quest) );
+    return LoadRetType::Ok( std::move( quest ) );
 }

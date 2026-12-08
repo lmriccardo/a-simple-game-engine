@@ -16,30 +16,46 @@ enum class QuestError
     // -----------------------------------
     // QUEST LOADER ERRORS
     // -----------------------------------
-    Loader_InvalidXmlNodeName, // Invalid XML Node name
-    Loader_RequiredAttributeNotFound, // A required attribute is not found
-    Loader_InvalidChildName, // Invalid Child name for a node
-    Loader_InvalidAttributeValue, // An attribute value cannot be converted
-    Loader_DuplicateId,           // Two stages or two objectives share an id
-    Loader_UnknownStage,          // A next names a stage that does not exist
-    Loader_NoFinalStage,          // No stage is marked final
-    Loader_UnknownEvent,          // An objective type is not a registered event
-    Loader_UnknownEventField,     // A filter names a field the event does not expose
+    Loader_InvalidXmlNodeName,           // Invalid XML Node name
+    Loader_RequiredAttributeNotFound,    // A required attribute is not found
+    Loader_InvalidChildName,             // Invalid Child name for a node
+    Loader_InvalidAttributeValue,        // An attribute value cannot be converted
+    Loader_DuplicateId,                  // Two stages or two objectives share an id
+    Loader_UnknownStage,                 // A next names a stage that does not exist
+    Loader_NoFinalStage,                 // No stage is marked final
+    Loader_UnknownEvent,                 // An objective type is not a registered event
+    Loader_UnknownEventField,            // A filter names a field the event does not expose
+    Loader_NoInitialStage,               // No stage is marked initial
+    Loader_MultipleInitialStages,        // More than one stage is marked initial
+    Loader_InitialStageIsFinal,          // A stage is both initial and final
+    Loader_FinalStageHasNext,            // A final stage names a next stage
+    Loader_FinalStageHasObjectives,      // A final stage has objectives
+    Loader_StageHasNoNext,               // A non-final stage has no next stage
+    Loader_StageHasNoRequiredObjectives, // A non-final stage has no non-optional objective
+    Loader_StageCycle,                   // Following next from the initial stage loops
 };
 
 BEGIN_ASGE_TOSTRING(QuestError)
-    ASGE_TOSTRING_CASE(Registry_EventAlreadyExists, "quest event is already registered")
-    ASGE_TOSTRING_CASE(Registry_FieldOwnerMismatch, "quest event field does not belong to the event type")
-    ASGE_TOSTRING_CASE(Registry_DuplicateFieldName, "quest event has two fields with the same name")
-    ASGE_TOSTRING_CASE(Loader_InvalidXmlNodeName,   "invalid XML node name")
-    ASGE_TOSTRING_CASE(Loader_RequiredAttributeNotFound, "required attribute not found")
-    ASGE_TOSTRING_CASE(Loader_InvalidChildName, "invalid child name for a node")
-    ASGE_TOSTRING_CASE(Loader_InvalidAttributeValue, "invalid attribute value")
-    ASGE_TOSTRING_CASE(Loader_DuplicateId,           "duplicate stage or objective id")
-    ASGE_TOSTRING_CASE(Loader_UnknownStage,          "next refers to an unknown stage")
-    ASGE_TOSTRING_CASE(Loader_NoFinalStage,          "quest has no final stage")
-    ASGE_TOSTRING_CASE(Loader_UnknownEvent,          "objective type is not a registered quest event")
-    ASGE_TOSTRING_CASE(Loader_UnknownEventField,     "filter field is not exposed by the quest event")
+    ASGE_TOSTRING_CASE(Registry_EventAlreadyExists,         "quest event is already registered")
+    ASGE_TOSTRING_CASE(Registry_FieldOwnerMismatch,         "quest event field does not belong to the event type")
+    ASGE_TOSTRING_CASE(Registry_DuplicateFieldName,         "quest event has two fields with the same name")
+    ASGE_TOSTRING_CASE(Loader_InvalidXmlNodeName,           "invalid XML node name")
+    ASGE_TOSTRING_CASE(Loader_RequiredAttributeNotFound,    "required attribute not found")
+    ASGE_TOSTRING_CASE(Loader_InvalidChildName,             "invalid child name for a node")
+    ASGE_TOSTRING_CASE(Loader_InvalidAttributeValue,        "invalid attribute value")
+    ASGE_TOSTRING_CASE(Loader_DuplicateId,                  "duplicate stage or objective id")
+    ASGE_TOSTRING_CASE(Loader_UnknownStage,                 "next refers to an unknown stage")
+    ASGE_TOSTRING_CASE(Loader_NoFinalStage,                 "quest has no final stage")
+    ASGE_TOSTRING_CASE(Loader_UnknownEvent,                 "objective type is not a registered quest event")
+    ASGE_TOSTRING_CASE(Loader_UnknownEventField,            "filter field is not exposed by the quest event")
+    ASGE_TOSTRING_CASE(Loader_NoInitialStage,               "quest has no initial stage")
+    ASGE_TOSTRING_CASE(Loader_MultipleInitialStages,        "quest has more than one initial stage")
+    ASGE_TOSTRING_CASE(Loader_InitialStageIsFinal,          "a stage cannot be both initial and final")
+    ASGE_TOSTRING_CASE(Loader_FinalStageHasNext,            "a final stage cannot have a next stage")
+    ASGE_TOSTRING_CASE(Loader_FinalStageHasObjectives,      "a final stage cannot have objectives")
+    ASGE_TOSTRING_CASE(Loader_StageHasNoNext,               "a non-final stage must have a next stage")
+    ASGE_TOSTRING_CASE(Loader_StageHasNoRequiredObjectives, "a non-final stage needs at least one required objective")
+    ASGE_TOSTRING_CASE(Loader_StageCycle,                   "following next from the initial stage loops")
 END_ASGE_TOSTRING
 
 END_ASGE_ERRORS_NS

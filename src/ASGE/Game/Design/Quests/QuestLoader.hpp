@@ -24,6 +24,7 @@ inline constexpr asge::str::StringView k_AttributeCount    = "count";
 inline constexpr asge::str::StringView k_AttributeOptional = "optional";
 inline constexpr asge::str::StringView k_AttributeNext     = "next";
 inline constexpr asge::str::StringView k_AttributeFinal    = "final";
+inline constexpr asge::str::StringView k_AttributeInitial  = "initial";
 
 inline constexpr std::array<asge::str::StringView, 1> k_KnownQuestChildren = { k_StageNode };
 
@@ -35,11 +36,12 @@ inline constexpr std::array<asge::str::StringView, 4> k_ObjectiveReserved = {
 /**
  * @brief Loads and validates the quest XML file at inPath.
  *
- * The root must be <Quest id title> with only <Stage> children. Stage next
- * ids are resolved to indices, objective ids must be unique across the
- * quest, at least one stage must be final, and the
- * first stage is marked initial. Events and filter fields are checked
- * against inRegistry, so register every quest event before loading.
+ * The root must be <Quest id title> with only <Stage> children. Exactly one
+ * stage is initial and at least one is final; a final stage has no next,
+ * no objectives and is not initial, any other stage has a next and a
+ * required objective, and following next never loops. Objective ids are
+ * unique across the quest, and events and filter fields are checked against
+ * inRegistry, so register every quest event before loading.
  */
 [[nodiscard]] Result<QuestDef> Loader( filesystem::Path const& inPath, QuestEventRegistry const& inRegistry );
 
