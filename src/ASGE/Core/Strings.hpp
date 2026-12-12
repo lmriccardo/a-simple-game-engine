@@ -4,6 +4,7 @@
 #include <string_view>
 #include <vector>
 #include <cstdint>
+#include <unordered_map>
 
 namespace asge::str
 {
@@ -17,6 +18,18 @@ using WString = std::wstring;
 using WStringView = std::wstring_view;
 
 using U8String = std::u8string;
+
+struct TransparentHash
+{
+    using is_transparent = void;
+    [[nodiscard]] inline std::size_t operator()(str::StringView inK) const noexcept
+    {
+        return std::hash<str::StringView>{}(inK);
+    }
+};
+
+template<typename K>
+using StringMapLookup = std::unordered_map<String, K, TransparentHash, std::equal_to<>>;
 
 /** @brief How Justify pads a string to a target width */
 enum class TextAlign

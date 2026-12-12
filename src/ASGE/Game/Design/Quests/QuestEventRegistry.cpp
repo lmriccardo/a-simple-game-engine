@@ -64,6 +64,20 @@ asge::game::quest::QuestEventRegistry::QuestEventRegistry(asge::events::EventBus
     RegisterNumber<double>( *this );
 }
 
+asge::game::quest::QuestEventRegistry::EntryFields const *
+asge::game::quest::QuestEventRegistry::Fields(str::String const &inEventName) const noexcept
+{
+    auto it = m_Entries.find( inEventName );
+    return it == m_Entries.end() ? nullptr : &it->second;
+}
+
+asge::game::quest::QuestEventRegistry::FilterType const *
+asge::game::quest::QuestEventRegistry::FindFilterType(rtti::TypeId inType) const noexcept
+{
+    auto it = m_FilterTypes.find( inType );
+    return it == m_FilterTypes.end() ? nullptr : &it->second;
+}
+
 bool asge::game::quest::QuestEventRegistry::Matches(
     ObjectiveDef const& inObjective, str::String const& inEventName, reflect::ObjectRef inEvent ) const
 {

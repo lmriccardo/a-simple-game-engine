@@ -4,6 +4,7 @@
 #include <vector>
 #include <limits>
 #include <utility>
+#include <optional>
 
 #include <ASGE/Core/Strings.hpp>
 
@@ -11,6 +12,7 @@ namespace asge::game::quest
 {
 
 using StageId = std::uint32_t;
+using FlagId  = std::uint32_t;
     
 /**
  * @brief One objective of a stage, as loaded from a quest's XML definition.
@@ -34,6 +36,7 @@ struct ObjectiveDef
 
 /** @brief Sentinel for StageDef::m_Next: the stage has no successor. */
 inline constexpr StageId k_NullNext = std::numeric_limits<std::uint32_t>::max();
+inline constexpr FlagId  k_InvalidFlag = std::numeric_limits<std::uint32_t>::max();
 
 /**
  * @brief One stage of a quest: a set of objectives and the stage that follows.
@@ -79,5 +82,17 @@ struct QuestDef
 };
 
 enum class QuestState { Locked, Available, Active, Completed, Failed };
+
+struct QuestSet
+{
+    std::vector<bool>                  m_Flags;       // All the flags defined by the quest set
+    str::StringMapLookup<FlagId>       m_FlagNames;   // All flag names
+    std::vector<QuestDef>              m_Quests;      // All the quest definition vector
+    str::StringMapLookup<std::size_t>  m_QuestLookup; // Quest lookup table
+
+    FlagId GetFlagId( str::StringView inFlagName ) const noexcept;
+    std::optional<bool> GetFlagByName( str::StringView inFlagName ) const noexcept;
+    QuestDef const* GetQuestByName( str::StringView inQuestName ) const noexcept;
+};
 
 }

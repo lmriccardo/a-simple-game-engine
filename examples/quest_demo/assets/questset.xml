@@ -1,0 +1,7 @@
+<QuestSet>
+    <Flags>
+        <Flag name="flag_1" />
+        <Flag name="flag_2" />
+    </Flags>
+    <Quest name="wolves_of_the_forest" path="assets/quest_1.xml" />
+</QuestSet>

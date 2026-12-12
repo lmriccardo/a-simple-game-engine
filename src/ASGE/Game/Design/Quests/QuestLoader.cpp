@@ -413,3 +413,124 @@ asge::Result<asge::game::quest::QuestDef> asge::game::quest::Loader(
 
     return LoadRetType::Ok( std::move( quest ) );
 }
+
+namespace
+{
+
+asge::BoolResult Fail( asge::errors::_internal::ErrorInfo const& inErrInfo )
+{
+    return asge::BoolResult::Err( inErrInfo );
+}
+
+asge::BoolResult LoadFlags( asge::formats::xml::XMLNode const& inNode, asge::game::quest::QuestSet& outSet )
+{
+    FlagId currFlagId { 0 };
+
+    for ( auto const& child : inNode )
+    {
+        if ( child.Name() != k_FlagNode )
+            return Fail( Loader_InvalidChildName, "Child " + child.Name() + " invalid for parent Flags" );
+
+        auto aResult = child["name"];
+        if ( !aResult ) return asge::BoolResult::Err( aResult.Error() );
+
+        asge::str::String fName = asge::str::String( aResult.Value().get().Value() );
+        if ( !outSet.m_FlagNames.try_emplace( fName, currFlagId ).second )
+            return Fail( Loader_DuplicateId, "flag " + fName );
+
+        ++currFlagId;
+        outSet.m_Flags.push_back( false );
+    }
+
+    return asge::BoolResult::Ok();
+}
+
+asge::BoolResult LoadSingleQuest(   asge::formats::xml::XMLNode const&              inNode, 
+                                    asge::game::quest::QuestLoaderContext const&    inCtx, 
+                                    asge::game::quest::QuestSet&                    outSet )
+{
+    // We need to check that the node has two attributes name and path
+    auto nResult = inNode["name"];
+    auto pResult = inNode["path"];
+
+    if ( ! ( nResult && pResult ) )
+        return static_cast<bool>( nResult ) ? Fail( pResult.Error() ) : Fail( nResult.Error() );
+
+    // Resolve the path of the XML quest file
+    auto pathResolutionResult = inCtx.m_Vfs.Resolve( pResult.Value().get().Value() );
+    if ( !pathResolutionResult ) return Fail( pathResolutionResult.Error() );
+
+    // Load the XML single quest file
+    auto loadQuestResult = asge::game::quest::Loader( pathResolutionResult.Value(), inCtx.m_Registry );
+    if ( !loadQuestResult ) return Fail( loadQuestResult.Error() );
+
+    outSet.m_Quests.push_back( std::move( loadQuestResult.Value() ) );
+
+    return asge::BoolResult::Ok();
+}
+
+}
+
+asge::Result<QuestSet> asge::game::quest::QuestSetLoader(str::String const &inPath, QuestLoaderContext &inCtx)
+{
+    filesystem::Path xmlPath;
+    if ( auto r = inCtx.m_Vfs.Resolve( inPath ); !r )
+        return Result<QuestSet>::Err( r.Error() );
+    else {
+        xmlPath = r.Value();
+    }
+
+    auto xmlResult = formats::xml::Parse( xmlPath );
+    if ( !xmlResult ) return Result<QuestSet>::Err( xmlResult.Error() );
+    auto const& xmlRoot = xmlResult.Value();
+
+    // The XML node must be named QuestSet
+    if ( xmlRoot.Name() != k_QuestSetNode )
+        return Result<QuestSet>::Err( make_error_code( Loader_InvalidXmlNodeName ), xmlRoot.Name() );
+
+    QuestSet result;
+
+    bool flagDefined{ false };
+    std::vector<formats::xml::XMLNode const*> questNodes{};
+
+    for ( auto const& child : xmlRoot )
+    {
+        if ( !std::ranges::contains( k_KnownQuestSetChildren, str::StringView( child.Name() ) ) )
+        {
+            return Result<QuestSet>::Err( make_error_code(Loader_InvalidChildName), 
+                "parent is " + xmlRoot.Name() + " child " + child.Name() );
+        }
+
+        if ( child.Name() == k_FlagSetNode )
+        {
+            if ( flagDefined ) 
+                return Result<QuestSet>::Err( make_error_code(Loader_MultipleFlagsetDefined) );
+
+            if ( auto r = LoadFlags( child, result ); !r )
+                return Result<QuestSet>::Err( r.Error() );
+        
+            flagDefined = true;
+            continue;
+        }
+
+        if ( child.Name() == k_QuestRootNode )
+        {
+            // We first need to load all quest ids so that they can be used after
+            auto nResult = child["name"];
+            if ( !nResult ) return Result<QuestSet>::Err( nResult.Error() );
+            str::String questName = str::String( nResult.Value().get().Value() );
+            if ( !result.m_QuestLookup.try_emplace( questName, questNodes.size() ).second )
+                return Result<QuestSet>::Err( make_error_code(Loader_DuplicateId), "quest " + questName );
+
+            questNodes.push_back( &child );
+        }
+    }
+
+    for ( auto const* node : questNodes )
+    {
+        if ( auto r = LoadSingleQuest( *node, inCtx, result ); !r )
+            return Result<QuestSet>::Err( r.Error() );
+    }
+
+    return Result<QuestSet>::Ok( std::move(result) );
+}

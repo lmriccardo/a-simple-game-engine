@@ -11,6 +11,7 @@
 
 #include "QuestData.hpp"
 #include "QuestErrors.hpp"
+#include "NameTable.hpp"
 
 namespace asge::game::quest
 {
@@ -73,20 +74,12 @@ public:
      *
      * nullptr when no event has that name.
      */
-    EntryFields const* Fields( str::String const& inEventName ) const noexcept
-    {
-        auto it = m_Entries.find( inEventName );
-        return it == m_Entries.end() ? nullptr : &it->second;
-    }
+    EntryFields const* Fields( str::String const& inEventName ) const noexcept;
 
     /**
      * @brief Returns how filters match fields of type inType; nullptr if it has no filter type.
      */
-    FilterType const* FindFilterType( rtti::TypeId inType ) const noexcept
-    {
-        auto it = m_FilterTypes.find( inType );
-        return it == m_FilterTypes.end() ? nullptr : &it->second;
-    }
+    FilterType const* FindFilterType( rtti::TypeId inType ) const noexcept;
 
     /**
      * @brief Makes fields of type T filterable, replacing any previous filter type for T.
@@ -107,6 +100,17 @@ public:
             },
             std::move( inValidate )
         };
+    }
+
+    template< NameId Id >
+    void RegisterNameFilter( NameTable<Id> const& inTable )
+    {
+        RegisterFilterType<Id>(
+            [ &inTable ]( Id const& inValue, str::StringView inFilter ) 
+            { return inTable.NameOf( inValue ) == inFilter; },
+            [ &inTable ]( str::StringView inFilter )
+            { return inTable.Contains( inFilter ); }
+        );
     }
 
     /**

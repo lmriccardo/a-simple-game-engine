@@ -35,6 +35,7 @@ enum class QuestError
     Loader_StageHasNoRequiredObjectives, // A non-final stage has no non-optional objective
     Loader_StageCycle,                   // Following next from the initial stage loops
     Loader_InvalidFilterValue,           // A filter value is rejected by its field's filter type
+    Loader_MultipleFlagsetDefined,       // Two flagset has been defined in the XML
 
     // -----------------------------------
     // QUEST MANAGER ERRORS
@@ -68,6 +69,7 @@ BEGIN_ASGE_TOSTRING(QuestError)
     ASGE_TOSTRING_CASE(Loader_StageHasNoRequiredObjectives, "a non-final stage needs at least one required objective")
     ASGE_TOSTRING_CASE(Loader_StageCycle,                   "following next from the initial stage loops")
     ASGE_TOSTRING_CASE(Loader_InvalidFilterValue,           "filter value is not valid for its field type")
+    ASGE_TOSTRING_CASE(Loader_MultipleFlagsetDefined,       "multiple flagsets in the same file")
     ASGE_TOSTRING_CASE(Manager_DuplicatedQuestId,           "duplicated quest id")
     ASGE_TOSTRING_CASE(Manager_NoSuchQuest,                 "no such quest id")
     ASGE_TOSTRING_CASE(Manager_LockedQuest,                 "this quest is locked")
