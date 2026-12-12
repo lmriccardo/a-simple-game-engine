@@ -18,8 +18,8 @@ namespace asge::game::quest
  * @brief Loads quest definitions and drives their progress from game events.
  *
  * Setup order: RegisterFilterType for custom field types, RegisterEvent for
- * every quest-visible event, then LoadQuest for each quest file (validated
- * against the registered events). A loaded quest is Available until Start
+ * every quest-visible event, then LoadQuestSet for the quest set file (its
+ * quests are validated against the registered events). A loaded quest is Available until Start
  * makes it Active at its initial stage; from then on every registered event
  * emitted on the bus advances matching objectives, then stages, until the
  * quest reaches a final stage and is Completed. Not movable: the bus and
@@ -27,23 +27,8 @@ namespace asge::game::quest
  */
 class QuestManager
 {
-public:
-    /**
-     * @brief Runtime state of one loaded quest.
-     */
-    struct QuestInstance
-    {
-        QuestDef const&            m_QuestRef; // The quest definition, owned by the manager
-        QuestState                 m_State;    // Current state
-        StageId                    m_Stage;    // Current stage; k_NullNext before Start
-        std::vector<std::uint32_t> m_Progress; // Per-objective counters of the current stage
-    };
-
-private:
     using VirtualFileSystemRef = filesystem::VirtualFileSystem const&;
     using EventBusRef = events::EventBus &;
-    using QuestLookup = std::unordered_map<str::String, QuestDef, 
-        formats::xml::TransparentHash, std::equal_to<>>;
 
     // Do I need Disconnectors? IDK Ill crete them
     struct IDisconnector 
@@ -68,7 +53,7 @@ private:
 
     QuestEventRegistry          m_Registry;     // Quest-visible events and filter types
     VirtualFileSystemRef        m_Vfs;          // Resolves quest file paths
-    QuestLookup                 m_Quests;       // Loaded quest definitions by id
+    QuestSet                    m_QuestSet;     // Loaded flags and quest definitions
     std::vector<QuestInstance>  m_Instancies;   // One instance per loaded quest
     DisconnectorLookup          m_Disconnector; // Event connections by event type
     std::shared_ptr<void>       m_Alive;        // Lifetime token
@@ -100,7 +85,7 @@ public:
     /**
      * @brief Creates a manager with no quests, listening to registered events on inBus.
      *
-     * inVfs resolves LoadQuest paths; both must outlive the manager.
+     * inVfs resolves LoadQuestSet paths; both must outlive the manager.
      */
     QuestManager( VirtualFileSystemRef inVfs, EventBusRef inBus );
 
@@ -112,19 +97,19 @@ public:
     ~QuestManager() = default;
 
     /**
-     * @brief Loads the quest file at inVirtualPath and adds it as an Available quest.
+     * @brief Loads the QuestSet file at inVirtualPath; every quest in it becomes Available.
      *
-     * The path is resolved through the VFS, then the file goes through the
-     * quest Loader, so register every event it uses first. Fails with the
-     * VFS or loader error, or with Manager_DuplicatedQuestId if a quest with
-     * the same id is already loaded.
+     * The path is resolved through the VFS and the file goes through
+     * QuestSetLoader, so register every event the quests use first. Replaces
+     * any previously loaded set and resets all quest progress. Fails with the
+     * VFS or loader error, leaving the current set untouched.
      */
-    [[nodiscard]] BoolResult LoadQuest( str::StringView inVirtualPath );
+    [[nodiscard]] BoolResult LoadQuestSet( str::StringView inVirtualPath );
 
     /**
      * @brief Returns the runtime state of the quest with id inQuestId; nullptr if not loaded.
      *
-     * The pointer is invalidated by the next LoadQuest.
+     * The pointer is invalidated by the next LoadQuestSet.
      */
     [[nodiscard]] QuestInstance const* Find( str::StringView inQuestId ) const noexcept;
 

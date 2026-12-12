@@ -6,6 +6,8 @@
 #include <fstream>
 #include <string>
 #include <unordered_map>
+#include <utility>
+#include <vector>
 
 namespace
 {
@@ -116,11 +118,30 @@ protected:
         std::filesystem::remove_all(m_Dir, ec);
     }
 
-    // Writes inXml as quests/<inFile> and loads it
+    // The id of the <Quest> root, i.e. the first id attribute
+    static std::string QuestIdOf(std::string const& inXml)
+    {
+        auto const begin = inXml.find("id=\"") + 4;
+        return inXml.substr(begin, inXml.find('"', begin) - begin);
+    }
+
+    // Writes each (file, xml) as quests/<file> plus quests/set.xml listing them all, then loads the set
+    asge::BoolResult LoadAll(std::vector<std::pair<std::string, std::string>> const& inQuests)
+    {
+        std::string set = "<QuestSet>\n";
+        for (auto const& [file, xml] : inQuests)
+        {
+            WriteFile(file, xml);
+            set += "  <Quest name=\"" + QuestIdOf(xml) + "\" path=\"quests/" + file + "\"/>\n";
+        }
+        WriteFile("set.xml", set + "</QuestSet>\n");
+        return m_Manager.LoadQuestSet("quests/set.xml");
+    }
+
+    // Loads a set holding only the quest inXml, written as quests/<inFile>
     asge::BoolResult Load(std::string const& inFile, std::string const& inXml)
     {
-        WriteFile(inFile, inXml);
-        return m_Manager.LoadQuest("quests/" + inFile);
+        return LoadAll({ { inFile, inXml } });
     }
 
     // Loads and starts the wolves quest
@@ -130,30 +151,30 @@ protected:
         ASSERT_TRUE(m_Manager.Start("wolves"));
     }
 
-    QuestManager::QuestInstance const& Wolves() const
+    QuestInstance const& Wolves() const
     {
         return *m_Manager.Find("wolves");
     }
 };
 
-// ─── LoadQuest ────────────────────────────────────────────────────────────────
+// ─── LoadQuestSet ────────────────────────────────────────────────────────────────
 
-TEST_F(QuestManagerTest, LoadQuest_AddsAnAvailableQuest)
+TEST_F(QuestManagerTest, LoadQuestSet_AddsAnAvailableQuest)
 {
     ASSERT_TRUE(Load("wolves.quest", k_WolvesQuest));
 
     auto const* instance = m_Manager.Find("wolves");
     ASSERT_NE(instance, nullptr);
     EXPECT_EQ(instance->m_State, QuestState::Available);
-    EXPECT_EQ(instance->m_QuestRef.m_Id, "wolves");
+    EXPECT_EQ(instance->m_Quest->m_Id, "wolves");
 }
 
-TEST_F(QuestManagerTest, LoadQuest_MissingFileFails)
+TEST_F(QuestManagerTest, LoadQuestSet_MissingFileFails)
 {
-    EXPECT_FALSE(m_Manager.LoadQuest("quests/missing.quest"));
+    EXPECT_FALSE(m_Manager.LoadQuestSet("quests/missing.xml"));
 }
 
-TEST_F(QuestManagerTest, LoadQuest_InvalidQuestReturnsLoaderError)
+TEST_F(QuestManagerTest, LoadQuestSet_InvalidQuestReturnsLoaderError)
 {
     auto result = Load("broken.quest", "<Quest id=\"broken\" title=\"Broken\"/>\n");
     ASSERT_FALSE(result);
@@ -161,13 +182,38 @@ TEST_F(QuestManagerTest, LoadQuest_InvalidQuestReturnsLoaderError)
     EXPECT_EQ(m_Manager.Find("broken"), nullptr);
 }
 
-TEST_F(QuestManagerTest, LoadQuest_SameIdTwiceReturnsDuplicatedQuestId)
+TEST_F(QuestManagerTest, LoadQuestSet_SameQuestTwiceReturnsDuplicateId)
 {
-    ASSERT_TRUE(Load("wolves.quest", k_WolvesQuest));
-
-    auto result = Load("wolves_copy.quest", k_WolvesQuest);
+    auto result = LoadAll({ { "wolves.quest", k_WolvesQuest }, { "wolves_copy.quest", k_WolvesQuest } });
     ASSERT_FALSE(result);
-    EXPECT_EQ(result.Error().s_Code, make_error_code(QuestError::Manager_DuplicatedQuestId));
+    EXPECT_EQ(result.Error().s_Code, make_error_code(QuestError::Loader_DuplicateId));
+}
+
+TEST_F(QuestManagerTest, LoadQuestSet_ReplacesThePreviousSet)
+{
+    StartWolves();
+
+    ASSERT_TRUE(Load("village.quest",
+        "<Quest id=\"village\" title=\"Village\">\n"
+        "  <Stage id=\"go\" initial=\"true\" next=\"end\">\n"
+        "    <Objective id=\"arrive\" type=\"AreaEntered\" area=\"village\"/>\n"
+        "  </Stage>\n"
+        "  <Stage id=\"end\" final=\"true\"/>\n"
+        "</Quest>\n"));
+
+    EXPECT_EQ(m_Manager.Find("wolves"), nullptr);
+    ASSERT_NE(m_Manager.Find("village"), nullptr);
+    EXPECT_EQ(m_Manager.Find("village")->m_State, QuestState::Available);
+}
+
+TEST_F(QuestManagerTest, LoadQuestSet_FailureKeepsTheCurrentSet)
+{
+    StartWolves();
+
+    EXPECT_FALSE(m_Manager.LoadQuestSet("quests/missing.xml"));
+
+    ASSERT_NE(m_Manager.Find("wolves"), nullptr);
+    EXPECT_EQ(Wolves().m_State, QuestState::Active);
 }
 
 TEST_F(QuestManagerTest, Find_UnknownIdReturnsNull)
@@ -317,14 +363,16 @@ TEST_F(QuestManagerTest, Events_ProgressDoesNotGoPastTheCount)
 
 TEST_F(QuestManagerTest, Events_AdvanceEveryActiveQuestIndependently)
 {
-    StartWolves();
-    ASSERT_TRUE(Load("village.quest",
-        "<Quest id=\"village\" title=\"Village\">\n"
-        "  <Stage id=\"go\" initial=\"true\" next=\"end\">\n"
-        "    <Objective id=\"arrive\" type=\"AreaEntered\" area=\"village\"/>\n"
-        "  </Stage>\n"
-        "  <Stage id=\"end\" final=\"true\"/>\n"
-        "</Quest>\n"));
+    ASSERT_TRUE(LoadAll({
+        { "wolves.quest", k_WolvesQuest },
+        { "village.quest",
+            "<Quest id=\"village\" title=\"Village\">\n"
+            "  <Stage id=\"go\" initial=\"true\" next=\"end\">\n"
+            "    <Objective id=\"arrive\" type=\"AreaEntered\" area=\"village\"/>\n"
+            "  </Stage>\n"
+            "  <Stage id=\"end\" final=\"true\"/>\n"
+            "</Quest>\n" } }));
+    ASSERT_TRUE(m_Manager.Start("wolves"));
     ASSERT_TRUE(m_Manager.Start("village"));
 
     m_Bus.Emit(AreaEntered{ "village" });
@@ -388,7 +436,7 @@ TEST_F(QuestManagerTest, SaveLoad_RoundTripMidQuestRestoresStateAndContinues)
 
     QuestManager restored{ m_Vfs, m_Bus };
     RegisterEvents(restored);
-    ASSERT_TRUE(restored.LoadQuest("quests/wolves.quest"));
+    ASSERT_TRUE(restored.LoadQuestSet("quests/set.xml"));
     ASSERT_TRUE(restored.LoadProgress(ParseSave(text.Value())));
 
     auto const* instance = restored.Find("wolves");
@@ -459,7 +507,7 @@ TEST_F(QuestManagerTest, LoadProgress_QuestMissingFromTheSaveBecomesAvailable)
 
     ASSERT_TRUE(m_Manager.LoadProgress(ParseSave("<QuestSave/>\n")));
     EXPECT_EQ(Wolves().m_State, QuestState::Available);
-    EXPECT_EQ(Wolves().m_Stage, k_NullNext);
+    EXPECT_EQ(Wolves().m_Stage, k_NullStageNext);
     EXPECT_TRUE(Wolves().m_Progress.empty());
 }
 
