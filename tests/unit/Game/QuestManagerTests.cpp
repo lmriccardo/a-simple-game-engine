@@ -427,7 +427,7 @@ TEST_F(QuestManagerTest, Registry_Register_FieldWithoutFilterTypeFails)
 // Sets one flag per stage and calls "note" on each
 constexpr char const* k_HookSet =
     "<QuestSet>\n"
-    "  <Flags><Flag name=\"started\"/><Flag name=\"finished\"/></Flags>\n"
+    "  <Flags>\n<Flag name=\"started\"/>\n<Flag name=\"finished\"/>\n</Flags>\n"
     "  <Quest name=\"hooks\" path=\"quests/hooks.quest\"/>\n"
     "</QuestSet>\n";
 
@@ -435,10 +435,10 @@ constexpr char const* k_HookQuest =
     "<Quest id=\"hooks\" title=\"Hooks\">\n"
     "  <Stage id=\"go\" initial=\"true\" next=\"end\">\n"
     "    <Objective id=\"arrive\" type=\"AreaEntered\" area=\"village\"/>\n"
-    "    <OnEnter><SetFlag name=\"started\"/><Action name=\"note\"/></OnEnter>\n"
+    "    <OnEnter>\n<SetFlag name=\"started\" value=\"true\"/>\n<Action name=\"note\"/>\n</OnEnter>\n"
     "  </Stage>\n"
     "  <Stage id=\"end\" final=\"true\">\n"
-    "    <OnEnter><SetFlag name=\"finished\"/><Action name=\"note\"/></OnEnter>\n"
+    "    <OnEnter>\n<SetFlag name=\"finished\" value=\"true\"/>\n<Action name=\"note\"/>\n</OnEnter>\n"
     "  </Stage>\n"
     "</Quest>\n";
 
@@ -507,6 +507,115 @@ TEST_F(QuestManagerTest, SaveLoad_RestoresFlagsWithoutRunningOnEnter)
 TEST_F(QuestManagerTest, LoadProgress_UnknownFlagReturnsInvalidSave)
 {
     ExpectError(LoadWolvesSave("<Flag name=\"nope\" value=\"true\"/>\n"), QuestError::Manager_InvalidSave);
+}
+
+// ─── Transitions ──────────────────────────────────────────────────────────────
+
+constexpr char const* k_BranchSet =
+    "<QuestSet>\n"
+    "  <Flags>\n<Flag name=\"spared\"/>\n<Flag name=\"poached\"/>\n</Flags>\n"
+    "  <Quest name=\"branch\" path=\"quests/branch.quest\"/>\n"
+    "</QuestSet>\n";
+
+constexpr char const* k_BranchQuest =
+    "<Quest id=\"branch\" title=\"Branch\">\n"
+    "  <Stage id=\"decide\" initial=\"true\" next=\"plain\">\n"
+    "    <Objective id=\"arrive\" type=\"AreaEntered\" area=\"village\"/>\n"
+    "    <Transition goto=\"mercy\">\n"
+    "      <Flag name=\"spared\"/>\n"
+    "      <Not>\n<Flag name=\"poached\"/>\n</Not>\n"
+    "    </Transition>\n"
+    "    <Transition goto=\"angry\">\n"
+    "      <AnyOf>\n"
+    "        <Flag name=\"poached\"/>\n"
+    "        <AllOf>\n"
+    "          <QuestStatus quest=\"branch\" is=\"Active\"/>\n"
+    "          <Condition name=\"MinLevel\" value=\"5\"/>\n"
+    "        </AllOf>\n"
+    "      </AnyOf>\n"
+    "    </Transition>\n"
+    "  </Stage>\n"
+    "  <Stage id=\"plain\" final=\"true\"/>\n"
+    "  <Stage id=\"mercy\" final=\"true\"/>\n"
+    "  <Stage id=\"angry\" final=\"true\"/>\n"
+    "</Quest>\n";
+
+TEST_F(QuestManagerTest, Transitions_FirstThatHoldsWinsElseNext)
+{
+    int level = 1;
+    m_Manager.Registry().RegisterCondition("MinLevel",
+        [&level](QuestContext const&, GameConditionDef::ConditionArgs const& inArgs) {
+            return level >= std::stoi(inArgs.at(0).second);
+        });
+    WriteFile("branch.quest", k_BranchQuest);
+    WriteFile("set.xml", k_BranchSet);
+
+    auto const run = [&](bool inSpared, bool inPoached, int inLevel) {
+        EXPECT_TRUE(m_Manager.LoadQuestSet("quests/set.xml"));
+        level = inLevel;
+        auto& flags = m_Manager.Flags();
+        flags.Set(flags.Find("spared"), inSpared);
+        flags.Set(flags.Find("poached"), inPoached);
+        EXPECT_TRUE(m_Manager.Start("branch"));
+        m_Bus.Emit(AreaEntered{ "village" });
+        auto const* instance = m_Manager.Find("branch");
+        if (instance->m_Stage == k_NullStageNext) return asge::str::String{}; // Start failed
+        return instance->m_Quest->m_Stages[instance->m_Stage].m_Name;
+    };
+
+    EXPECT_EQ(run(false, false, 1), "plain");
+    EXPECT_EQ(run(true,  false, 9), "mercy"); // Both transitions hold: the first wins
+    EXPECT_EQ(run(true,  true,  1), "angry");
+    EXPECT_EQ(run(false, false, 5), "angry");
+}
+
+TEST_F(QuestManagerTest, LoadQuestSet_UnknownConditionFails)
+{
+    WriteFile("branch.quest", k_BranchQuest);
+    WriteFile("set.xml", k_BranchSet);
+    ExpectError(m_Manager.LoadQuestSet("quests/set.xml"), QuestError::Loader_UnknownCondition);
+}
+
+TEST_F(QuestManagerTest, Transitions_CanDependOnAnotherQuestAndSurviveSave)
+{
+    ASSERT_TRUE(LoadAll({
+        { "first.quest",
+            "<Quest id=\"first\" title=\"First\">\n"
+            "  <Stage id=\"go\" initial=\"true\" next=\"end\">\n"
+            "    <Objective id=\"arrive\" type=\"AreaEntered\" area=\"village\"/>\n"
+            "  </Stage>\n"
+            "  <Stage id=\"end\" final=\"true\"/>\n"
+            "</Quest>\n" },
+        { "second.quest",
+            "<Quest id=\"second\" title=\"Second\">\n"
+            "  <Stage id=\"hunt\" initial=\"true\" next=\"plain\">\n"
+            "    <Objective id=\"kill\" type=\"EnemyKilled\" kind=\"wolf\"/>\n"
+            "    <Transition goto=\"friend\">\n"
+            "      <QuestCompleted quest=\"first\"/>\n"
+            "      <QuestStatus quest=\"first\" is=\"Completed\"/>\n"
+            "    </Transition>\n"
+            "  </Stage>\n"
+            "  <Stage id=\"plain\" final=\"true\"/>\n"
+            "  <Stage id=\"friend\" final=\"true\"/>\n"
+            "</Quest>\n" } }));
+    ASSERT_TRUE(m_Manager.Start("first"));
+    ASSERT_TRUE(m_Manager.Start("second"));
+
+    m_Bus.Emit(AreaEntered{ "village" });
+    m_Bus.Emit(EnemyKilled{ "wolf", 1 });
+    EXPECT_EQ(m_Manager.Find("second")->m_Stage, 2u); // friend
+
+    auto const save = m_Manager.SaveProgress();
+    ASSERT_TRUE(m_Manager.LoadQuestSet("quests/set.xml"));
+    ASSERT_TRUE(m_Manager.LoadProgress(save));
+    EXPECT_EQ(m_Manager.Find("second")->m_Stage, 2u);
+    EXPECT_EQ(m_Manager.Find("second")->m_State, QuestState::Completed);
+}
+
+TEST_F(QuestManagerTest, LoadQuestSet_TwoFlagBlocksFails)
+{
+    WriteFile("set.xml", "<QuestSet>\n  <Flags/>\n  <Flags/>\n</QuestSet>\n");
+    ExpectError(m_Manager.LoadQuestSet("quests/set.xml"), QuestError::Loader_MultipleFlagsetDefined);
 }
 
 // ─── Save / load progress ─────────────────────────────────────────────────────

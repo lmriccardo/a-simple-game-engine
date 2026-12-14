@@ -39,6 +39,9 @@ enum class QuestError
     Loader_InvalidQuestName,             // The quest name is not registered
     Loader_InvalidFlagName,              // Invalid flag name
     Loader_InvalidActionName,            // Invalid action name
+    Loader_UnknownCondition,             // A condition is not registered
+    Loader_InvalidConditionGroup,        // A transition or group is empty, or a Not has several children
+    Loader_FinalStageHasTransitions,     // A final stage has transitions
 
     // -----------------------------------
     // QUEST MANAGER ERRORS
@@ -77,6 +80,9 @@ BEGIN_ASGE_TOSTRING(QuestError)
     ASGE_TOSTRING_CASE(Loader_InvalidQuestName,             "quest name not registered")
     ASGE_TOSTRING_CASE(Loader_InvalidFlagName,              "unregistered flag name")
     ASGE_TOSTRING_CASE(Loader_InvalidActionName,            "unregistered action name")
+    ASGE_TOSTRING_CASE(Loader_UnknownCondition,             "unregistered condition name")
+    ASGE_TOSTRING_CASE(Loader_InvalidConditionGroup,        "wrong number of conditions")
+    ASGE_TOSTRING_CASE(Loader_FinalStageHasTransitions,     "a final stage cannot have transitions")
     
     ASGE_TOSTRING_CASE(Manager_DuplicatedQuestId,           "duplicated quest id")
     ASGE_TOSTRING_CASE(Manager_NoSuchQuest,                 "no such quest id")

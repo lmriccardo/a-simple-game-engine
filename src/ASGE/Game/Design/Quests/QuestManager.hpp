@@ -8,7 +8,6 @@
 
 #include <ASGE/Core/Events/EventBus.hpp>
 #include <ASGE/Core/Filesystem/VirtualFileSystem.hpp>
-#include <ASGE/Core/Meta/RTTI/TypeInfo.hpp>
 #include <ASGE/Core/Formats/XML/XML.hpp>
 
 namespace asge::game::quest
@@ -43,9 +42,28 @@ class QuestManager
     void EnterStage( QuestInstance const& inInstance, StageDef const& inStage );
 
     /**
-     * @brief Moves the instance to its next stage and resets its progress.
+     * @brief True if inCondition currently holds.
      */
-    void AdvanceStage( QuestInstance& ioInstance ) noexcept;
+    bool Holds( ConditionDef const& inCondition, QuestContext const& inContext ) const;
+
+    /**
+     * @brief The stage that follows the instance's completed one.
+     *
+     * The first transition that holds, else the stage's next.
+     */
+    StageId NextStage( QuestInstance const& inInstance );
+
+    /**
+     * @brief Adds one to every objective of the current stage the event matches.
+     *
+     * True if any progressed.
+     */
+    bool CountEvent( QuestInstance& ioInstance, str::String const& inEventName, reflect::ObjectRef inObjRef ) const;
+
+    /**
+     * @brief Moves the instance on from its completed stage and resets its progress.
+     */
+    void AdvanceStage( QuestInstance& ioInstance );
 
     /**
      * @brief Counts an event toward every active quest.

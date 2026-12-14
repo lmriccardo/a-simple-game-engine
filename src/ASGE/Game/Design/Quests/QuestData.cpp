@@ -1,5 +1,35 @@
 #include "QuestData.hpp"
 
+#include <algorithm>
+#include <array>
+
+namespace
+{
+
+using asge::game::quest::QuestState;
+
+constexpr std::array<std::pair<asge::str::StringView, QuestState>, 5> k_StateNames = { {
+    { "Locked",    QuestState::Locked    },
+    { "Available", QuestState::Available },
+    { "Active",    QuestState::Active    },
+    { "Completed", QuestState::Completed },
+    { "Failed",    QuestState::Failed    },
+} };
+
+}
+
+asge::str::StringView asge::game::quest::StateName( QuestState inState ) noexcept
+{
+    return std::ranges::find( k_StateNames, inState, &std::pair<str::StringView, QuestState>::second )->first;
+}
+
+std::optional<asge::game::quest::QuestState> asge::game::quest::StateFromName( str::StringView inName ) noexcept
+{
+    auto it = std::ranges::find( k_StateNames, inName, &std::pair<str::StringView, QuestState>::first );
+    if ( it == k_StateNames.end() ) return std::nullopt;
+    return it->second;
+}
+
 asge::game::quest::FlagId asge::game::quest::FlagStore::Declare(str::StringView inName, bool inDefault)
 {
     if( m_FlagNames.contains( inName ) ) return k_InvalidFlag;

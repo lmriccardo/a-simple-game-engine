@@ -132,6 +132,24 @@ asge::game::quest::QuestEventRegistry::ConnectOnQuestFailed(ActionCallback inCal
     return m_OnQuestFailed.Connect( std::move( inCallback ), std::move( inToken ) );
 }
 
+void asge::game::quest::QuestEventRegistry::RegisterCondition(str::String inName, ConditionCallback inCallback)
+{
+    m_ConditionNames.emplace( std::move(inName), m_Conditions.size() );
+    m_Conditions.emplace_back( std::move( inCallback ) );
+}
+
+asge::game::quest::QuestEventRegistry::ConditionCallback const *
+asge::game::quest::QuestEventRegistry::FindCondition(std::size_t inId) const noexcept
+{
+    return inId < m_Conditions.size() ? &m_Conditions[inId] : nullptr;
+}
+
+std::size_t asge::game::quest::QuestEventRegistry::FindConditionId(str::StringView inName) const noexcept
+{
+    auto it = m_ConditionNames.find( inName );
+    return it == m_ConditionNames.end() ? k_InvalidIndex : it->second;
+}
+
 bool asge::game::quest::QuestEventRegistry::Matches(
     ObjectiveDef const &inObjective, str::String const &inEventName, reflect::ObjectRef inEvent) const
 {

@@ -20,6 +20,13 @@ inline constexpr asge::str::StringView k_QuestSetNode    = "QuestSet";
 inline constexpr asge::str::StringView k_OnEnterNode     = "OnEnter";
 inline constexpr asge::str::StringView k_SetFlagNode     = "SetFlag";
 inline constexpr asge::str::StringView k_ActionNode      = "Action";
+inline constexpr asge::str::StringView k_ConditionNode   = "Condition";
+inline constexpr asge::str::StringView k_TransitionNode     = "Transition";
+inline constexpr asge::str::StringView k_NotNode            = "Not";
+inline constexpr asge::str::StringView k_AllOfNode          = "AllOf";
+inline constexpr asge::str::StringView k_AnyOfNode          = "AnyOf";
+inline constexpr asge::str::StringView k_QuestCompletedNode = "QuestCompleted";
+inline constexpr asge::str::StringView k_QuestStatusNode    = "QuestStatus";
 
 inline constexpr asge::str::StringView k_AttributeId       = "id";
 inline constexpr asge::str::StringView k_AttributeTitle    = "title";
@@ -31,10 +38,10 @@ inline constexpr asge::str::StringView k_AttributeFinal    = "final";
 inline constexpr asge::str::StringView k_AttributeInitial  = "initial";
 inline constexpr asge::str::StringView k_AttributeName     = "name";
 inline constexpr asge::str::StringView k_AttributeValue    = "value";
-
-inline constexpr std::array<asge::str::StringView, 1> k_KnownQuestChildren = { k_StageNode };
-inline constexpr std::array<asge::str::StringView, 2> k_KnownQuestSetChildren = { k_QuestRootNode, k_FlagSetNode };
-inline constexpr std::array<asge::str::StringView, 2> k_KnownOnEnterChildre = { k_SetFlagNode, k_ActionNode };
+inline constexpr asge::str::StringView k_AttributePath     = "path";
+inline constexpr asge::str::StringView k_AttributeGoto     = "goto";
+inline constexpr asge::str::StringView k_AttributeQuest    = "quest";
+inline constexpr asge::str::StringView k_AttributeIs       = "is";
 
 // Objective attributes that are not filters
 inline constexpr std::array<asge::str::StringView, 4> k_ObjectiveReserved = {
@@ -206,123 +213,289 @@ asge::BoolResult LoadObjective(
     return asge::BoolResult::Ok();
 }
 
-// ─── Stage loading and validation ────────────────────────────────────────────
+// ─── Small helpers ───────────────────────────────────────────────────────────
 
 using namespace asge::game::quest;
 using asge::formats::xml::XMLNode;
+using asge::str::String;
+using asge::str::StringView;
 
-asge::BoolResult LoadStageOnEnter( 
-    XMLNode const& inNode, StageDef& inStage, QuestSet const& inQuestSet, 
-    QuestEventRegistry const& inRegistry )
+/**
+ * @brief What conditions, OnEnter steps and transitions are resolved against.
+ */
+struct StageScope
 {
-    for ( auto const& child : inNode )
+    QuestSet const&             m_Set;        // Flags and quest names
+    QuestEventRegistry const&   m_Registry;   // Events, actions and conditions
+    std::vector<String> const&  m_StageNames; // Stage ids of the quest, by index
+};
+
+/**
+ * @brief The value of an attribute that must be present.
+ */
+asge::Result<StringView> Require( XMLNode const& inNode, StringView inName )
+{
+    if ( auto const* attr = inNode.Find( inName ) ) return asge::Result<StringView>::Ok( attr->Value() );
+
+    return asge::Result<StringView>::Err(
+        make_error_code( Loader_RequiredAttributeNotFound ), inNode.Name() + "." + String( inName ) );
+}
+
+asge::BoolResult InvalidChild( XMLNode const& inParent, XMLNode const& inChild )
+{
+    return Fail( Loader_InvalidChildName, "parent is " + inParent.Name() + " child " + inChild.Name() );
+}
+
+// ─── Conditions ──────────────────────────────────────────────────────────────
+
+asge::BoolResult LoadCondition( XMLNode const& inNode, ConditionDef& outCondition, StageScope const& inScope );
+
+/**
+ * @brief Loads every child of inNode as a condition; there must be at least one.
+ */
+asge::BoolResult LoadConditions(
+    XMLNode const& inNode, std::vector<ConditionDef>& outConditions, StageScope const& inScope )
+{
+    for ( XMLNode const& child : inNode )
     {
-        asge::str::StringView childName = child.Name();
+        ConditionDef condition;
+        if ( auto r = LoadCondition( child, condition, inScope ); !r ) return r;
+        outConditions.push_back( std::move( condition ) );
+    }
 
-        if ( !std::ranges::contains( k_KnownOnEnterChildre, childName ) )
-            return Fail( Loader_InvalidChildName, "parent is " + inNode.Name() + " child " + child.Name() );
+    if ( outConditions.empty() ) return Fail( Loader_InvalidConditionGroup, inNode.Name() + " is empty" );
+    return asge::BoolResult::Ok();
+}
 
-        if ( childName == k_SetFlagNode )
-        {
-            FlagChange change;
+asge::BoolResult LoadNot( XMLNode const& inNode, ConditionDef& outCondition, StageScope const& inScope )
+{
+    std::vector<ConditionDef> inner;
+    if ( auto r = LoadConditions( inNode, inner, inScope ); !r ) return r;
+    if ( inner.size() != 1 ) return Fail( Loader_InvalidConditionGroup, "Not takes one condition" );
 
-            if ( auto r = LoadXMLAttributes( child, change,
-                MakeField( k_AttributeName,  &FlagChange::m_Name,  k_AsString ),
-                MakeField( k_AttributeValue, &FlagChange::m_Value, k_AsBool, true)
-            ); !r ) return r;
+    outCondition = std::move( inner.front() );
+    outCondition.m_Negated = !outCondition.m_Negated;
+    return asge::BoolResult::Ok();
+}
 
-            change.m_Id = inQuestSet.m_Flags.Find( change.m_Name );
-            if ( change.m_Id == k_InvalidFlag )
-                return Fail( Loader_InvalidFlagName, change.m_Name );
+asge::BoolResult LoadGroup(
+    XMLNode const& inNode, GroupType inType, ConditionDef& outCondition, StageScope const& inScope )
+{
+    ConditionGroupDef group{ .m_Type = inType };
+    if ( auto r = LoadConditions( inNode, group.m_Children, inScope ); !r ) return r;
 
-            inStage.m_OnEnter.emplace_back( std::move( change ) );
-            continue;
-        }
-        
-        if ( childName == k_ActionNode )
-        {
-            auto nResult = child[k_AttributeName];
-            if ( !nResult ) return Fail( nResult.Error() );
+    outCondition.m_Condition = std::move( group );
+    return asge::BoolResult::Ok();
+}
 
-            asge::str::StringView actionName = nResult.Value().get().Value();
-            Action action { .m_Action = inRegistry.FindActionId( actionName ) };
-            if ( action.m_Action == k_InvalidIndex )
-                return Fail( Loader_InvalidActionName, asge::str::String(actionName) );
-            
-            inStage.m_OnEnter.emplace_back( std::move(action) );
-            continue;
-        }
+asge::BoolResult LoadFlagCondition( XMLNode const& inNode, ConditionDef& outCondition, StageScope const& inScope )
+{
+    auto const name = Require( inNode, k_AttributeName );
+    if ( !name ) return Fail( name.Error() );
+
+    FlagSetDef flag{ .m_Flag = inScope.m_Set.m_Flags.Find( name.Value() ) };
+    if ( flag.m_Flag == k_InvalidFlag ) return Fail( Loader_InvalidFlagName, String( name.Value() ) );
+
+    if ( auto r = LoadXMLAttributes( inNode, flag,
+        MakeField( k_AttributeValue, &FlagSetDef::m_Value, k_AsBool, false, true )
+    ); !r ) return r;
+
+    outCondition.m_Condition = flag;
+    return asge::BoolResult::Ok();
+}
+
+/**
+ * @brief Loads QuestCompleted, or QuestStatus, which also names the status.
+ */
+asge::BoolResult LoadQuestCondition( XMLNode const& inNode, ConditionDef& outCondition, StageScope const& inScope )
+{
+    auto const quest = Require( inNode, k_AttributeQuest );
+    if ( !quest ) return Fail( quest.Error() );
+
+    auto const it = inScope.m_Set.m_QuestLookup.find( quest.Value() );
+    if ( it == inScope.m_Set.m_QuestLookup.end() )
+        return Fail( Loader_InvalidQuestName, String( quest.Value() ) );
+
+    QuestStatusDef status{ .m_QuestIndex = it->second };
+
+    if ( StringView( inNode.Name() ) == k_QuestStatusNode )
+    {
+        auto const is = Require( inNode, k_AttributeIs );
+        if ( !is ) return Fail( is.Error() );
+
+        auto const state = StateFromName( is.Value() );
+        if ( !state ) return Fail( Loader_InvalidAttributeValue, "is=\"" + String( is.Value() ) + "\"" );
+        status.m_Status = *state;
+    }
+
+    outCondition.m_Condition = status;
+    return asge::BoolResult::Ok();
+}
+
+asge::BoolResult LoadGameCondition( XMLNode const& inNode, ConditionDef& outCondition, StageScope const& inScope )
+{
+    auto const name = Require( inNode, k_AttributeName );
+    if ( !name ) return Fail( name.Error() );
+
+    GameConditionDef condition{ .m_Condition = inScope.m_Registry.FindConditionId( name.Value() ) };
+    if ( condition.m_Condition == k_InvalidIndex )
+        return Fail( Loader_UnknownCondition, String( name.Value() ) );
+
+    // Every other attribute is an argument of the callback
+    for ( auto const& [ key, attr ] : inNode.Attributes() )
+    {
+        if ( StringView( key ) != k_AttributeName )
+            condition.m_Args.emplace_back( key, String( attr.Value() ) );
+    }
+
+    outCondition.m_Condition = std::move( condition );
+    return asge::BoolResult::Ok();
+}
+
+asge::BoolResult LoadCondition( XMLNode const& inNode, ConditionDef& outCondition, StageScope const& inScope )
+{
+    StringView const name = inNode.Name();
+
+    if ( name == k_NotNode )        return LoadNot( inNode, outCondition, inScope );
+    if ( name == k_AllOfNode )      return LoadGroup( inNode, GroupType::All, outCondition, inScope );
+    if ( name == k_AnyOfNode )      return LoadGroup( inNode, GroupType::Any, outCondition, inScope );
+    if ( name == k_FlagNode )       return LoadFlagCondition( inNode, outCondition, inScope );
+    if ( name == k_ConditionNode )  return LoadGameCondition( inNode, outCondition, inScope );
+    if ( name == k_QuestCompletedNode || name == k_QuestStatusNode )
+        return LoadQuestCondition( inNode, outCondition, inScope );
+
+    return Fail( Loader_InvalidChildName, "unknown condition " + inNode.Name() );
+}
+
+// ─── OnEnter ─────────────────────────────────────────────────────────────────
+
+asge::BoolResult LoadSetFlag( XMLNode const& inNode, StageDef& ioStage, StageScope const& inScope )
+{
+    FlagChange change;
+    if ( auto r = LoadXMLAttributes( inNode, change,
+        MakeField( k_AttributeName,  &FlagChange::m_Name,  k_AsString ),
+        MakeField( k_AttributeValue, &FlagChange::m_Value, k_AsBool )
+    ); !r ) return r;
+
+    change.m_Id = inScope.m_Set.m_Flags.Find( change.m_Name );
+    if ( change.m_Id == k_InvalidFlag ) return Fail( Loader_InvalidFlagName, change.m_Name );
+
+    ioStage.m_OnEnter.emplace_back( std::move( change ) );
+    return asge::BoolResult::Ok();
+}
+
+asge::BoolResult LoadAction( XMLNode const& inNode, StageDef& ioStage, StageScope const& inScope )
+{
+    auto const name = Require( inNode, k_AttributeName );
+    if ( !name ) return Fail( name.Error() );
+
+    Action const action{ .m_Action = inScope.m_Registry.FindActionId( name.Value() ) };
+    if ( action.m_Action == k_InvalidIndex ) return Fail( Loader_InvalidActionName, String( name.Value() ) );
+
+    ioStage.m_OnEnter.emplace_back( action );
+    return asge::BoolResult::Ok();
+}
+
+asge::BoolResult LoadOnEnter( XMLNode const& inNode, StageDef& ioStage, StageScope const& inScope )
+{
+    for ( XMLNode const& child : inNode )
+    {
+        StringView const name = child.Name();
+
+        auto result = name == k_SetFlagNode ? LoadSetFlag( child, ioStage, inScope )
+                    : name == k_ActionNode  ? LoadAction( child, ioStage, inScope )
+                                            : InvalidChild( inNode, child );
+        if ( !result ) return result;
     }
 
     return asge::BoolResult::Ok();
 }
 
+// ─── Stages ──────────────────────────────────────────────────────────────────
+
+/**
+ * @brief Turns the stage id inName into its index; inFrom is the referring stage.
+ */
+asge::BoolResult ResolveStage(
+    StageScope const& inScope, StringView inName, String const& inFrom, StageId& outId )
+{
+    auto it = std::ranges::find( inScope.m_StageNames, inName );
+    if ( it == inScope.m_StageNames.end() )
+        return Fail( Loader_UnknownStage, inFrom + " -> " + String( inName ) );
+
+    outId = static_cast<StageId>( it - inScope.m_StageNames.begin() );
+    return asge::BoolResult::Ok();
+}
+
+asge::BoolResult LoadTransition( XMLNode const& inNode, StageDef& ioStage, StageScope const& inScope )
+{
+    auto const target = Require( inNode, k_AttributeGoto );
+    if ( !target ) return Fail( target.Error() );
+
+    TransitionDef transition;
+    if ( auto r = ResolveStage( inScope, target.Value(), ioStage.m_Name, transition.m_Target ); !r ) return r;
+    if ( auto r = LoadConditions( inNode, transition.m_Conditions, inScope ); !r ) return r;
+
+    ioStage.m_Transitions.push_back( std::move( transition ) );
+    return asge::BoolResult::Ok();
+}
+
+asge::BoolResult LoadStageChild( XMLNode const& inStage, XMLNode const& inChild,
+                                 StageDef& ioStage, StageScope const& inScope )
+{
+    StringView const name = inChild.Name();
+
+    if ( name == k_OnEnterNode )    return LoadOnEnter( inChild, ioStage, inScope );
+    if ( name == k_TransitionNode ) return LoadTransition( inChild, ioStage, inScope );
+
+    if ( name == k_DescriptionNode )
+    {
+        ioStage.m_Description = inChild.Text();
+        return asge::BoolResult::Ok();
+    }
+
+    if ( name == k_ObjectiveNode )
+    {
+        ObjectiveDef objective;
+        if ( auto r = LoadObjective( inChild, objective, inScope.m_Registry ); !r ) return r;
+        ioStage.m_Objectives.push_back( std::move( objective ) );
+        return asge::BoolResult::Ok();
+    }
+
+    return InvalidChild( inStage, inChild );
+}
+
 /**
  * @brief Loads a stage and appends it to outQuest.
  */
-asge::BoolResult LoadStage( XMLNode const&              inNode, 
-                            QuestDef&                   outQuest, 
-                            QuestSet const&             inQuestSet, 
-                            QuestLoaderContext const&   inCtx
-) {
+asge::BoolResult LoadStage( XMLNode const& inNode, QuestDef& outQuest, StageScope const& inScope )
+{
     StageDef stage;
 
-    if ( auto result = LoadXMLAttributes( inNode, stage,
+    if ( auto r = LoadXMLAttributes( inNode, stage,
         MakeField( k_AttributeId,      &StageDef::m_Name,    k_AsString ),
         MakeField( k_AttributeInitial, &StageDef::m_Initial, k_AsBool, false ),
         MakeField( k_AttributeFinal,   &StageDef::m_Final,   k_AsBool, false )
-    ); !result ) return result;
+    ); !r ) return r;
 
     if ( std::ranges::contains( outQuest.m_Stages, stage.m_Name, &StageDef::m_Name ) )
         return Fail( Loader_DuplicateId, stage.m_Name );
 
+    if ( auto const* next = inNode.Find( k_AttributeNext ) )
+    {
+        if ( auto r = ResolveStage( inScope, next->Value(), stage.m_Name, stage.m_Next ); !r ) return r;
+    }
+
     for ( XMLNode const& child : inNode )
     {
-        asge::str::StringView childName = child.Name();
-
-        if ( childName == k_DescriptionNode ) stage.m_Description = child.Text();
-        else if ( childName == k_ObjectiveNode )
-        {
-            ObjectiveDef objective;
-            if ( auto r = LoadObjective( child, objective, inCtx.m_Registry ); !r ) return r;
-            stage.m_Objectives.push_back( std::move( objective ) );
-        }
-        else if ( childName == k_OnEnterNode )
-        {
-            if ( auto r = LoadStageOnEnter( child, stage, inQuestSet, inCtx.m_Registry ); !r )
-                return r;
-        }
-        else
-        {
-            return Fail( Loader_InvalidChildName, "parent is " + inNode.Name() + " child " + child.Name() );
-        }
+        if ( auto r = LoadStageChild( inNode, child, stage, inScope ); !r ) return r;
     }
 
     outQuest.m_Stages.push_back( std::move( stage ) );
     return asge::BoolResult::Ok();
 }
 
-/**
- * @brief Resolves every stage's next id to its index.
- */
-asge::BoolResult ResolveNextStages( XMLNode const& inRoot, QuestDef& ioQuest )
-{
-    auto& stages = ioQuest.m_Stages;
-
-    for ( std::size_t i = 0; i < stages.size(); ++i )
-    {
-        auto const* next = inRoot.Child( i ).Value().get().Find( k_AttributeNext );
-        if ( !next ) continue;
-
-        auto it = std::ranges::find( stages, next->Value(), &StageDef::m_Name );
-        if ( it == stages.end() )
-            return Fail( Loader_UnknownStage, stages[i].m_Name + " -> " + asge::str::String( next->Value() ) );
-
-        stages[i].m_Next = static_cast<std::uint32_t>( it - stages.begin() );
-    }
-
-    return asge::BoolResult::Ok();
-}
+// ─── Whole quest checks ──────────────────────────────────────────────────────
 
 /**
  * @brief Fails with Loader_DuplicateId if two objectives of the quest share an id.
@@ -369,6 +542,7 @@ asge::BoolResult CheckStageShape( StageDef const& inStage )
         if ( inStage.m_Initial )                return Fail( Loader_InitialStageIsFinal,     inStage.m_Name );
         if ( hasNext )                          return Fail( Loader_FinalStageHasNext,       inStage.m_Name );
         if ( !inStage.m_Objectives.empty() )    return Fail( Loader_FinalStageHasObjectives, inStage.m_Name );
+        if ( !inStage.m_Transitions.empty() )   return Fail( Loader_FinalStageHasTransitions, inStage.m_Name );
 
         return asge::BoolResult::Ok();
     }
@@ -383,44 +557,132 @@ asge::BoolResult CheckStageShape( StageDef const& inStage )
 }
 
 /**
- * @brief Fails if following next from the initial stage loops.
+ * @brief Fails if inStage can be reached again from itself.
  *
- * Expects CheckStageCounts and CheckStageShape to have passed.
+ * ioMarks holds, per stage: 0 unvisited, 1 on the current path, 2 done.
  */
-asge::BoolResult CheckNoCycle( QuestDef const& inQuest )
+asge::BoolResult CheckNoCycleFrom( QuestDef const& inQuest, StageId inStage, std::vector<std::uint8_t>& ioMarks )
 {
-    auto const& stages = inQuest.m_Stages;
-    std::vector<bool> visited( stages.size(), false );
+    StageDef const& stage = inQuest.m_Stages[inStage];
+    if ( ioMarks[inStage] == 1 ) return Fail( Loader_StageCycle, stage.m_Name );
+    if ( ioMarks[inStage] == 2 ) return asge::BoolResult::Ok();
 
-    auto current = static_cast<std::size_t>(
-        std::ranges::find_if( stages, &StageDef::m_Initial ) - stages.begin() );
+    ioMarks[inStage] = 1;
 
-    while ( !stages[current].m_Final )
+    for ( TransitionDef const& transition : stage.m_Transitions )
     {
-        if ( visited[current] ) return Fail( Loader_StageCycle, stages[current].m_Name );
+        if ( auto r = CheckNoCycleFrom( inQuest, transition.m_Target, ioMarks ); !r ) return r;
+    }
 
-        visited[current] = true;
-        current = stages[current].m_Next;
+    if ( !stage.m_Final )
+    {
+        if ( auto r = CheckNoCycleFrom( inQuest, stage.m_Next, ioMarks ); !r ) return r;
+    }
+
+    ioMarks[inStage] = 2;
+    return asge::BoolResult::Ok();
+}
+
+/**
+ * @brief Runs every check that needs the whole quest, stopping at the first failure.
+ */
+asge::BoolResult ValidateQuest( QuestDef const& inQuest )
+{
+    if ( auto r = CheckUniqueObjectiveIds( inQuest ); !r ) return r;
+    if ( auto r = CheckStageCounts( inQuest );        !r ) return r;
+
+    for ( StageDef const& stage : inQuest.m_Stages )
+    {
+        if ( auto r = CheckStageShape( stage ); !r ) return r;
+    }
+
+    std::vector<std::uint8_t> marks( inQuest.m_Stages.size(), 0 );
+    return CheckNoCycleFrom( inQuest, inQuest.GetInitialStage(), marks );
+}
+
+// ─── Quest set ───────────────────────────────────────────────────────────────
+
+asge::BoolResult LoadFlags( XMLNode const& inNode, QuestSet& outSet )
+{
+    for ( XMLNode const& child : inNode )
+    {
+        if ( child.Name() != k_FlagNode ) return InvalidChild( inNode, child );
+
+        auto const name = Require( child, k_AttributeName );
+        if ( !name ) return Fail( name.Error() );
+
+        if ( outSet.m_Flags.Declare( name.Value() ) == k_InvalidFlag )
+            return Fail( Loader_DuplicateId, "flag " + String( name.Value() ) );
     }
 
     return asge::BoolResult::Ok();
 }
 
 /**
- * @brief Runs every check that needs the whole quest, in order, stopping at the first failure.
+ * @brief Loads the quest file of one <Quest name path> entry into outQuest.
  */
-asge::BoolResult ValidateQuest( XMLNode const& inRoot, QuestDef& ioQuest )
+asge::BoolResult LoadSetEntry( XMLNode const& inNode, QuestLoaderContext const& inCtx,
+                               QuestSet const& inSet, QuestDef& outQuest )
 {
-    if ( auto r = ResolveNextStages( inRoot, ioQuest ); !r ) return r;
-    if ( auto r = CheckUniqueObjectiveIds( ioQuest );   !r ) return r;
-    if ( auto r = CheckStageCounts( ioQuest );          !r ) return r;
+    auto const name = Require( inNode, k_AttributeName );
+    if ( !name ) return Fail( name.Error() );
 
-    for ( StageDef const& stage : ioQuest.m_Stages )
+    auto const path = Require( inNode, k_AttributePath );
+    if ( !path ) return Fail( path.Error() );
+
+    auto const resolved = inCtx.m_Vfs.Resolve( path.Value() );
+    if ( !resolved ) return Fail( resolved.Error() );
+
+    if ( auto r = QuestLoader( resolved.Value(), inCtx, inSet, outQuest ); !r ) return r;
+
+    // The quest file must declare the name the set gave it
+    if ( outQuest.m_Id != name.Value() ) return Fail( Loader_InvalidQuestName, outQuest.m_Id );
+
+    return asge::BoolResult::Ok();
+}
+
+/**
+ * @brief Reads the flags and quest names, then loads the quest files.
+ *
+ * Every name is registered first, so quests can refer to each other.
+ */
+asge::BoolResult LoadSet( XMLNode const& inRoot, QuestLoaderContext const& inCtx, QuestSet& outSet )
+{
+    bool flagsDefined { false };
+    std::vector<XMLNode const*> entries;
+
+    for ( XMLNode const& child : inRoot )
     {
-        if ( auto r = CheckStageShape( stage ); !r ) return r;
+        if ( child.Name() == k_FlagSetNode )
+        {
+            if ( flagsDefined ) return Fail( Loader_MultipleFlagsetDefined, inRoot.Name() );
+            if ( auto r = LoadFlags( child, outSet ); !r ) return r;
+            flagsDefined = true;
+        }
+        else if ( child.Name() == k_QuestRootNode )
+        {
+            auto const name = Require( child, k_AttributeName );
+            if ( !name ) return Fail( name.Error() );
+
+            if ( !outSet.m_QuestLookup.try_emplace( String( name.Value() ), entries.size() ).second )
+                return Fail( Loader_DuplicateId, "quest " + String( name.Value() ) );
+
+            entries.push_back( &child );
+        }
+        else
+        {
+            return InvalidChild( inRoot, child );
+        }
     }
 
-    return CheckNoCycle( ioQuest );
+    outSet.m_Quests.resize( entries.size() );
+
+    for ( std::size_t i = 0; i < entries.size(); ++i )
+    {
+        if ( auto r = LoadSetEntry( *entries[i], inCtx, outSet, outSet.m_Quests[i] ); !r ) return r;
+    }
+
+    return asge::BoolResult::Ok();
 }
 
 }
@@ -431,148 +693,54 @@ asge::BoolResult asge::game::quest::QuestLoader(
 {
     auto xmlResult = formats::xml::Parse( inPath );
     if ( !xmlResult ) return BoolResult::Err( xmlResult.Error() );
-    formats::xml::XMLNode const& rootNode = xmlResult.Value();
+    XMLNode const& root = xmlResult.Value();
 
-    if ( str::StringView( rootNode.Name() ) != k_QuestRootNode )
+    if ( StringView( root.Name() ) != k_QuestRootNode )
     {
         return Fail( Loader_InvalidXmlNodeName,
-            "expected " + str::String( k_QuestRootNode ) + " got " + rootNode.Name() );
+            "expected " + String( k_QuestRootNode ) + " got " + root.Name() );
     }
 
-    if ( auto r = LoadQuestAttributes( rootNode, outQuest ); !r ) return r;
+    if ( auto r = LoadQuestAttributes( root, outQuest ); !r ) return r;
 
     // Check that the quest name has been registered by the quest set
     if ( inQuestSet.GetQuestByName( outQuest.m_Id ) == nullptr )
         return Fail( Loader_InvalidQuestName, outQuest.m_Id );
 
+    // Stage ids come first, so next and goto can point forward. One per child, so indices match
+    std::vector<String> stageNames;
+    for ( XMLNode const& child : root )
+    {
+        auto const* id = child.Find( k_AttributeId );
+        stageNames.emplace_back( id ? id->Value() : StringView{} );
+    }
+
+    StageScope const scope{ inQuestSet, inCtx.m_Registry, stageNames };
+
     // Unknown quest attributes are ignored
-    for ( auto const& child : rootNode )
+    for ( XMLNode const& child : root )
     {
-        if ( !std::ranges::contains( k_KnownQuestChildren, str::StringView( child.Name() ) ) )
-        {
-            return Fail( Loader_InvalidChildName, "parent is " + rootNode.Name() + " child " + child.Name() );
-        }
-
-        if ( auto r = LoadStage( child, outQuest, inQuestSet, inCtx ); !r ) return r;
+        if ( StringView( child.Name() ) != k_StageNode ) return InvalidChild( root, child );
+        if ( auto r = LoadStage( child, outQuest, scope ); !r ) return r;
     }
 
-    return ValidateQuest( rootNode, outQuest );
-}
-
-namespace
-{
-
-using enum asge::errors::QuestError;
-
-asge::BoolResult LoadFlags( asge::formats::xml::XMLNode const& inNode, asge::game::quest::QuestSet& outSet )
-{
-    for ( auto const& child : inNode )
-    {
-        if ( child.Name() != k_FlagNode )
-            return Fail( Loader_InvalidChildName, "Child " + child.Name() + " invalid for parent Flags" );
-
-        auto aResult = child["name"];
-        if ( !aResult ) return asge::BoolResult::Err( aResult.Error() );
-
-        asge::str::String fName = asge::str::String( aResult.Value().get().Value() );
-        if ( auto r = outSet.m_Flags.Declare( fName ); r == k_InvalidFlag )
-            return Fail( Loader_DuplicateId, "flag " + fName );
-    }
-
-    return asge::BoolResult::Ok();
-}
-
-asge::BoolResult LoadSingleQuest(   asge::formats::xml::XMLNode const&              inNode, 
-                                    asge::game::quest::QuestLoaderContext const&    inCtx,
-                                    asge::game::quest::QuestSet const&              inSet,
-                                    asge::game::quest::QuestDef&                    outQuest )
-{
-    // We need to check that the node has two attributes name and path
-    auto nResult = inNode["name"];
-    auto pResult = inNode["path"];
-
-    if ( ! ( nResult && pResult ) )
-        return static_cast<bool>( nResult ) ? Fail( pResult.Error() ) : Fail( nResult.Error() );
-
-    // Resolve the path of the XML quest file
-    auto pathResolutionResult = inCtx.m_Vfs.Resolve( pResult.Value().get().Value() );
-    if ( !pathResolutionResult ) return Fail( pathResolutionResult.Error() );
-
-    // Load the XML single quest file
-    if ( auto r = asge::game::quest::QuestLoader( pathResolutionResult.Value(), inCtx, inSet, outQuest ); !r )
-        return r;
-
-    // The quest file must declare the name the set gave it
-    if ( outQuest.m_Id != nResult.Value().get().Value() )
-        return Fail( Loader_InvalidQuestName, outQuest.m_Id );
-
-    return asge::BoolResult::Ok();
-}
-
+    return ValidateQuest( outQuest );
 }
 
 asge::Result<QuestSet> asge::game::quest::QuestSetLoader(str::String const &inPath, QuestLoaderContext &inCtx)
 {
-    filesystem::Path xmlPath;
-    if ( auto r = inCtx.m_Vfs.Resolve( inPath ); !r )
-        return Result<QuestSet>::Err( r.Error() );
-    else {
-        xmlPath = r.Value();
-    }
+    auto const resolved = inCtx.m_Vfs.Resolve( inPath );
+    if ( !resolved ) return Result<QuestSet>::Err( resolved.Error() );
 
-    auto xmlResult = formats::xml::Parse( xmlPath );
+    auto const xmlResult = formats::xml::Parse( resolved.Value() );
     if ( !xmlResult ) return Result<QuestSet>::Err( xmlResult.Error() );
-    auto const& xmlRoot = xmlResult.Value();
+    XMLNode const& root = xmlResult.Value();
 
-    // The XML node must be named QuestSet
-    if ( xmlRoot.Name() != k_QuestSetNode )
-        return Result<QuestSet>::Err( make_error_code( Loader_InvalidXmlNodeName ), xmlRoot.Name() );
+    if ( root.Name() != k_QuestSetNode )
+        return Result<QuestSet>::Err( make_error_code( Loader_InvalidXmlNodeName ), root.Name() );
 
-    QuestSet result;
+    QuestSet set;
+    if ( auto r = LoadSet( root, inCtx, set ); !r ) return Result<QuestSet>::Err( r.Error() );
 
-    bool flagDefined{ false };
-    std::vector<formats::xml::XMLNode const*> questNodes{};
-
-    for ( auto const& child : xmlRoot )
-    {
-        if ( !std::ranges::contains( k_KnownQuestSetChildren, str::StringView( child.Name() ) ) )
-        {
-            return Result<QuestSet>::Err( make_error_code(Loader_InvalidChildName), 
-                "parent is " + xmlRoot.Name() + " child " + child.Name() );
-        }
-
-        if ( child.Name() == k_FlagSetNode )
-        {
-            if ( flagDefined ) 
-                return Result<QuestSet>::Err( make_error_code(Loader_MultipleFlagsetDefined) );
-
-            if ( auto r = LoadFlags( child, result ); !r )
-                return Result<QuestSet>::Err( r.Error() );
-        
-            flagDefined = true;
-            continue;
-        }
-
-        if ( child.Name() == k_QuestRootNode )
-        {
-            // We first need to load all quest ids so that they can be used after
-            auto nResult = child["name"];
-            if ( !nResult ) return Result<QuestSet>::Err( nResult.Error() );
-            str::String questName = str::String( nResult.Value().get().Value() );
-            if ( !result.m_QuestLookup.try_emplace( questName, result.m_Quests.size() ).second )
-                return Result<QuestSet>::Err( make_error_code(Loader_DuplicateId), "quest " + questName );
-
-            // The slot LoadSingleQuest fills in place
-            result.m_Quests.emplace_back();
-            questNodes.push_back( &child );
-        }
-    }
-
-    for ( std::size_t ii = 0; ii < questNodes.size(); ++ii )
-    {
-        if ( auto r = LoadSingleQuest( *questNodes[ii], inCtx, result, result.m_Quests[ii] ); !r )
-            return Result<QuestSet>::Err( r.Error() );
-    }
-
-    return Result<QuestSet>::Ok( std::move(result) );
+    return Result<QuestSet>::Ok( std::move( set ) );
 }

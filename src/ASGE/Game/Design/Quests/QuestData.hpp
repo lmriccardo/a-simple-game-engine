@@ -5,6 +5,7 @@
 #include <limits>
 #include <utility>
 #include <variant>
+#include <optional>
 
 #include <ASGE/Core/Strings.hpp>
 
@@ -19,82 +20,23 @@ using ActionId = std::size_t;
 inline constexpr StageId     k_NullStageNext = std::numeric_limits<std::uint32_t>::max();
 inline constexpr FlagId      k_InvalidFlag   = std::numeric_limits<std::uint32_t>::max();
 inline constexpr std::size_t k_InvalidIndex  = std::numeric_limits<std::size_t>::max();
-    
-/**
- * @brief One objective of a stage.
- */
-struct ObjectiveDef
-{
-    using Filters = std::vector<std::pair<str::String, str::String>>;
-
-    str::String   m_Id;      // Objective id, unique within its quest
-    str::String   m_Type;    // Registered event name that advances it
-    Filters       m_Filters; // (field, value) pairs the event must match
-
-    // Optional attributes
-    std::uint32_t m_Count   {1};     // Matches needed to complete
-    bool          m_Optional{false}; // Excluded from stage completion
-};
-
-/**
- * @brief A <SetFlag> step of a stage's OnEnter.
- *
- * The loader resolves m_Name to m_Id.
- */
-struct FlagChange
-{
-    str::String m_Name;                     // The name of the flag
-    FlagId      m_Id     { k_InvalidFlag }; // The id of the flag that will be set
-    bool        m_Value  { true };          // The value put into the flag
-};
-
-/**
- * @brief An <Action> step of a stage's OnEnter: a registered action.
- */
-struct Action { ActionId m_Action { k_InvalidIndex }; }; // Id in the registry
-
-/**
- * @brief One OnEnter step.
- */
-using ActionDef = std::variant<FlagChange, Action>;
-
-/**
- * @brief One stage of a quest.
- */
-struct StageDef
-{
-    str::String                 m_Name;        // Stage name
-    str::String                 m_Description; // Text shown to the player
-    std::vector<ObjectiveDef>   m_Objectives;  // Objectives to complete
-    std::vector<ActionDef>      m_OnEnter;     // What runs when the quest enters this stage
-
-    StageId         m_Next    {k_NullStageNext}; // Index of the next stage in QuestDef::m_Stages
-    bool            m_Final   {false};      // Completing it completes the quest
-    bool            m_Initial {false};      // The stage the quest starts in
-};
 
 /**
  * @brief Where a quest is in its lifecycle.
  */
 enum class QuestState { Locked, Available, Active, Completed, Failed };
 
+enum class GroupType { All, Any };
+
 /**
- * @brief A quest definition.
+ * @brief The name of inState, as written in quest files and saves.
  */
-struct QuestDef
-{
-    str::String           m_Id;     // Unique quest id
-    str::String           m_Title;  // Title shown to the player
-    std::vector<StageDef> m_Stages; // Every stage of the quest
+str::StringView StateName( QuestState inState ) noexcept;
 
-    // Runtime
-    std::size_t m_Instance{0}; // The position of the quest instance
-
-    /**
-     * @brief Index of the initial stage; k_NullStageNext if there is none.
-     */
-    StageId GetInitialStage() const noexcept;
-};
+/**
+ * @brief The state named inName; nullopt for an unknown name.
+ */
+std::optional<QuestState> StateFromName( str::StringView inName ) noexcept;
 
 /**
  * @brief The named boolean world flags of a quest set.
@@ -135,6 +77,121 @@ public:
      * @brief Number of declared flags.
      */
     std::size_t Count() const noexcept;
+};
+
+/**
+ * @brief One objective of a stage.
+ */
+struct ObjectiveDef
+{
+    using Filters = std::vector<std::pair<str::String, str::String>>;
+
+    str::String   m_Id;      // Objective id, unique within its quest
+    str::String   m_Type;    // Registered event name that advances it
+    Filters       m_Filters; // (field, value) pairs the event must match
+
+    // Optional attributes
+    std::uint32_t m_Count   {1};     // Matches needed to complete
+    bool          m_Optional{false}; // Excluded from stage completion
+};
+
+/**
+ * @brief A <SetFlag> step of a stage's OnEnter.
+ *
+ * The loader resolves m_Name to m_Id.
+ */
+struct FlagChange
+{
+    str::String m_Name;                     // The name of the flag
+    FlagId      m_Id     { k_InvalidFlag }; // The id of the flag that will be set
+    bool        m_Value  { true };          // The value put into the flag
+};
+
+/**
+ * @brief An <Action> step of a stage's OnEnter: a registered action.
+ */
+struct Action { ActionId m_Action { k_InvalidIndex }; }; // Id in the registry
+
+/**
+ * @brief One OnEnter step.
+ */
+using ActionDef = std::variant<FlagChange, Action>;
+
+struct QuestStatusDef
+{
+    std::size_t m_QuestIndex { k_InvalidIndex };
+    QuestState  m_Status     { QuestState::Completed };
+};
+
+struct FlagSetDef
+{
+    FlagId m_Flag  { k_InvalidFlag };
+    bool   m_Value { true };
+};
+
+struct GameConditionDef
+{
+    using ConditionArgs = std::vector<std::pair<str::String, str::String>>;
+    std::size_t     m_Condition { k_InvalidIndex };
+    ConditionArgs   m_Args;
+};
+
+struct ConditionDef;
+struct ConditionGroupDef
+{
+    GroupType                 m_Type { GroupType::All };
+    std::vector<ConditionDef> m_Children;
+};
+
+struct ConditionDef
+{
+    using ConditionType = std::variant< QuestStatusDef, 
+                                        FlagSetDef, 
+                                        GameConditionDef, 
+                                        ConditionGroupDef>;
+
+    ConditionType m_Condition;
+    bool          m_Negated     { false };
+};
+
+struct TransitionDef
+{
+    std::vector<ConditionDef> m_Conditions;
+    StageId                   m_Target      { k_NullStageNext };
+};
+
+/**
+ * @brief One stage of a quest.
+ */
+struct StageDef
+{
+    str::String                 m_Name;        // Stage name
+    str::String                 m_Description; // Text shown to the player
+    std::vector<ObjectiveDef>   m_Objectives;  // Objectives to complete
+    std::vector<ActionDef>      m_OnEnter;     // What runs when the quest enters this stage
+    std::vector<TransitionDef>  m_Transitions; // Checked in order before m_Next
+
+    StageId         m_Next    {k_NullStageNext}; // Index of the next stage in QuestDef::m_Stages
+    bool            m_Final   {false};      // Completing it completes the quest
+    bool            m_Initial {false};      // The stage the quest starts in
+};
+
+/**
+ * @brief A quest definition.
+ */
+struct QuestDef
+{
+    str::String           m_Id;     // Unique quest id
+    str::String           m_Title;  // Title shown to the player
+    std::vector<StageDef> m_Stages; // Every stage of the quest
+
+    // Runtime
+    std::size_t m_Instance{0}; // The position of the quest instance
+
+    /**
+     * @brief Index of the initial stage; k_NullStageNext if there is none.
+     */
+    StageId GetInitialStage() const noexcept;
 };
 
 /**

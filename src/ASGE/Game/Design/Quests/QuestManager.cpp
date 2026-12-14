@@ -30,101 +30,113 @@ constexpr StringView k_SaveQuest     = "Quest";
 constexpr StringView k_SaveObjective = "Objective";
 constexpr StringView k_SaveFlag      = "Flag";
 
-constexpr std::array<std::pair<StringView, QuestState>, 5> k_StateNames = { {
-    { "Locked",    QuestState::Locked    },
-    { "Available", QuestState::Available },
-    { "Active",    QuestState::Active    },
-    { "Completed", QuestState::Completed },
-    { "Failed",    QuestState::Failed    },
-} };
-
 /**
- * @brief The save-file name of inState.
+ * @brief Builds a failed BoolResult carrying Manager_InvalidSave and a detail.
  */
-StringView StateName( QuestState inState ) noexcept
+asge::BoolResult InvalidSave( asge::str::String inDetail )
 {
-    return std::ranges::find( k_StateNames, inState, &std::pair<StringView, QuestState>::second )->first;
+    return Fail( Manager_InvalidSave, std::move( inDetail ) );
+}
+
+void WriteFlags( FlagStore const& inFlags, XMLNode& ioRoot )
+{
+    // Attributes cannot fail here or below: names are fixed and unique, values are non-empty
+    for ( FlagId id = 0; id < inFlags.Count(); ++id )
+    {
+        XMLNode& node = ioRoot.AddChild();
+        node.SetName( k_SaveFlag );
+        (void)node.AddAttribute( "name", inFlags.NameOf( id ) );
+        (void)node.AddAttribute( "value", inFlags.Get( id ) ? "true" : "false" );
+    }
+}
+
+void WriteQuest( QuestInstance const& inInstance, XMLNode& ioRoot )
+{
+    XMLNode& node = ioRoot.AddChild();
+    node.SetName( k_SaveQuest );
+    (void)node.AddAttribute( "id", inInstance.m_Quest->m_Id );
+    (void)node.AddAttribute( "state", StateName( inInstance.m_State ) );
+
+    if ( inInstance.m_Stage == k_NullStageNext ) return;
+
+    StageDef const& stage = inInstance.m_Quest->m_Stages[ inInstance.m_Stage ];
+    (void)node.AddAttribute( "stage", stage.m_Name );
+
+    for ( std::size_t i = 0; i < stage.m_Objectives.size(); ++i )
+    {
+        XMLNode& objective = node.AddChild();
+        objective.SetName( k_SaveObjective );
+        (void)objective.AddAttribute( "id", stage.m_Objectives[i].m_Id );
+        (void)objective.AddAttribute( "progress", std::to_string( inInstance.m_Progress[i] ) );
+    }
+}
+
+asge::BoolResult ReadFlag( XMLNode const& inNode, FlagStore& ioFlags )
+{
+    auto const* name  = inNode.Find( "name" );
+    auto const* value = inNode.Find( "value" );
+    if ( !name || !value ) return InvalidSave( "Flag needs name and value" );
+
+    FlagId const id = ioFlags.Find( name->Value() );
+    auto const flag = value->AsBool();
+    if ( id == k_InvalidFlag || !flag ) return InvalidSave( "flag " + asge::str::String( name->Value() ) );
+
+    ioFlags.Set( id, flag.Value() );
+    return asge::BoolResult::Ok();
 }
 
 /**
- * @brief The state saved as inName; nullopt for an unknown name.
+ * @brief Reads the saved counters of inStage's objectives into ioInstance.
  */
-std::optional<QuestState> StateFromName( StringView inName ) noexcept
+asge::BoolResult ReadObjectives( XMLNode const& inNode, StageDef const& inStage, QuestInstance& ioInstance )
 {
-    auto it = std::ranges::find( k_StateNames, inName, &std::pair<StringView, QuestState>::first );
-    if ( it == k_StateNames.end() ) return std::nullopt;
-    return it->second;
+    asge::str::String const& questId = ioInstance.m_Quest->m_Id;
+    auto const& objectives = inStage.m_Objectives;
+
+    for ( XMLNode const& node : inNode )
+    {
+        if ( StringView( node.Name() ) != k_SaveObjective )
+            return InvalidSave( questId + ": unexpected " + node.Name() );
+
+        auto const* id = node.Find( "id" );
+        auto const it = id ? std::ranges::find( objectives, id->Value(), &ObjectiveDef::m_Id ) : objectives.end();
+        if ( it == objectives.end() ) return InvalidSave( questId + ": unknown objective" );
+
+        auto const* attr = node.Find( "progress" );
+        auto const progress = attr ? std::optional( attr->AsUInt() ) : std::nullopt;
+        if ( !progress || !*progress ) return InvalidSave( questId + "." + it->m_Id + ".progress" );
+
+        ioInstance.m_Progress[ it - objectives.begin() ] = std::min( progress->Value(), it->m_Count );
+    }
+
+    return asge::BoolResult::Ok();
 }
 
 /**
- * @brief A quest's runtime state read from a save, applied once the whole save is valid.
+ * @brief Reads one saved quest into a freshly reset instance of it.
  */
-struct SavedQuest
+asge::BoolResult ReadQuest( XMLNode const& inNode, QuestInstance& ioInstance )
 {
-    std::size_t                m_Instance; // Index into QuestManager::m_Instancies
-    QuestState                 m_State;    // Saved state
-    StageId                    m_Stage;    // Saved stage; k_NullStageNext if not started
-    std::vector<std::uint32_t> m_Progress; // Saved counters of that stage
-};
-
-/**
- * @brief Builds a failed result of type R carrying Manager_InvalidSave and a detail.
- */
-template<typename R>
-R InvalidSave( asge::str::String inDetail )
-{
-    return R::Err( make_error_code( Manager_InvalidSave ), std::move( inDetail ) );
-}
-
-/**
- * @brief Reads one saved quest against its definition.
- */
-asge::Result<SavedQuest> ReadSavedQuest( XMLNode const& inNode, QuestDef const& inDef )
-{
-    using RetType = asge::Result<SavedQuest>;
-    asge::str::String const& questId = inDef.m_Id;
+    QuestDef const& def = *ioInstance.m_Quest;
 
     auto const* stateAttr = inNode.Find( "state" );
     auto const  state     = stateAttr ? StateFromName( stateAttr->Value() ) : std::nullopt;
-    if ( !state ) return InvalidSave<RetType>( questId + ".state" );
+    if ( !state ) return InvalidSave( def.m_Id + ".state" );
 
-    SavedQuest saved{ inDef.m_Instance, *state, k_NullStageNext, {} };
-    if ( *state == QuestState::Locked || *state == QuestState::Available ) return RetType::Ok( std::move( saved ) );
+    ioInstance.m_State = *state;
+    if ( *state == QuestState::Locked || *state == QuestState::Available ) return asge::BoolResult::Ok();
 
     auto const* stageAttr = inNode.Find( "stage" );
-    if ( !stageAttr ) return InvalidSave<RetType>( questId + ".stage" );
+    if ( !stageAttr ) return InvalidSave( def.m_Id + ".stage" );
 
-    auto stageIt = std::ranges::find( inDef.m_Stages, stageAttr->Value(), &StageDef::m_Name );
-    if ( stageIt == inDef.m_Stages.end() )
-        return InvalidSave<RetType>( questId + ".stage=\"" + asge::str::String( stageAttr->Value() ) + "\"" );
+    auto const stage = std::ranges::find( def.m_Stages, stageAttr->Value(), &StageDef::m_Name );
+    if ( stage == def.m_Stages.end() )
+        return InvalidSave( def.m_Id + ".stage=\"" + asge::str::String( stageAttr->Value() ) + "\"" );
 
-    auto const& objectives = stageIt->m_Objectives;
-    saved.m_Stage = static_cast<StageId>( stageIt - inDef.m_Stages.begin() );
-    saved.m_Progress.assign( objectives.size(), 0 );
+    ioInstance.m_Stage = static_cast<StageId>( stage - def.m_Stages.begin() );
+    ioInstance.m_Progress.assign( stage->m_Objectives.size(), 0 );
 
-    for ( XMLNode const& objectiveNode : inNode )
-    {
-        if ( StringView( objectiveNode.Name() ) != k_SaveObjective )
-            return InvalidSave<RetType>( questId + ": unexpected " + objectiveNode.Name() );
-
-        auto const* idAttr = objectiveNode.Find( "id" );
-        auto objectiveIt = idAttr
-            ? std::ranges::find( objectives, idAttr->Value(), &ObjectiveDef::m_Id )
-            : objectives.end();
-        if ( objectiveIt == objectives.end() ) return InvalidSave<RetType>( questId + ": unknown objective" );
-
-        asge::str::String const progressDetail = questId + "." + objectiveIt->m_Id + ".progress";
-
-        auto const* progressAttr = objectiveNode.Find( "progress" );
-        if ( !progressAttr ) return InvalidSave<RetType>( progressDetail );
-
-        auto const progress = progressAttr->AsUInt();
-        if ( !progress ) return InvalidSave<RetType>( progressDetail );
-
-        saved.m_Progress[ objectiveIt - objectives.begin() ] = std::min( progress.Value(), objectiveIt->m_Count );
-    }
-
-    return RetType::Ok( std::move( saved ) );
+    return ReadObjectives( inNode, *stage, ioInstance );
 }
 
 }
@@ -166,14 +178,77 @@ void asge::game::quest::QuestManager::EnterStage(
     if ( inStage.m_Final ) m_Registry.m_OnQuestCompleted.Emit( context );
 }
 
-void asge::game::quest::QuestManager::AdvanceStage( QuestInstance& ioInstance ) noexcept
+bool asge::game::quest::QuestManager::Holds(
+    ConditionDef const& inCondition, QuestContext const& inContext ) const
 {
-    auto const& stages = ioInstance.m_Quest->m_Stages;
+    auto const holds = [&]( ConditionDef const& inChild ) { return Holds( inChild, inContext ); };
+    bool result { false };
 
-    ioInstance.m_Stage = stages[ ioInstance.m_Stage ].m_Next;
-    ioInstance.m_Progress.assign( stages[ ioInstance.m_Stage ].m_Objectives.size(), 0 );
+    if ( auto const* status = std::get_if<QuestStatusDef>( &inCondition.m_Condition ) )
+    {
+        result = m_Instancies[ status->m_QuestIndex ].m_State == status->m_Status;
+    }
+    else if ( auto const* flag = std::get_if<FlagSetDef>( &inCondition.m_Condition ) )
+    {
+        result = m_QuestSet.m_Flags.Get( flag->m_Flag ) == flag->m_Value;
+    }
+    else if ( auto const* group = std::get_if<ConditionGroupDef>( &inCondition.m_Condition ) )
+    {
+        result = group->m_Type == GroupType::Any
+            ? std::ranges::any_of( group->m_Children, holds )
+            : std::ranges::all_of( group->m_Children, holds );
+    }
+    else
+    {
+        auto const& condition = std::get<GameConditionDef>( inCondition.m_Condition );
+        auto const* callback  = m_Registry.FindCondition( condition.m_Condition );
+        result = callback && (*callback)( inContext, condition.m_Args );
+    }
 
-    if ( stages[ ioInstance.m_Stage ].m_Final ) ioInstance.m_State = QuestState::Completed;
+    return result != inCondition.m_Negated;
+}
+
+asge::game::quest::StageId asge::game::quest::QuestManager::NextStage( QuestInstance const& inInstance )
+{
+    StageDef const& completed = inInstance.m_Quest->m_Stages[ inInstance.m_Stage ];
+    QuestContext const context{ inInstance, completed, m_QuestSet.m_Flags };
+    auto const holds = [&]( ConditionDef const& inCondition ) { return Holds( inCondition, context ); };
+
+    for ( TransitionDef const& transition : completed.m_Transitions )
+    {
+        if ( std::ranges::all_of( transition.m_Conditions, holds ) ) return transition.m_Target;
+    }
+
+    return completed.m_Next;
+}
+
+void asge::game::quest::QuestManager::AdvanceStage( QuestInstance& ioInstance )
+{
+    ioInstance.m_Stage = NextStage( ioInstance );
+
+    StageDef const& stage = ioInstance.m_Quest->m_Stages[ ioInstance.m_Stage ];
+    ioInstance.m_Progress.assign( stage.m_Objectives.size(), 0 );
+    if ( stage.m_Final ) ioInstance.m_State = QuestState::Completed;
+}
+
+bool asge::game::quest::QuestManager::CountEvent(
+    QuestInstance& ioInstance, str::String const& inEventName, reflect::ObjectRef inObjRef ) const
+{
+    auto const& objectives = ioInstance.m_Quest->m_Stages[ ioInstance.m_Stage ].m_Objectives;
+    bool progressed { false };
+
+    for ( std::size_t i = 0; i < objectives.size(); ++i )
+    {
+        std::uint32_t& progress = ioInstance.m_Progress[i];
+
+        if ( progress >= objectives[i].m_Count ) continue; // Already completed
+        if ( !m_Registry.Matches( objectives[i], inEventName, inObjRef ) ) continue;
+
+        ++progress;
+        progressed = true;
+    }
+
+    return progressed;
 }
 
 void asge::game::quest::QuestManager::HandleQuestEvent(
@@ -188,22 +263,7 @@ void asge::game::quest::QuestManager::HandleQuestEvent(
     {
         if ( instance.m_State != QuestState::Active ) continue;
 
-        // For all objective of the current stage compute check filters
-        StageDef const& qStage = instance.m_Quest->m_Stages[instance.m_Stage];
-        bool progressed { false };
-        for ( std::size_t ii = 0; ii < qStage.m_Objectives.size(); ++ii )
-        {
-            ObjectiveDef const& sObjective = qStage.m_Objectives[ii];
-            std::uint32_t&      progress   = instance.m_Progress[ii];
-
-            if ( progress >= sObjective.m_Count ) continue; // Already completed
-            if ( !m_Registry.Matches( sObjective, inEventName, inObjRef ) ) continue;
-
-            ++progress;
-            progressed = true;
-        }
-
-        if ( progressed && IsStageComplete(instance) )
+        if ( CountEvent( instance, inEventName, inObjRef ) && IsStageComplete( instance ) )
         {
             StageId const from = instance.m_Stage;
             AdvanceStage( instance );
@@ -289,39 +349,8 @@ asge::formats::xml::XMLNode asge::game::quest::QuestManager::SaveProgress() cons
 {
     XMLNode root( k_SaveRoot );
 
-    FlagStore const& flags = m_QuestSet.m_Flags;
-    for ( FlagId id = 0; id < flags.Count(); ++id )
-    {
-        XMLNode& flagNode = root.AddChild();
-        flagNode.SetName( k_SaveFlag );
-        (void)flagNode.AddAttribute( "name", flags.NameOf( id ) );
-        (void)flagNode.AddAttribute( "value", flags.Get( id ) ? "true" : "false" );
-    }
-
-    for ( QuestDef const& def : m_QuestSet.m_Quests )
-    {
-        auto const&          id       = def.m_Id;
-        QuestInstance const& instance = m_Instancies[ def.m_Instance ];
-
-        // Attributes cannot fail here: names are fixed and unique, values are non-empty
-        XMLNode& questNode = root.AddChild();
-        questNode.SetName( k_SaveQuest );
-        (void)questNode.AddAttribute( "id", id );
-        (void)questNode.AddAttribute( "state", StateName( instance.m_State ) );
-
-        if ( instance.m_Stage == k_NullStageNext ) continue;
-
-        StageDef const& stage = def.m_Stages[ instance.m_Stage ];
-        (void)questNode.AddAttribute( "stage", stage.m_Name );
-
-        for ( std::size_t i = 0; i < stage.m_Objectives.size(); ++i )
-        {
-            XMLNode& objectiveNode = questNode.AddChild();
-            objectiveNode.SetName( k_SaveObjective );
-            (void)objectiveNode.AddAttribute( "id", stage.m_Objectives[i].m_Id );
-            (void)objectiveNode.AddAttribute( "progress", std::to_string( instance.m_Progress[i] ) );
-        }
-    }
+    WriteFlags( m_QuestSet.m_Flags, root );
+    for ( QuestInstance const& instance : m_Instancies ) WriteQuest( instance, root );
 
     return root;
 }
@@ -329,68 +358,43 @@ asge::formats::xml::XMLNode asge::game::quest::QuestManager::SaveProgress() cons
 asge::BoolResult asge::game::quest::QuestManager::LoadProgress( formats::xml::XMLNode const& inSave )
 {
     if ( StringView( inSave.Name() ) != k_SaveRoot )
-        return InvalidSave<BoolResult>( "expected " + str::String( k_SaveRoot ) + " got " + inSave.Name() );
+        return InvalidSave( "expected " + str::String( k_SaveRoot ) + " got " + inSave.Name() );
 
-    // Read everything first, so a bad save changes nothing
-    std::vector<SavedQuest> savedQuests;
-    std::vector<std::pair<FlagId, bool>> savedFlags;
+    // Read into reset copies, so a bad save changes nothing
+    FlagStore flags = m_QuestSet.m_Flags;
+    // ponytail: every flag defaults to false; keep the declared defaults if the XML gains them
+    for ( FlagId id = 0; id < flags.Count(); ++id ) flags.Set( id, false );
 
-    for ( XMLNode const& questNode : inSave )
+    std::vector<QuestInstance> instances = m_Instancies;
+    for ( QuestInstance& instance : instances ) instance = { instance.m_Quest };
+
+    std::vector<bool> seen( instances.size(), false );
+
+    for ( XMLNode const& node : inSave )
     {
-        if ( StringView( questNode.Name() ) == k_SaveFlag )
+        if ( StringView( node.Name() ) == k_SaveFlag )
         {
-            auto const* name  = questNode.Find( "name" );
-            auto const* value = questNode.Find( "value" );
-            if ( !name || !value ) return InvalidSave<BoolResult>( "Flag needs name and value" );
-
-            FlagId const id = m_QuestSet.m_Flags.Find( name->Value() );
-            auto const flag = value->AsBool();
-            if ( id == k_InvalidFlag || !flag )
-                return InvalidSave<BoolResult>( "flag " + str::String( name->Value() ) );
-
-            savedFlags.emplace_back( id, flag.Value() );
+            if ( auto r = ReadFlag( node, flags ); !r ) return r;
             continue;
         }
 
-        if ( StringView( questNode.Name() ) != k_SaveQuest )
-            return InvalidSave<BoolResult>( "unexpected " + questNode.Name() );
+        if ( StringView( node.Name() ) != k_SaveQuest ) return InvalidSave( "unexpected " + node.Name() );
 
-        auto const* idAttr = questNode.Find( "id" );
-        if ( !idAttr ) return InvalidSave<BoolResult>( "Quest.id" );
+        auto const* id = node.Find( "id" );
+        if ( !id ) return InvalidSave( "Quest.id" );
 
-        QuestDef const* def = m_QuestSet.GetQuestByName( idAttr->Value() );
-        if ( !def ) return Fail( Manager_NoSuchQuest, str::String( idAttr->Value() ) );
+        QuestDef const* def = m_QuestSet.GetQuestByName( id->Value() );
+        if ( !def ) return Fail( Manager_NoSuchQuest, str::String( id->Value() ) );
 
-        bool const duplicate = std::ranges::contains( savedQuests, def->m_Instance, &SavedQuest::m_Instance );
-        if ( duplicate ) return InvalidSave<BoolResult>( def->m_Id + " saved twice" );
+        if ( seen[ def->m_Instance ] ) return InvalidSave( def->m_Id + " saved twice" );
+        seen[ def->m_Instance ] = true;
 
-        auto saved = ReadSavedQuest( questNode, *def );
-        if ( !saved ) return BoolResult::Err( saved.Error() );
-
-        savedQuests.push_back( std::move( saved ).Value() );
+        if ( auto r = ReadQuest( node, instances[ def->m_Instance ] ); !r ) return r;
     }
 
-    // ponytail: every flag defaults to false; keep the declared defaults if the XML gains them
-    for ( FlagId id = 0; id < m_QuestSet.m_Flags.Count(); ++id )
-        m_QuestSet.m_Flags.Set( id, false );
-    for ( auto const& [ id, value ] : savedFlags )
-        m_QuestSet.m_Flags.Set( id, value );
-
-    // Quests missing from the save start over as Available
-    for ( QuestInstance& instance : m_Instancies )
-    {
-        instance.m_State = QuestState::Available;
-        instance.m_Stage = k_NullStageNext;
-        instance.m_Progress.clear();
-    }
-
-    for ( SavedQuest& saved : savedQuests )
-    {
-        QuestInstance& instance = m_Instancies[ saved.m_Instance ];
-        instance.m_State    = saved.m_State;
-        instance.m_Stage    = saved.m_Stage;
-        instance.m_Progress = std::move( saved.m_Progress );
-    }
+    m_QuestSet.m_Flags = std::move( flags );
+    // Element-wise: a running callback may still refer to an instance
+    std::ranges::move( instances, m_Instancies.begin() );
 
     return BoolResult::Ok();
 }

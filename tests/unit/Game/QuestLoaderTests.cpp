@@ -192,6 +192,64 @@ TEST_F(QuestLoaderTest, Load_QuestNotInTheSetReturnsInvalidQuestName)
     ExpectError(LoadText("<Quest id=\"unlisted\" title=\"U\"/>\n"), QuestError::Loader_InvalidQuestName);
 }
 
+TEST_F(QuestLoaderTest, Load_EmptyTransitionReturnsInvalidConditionGroup)
+{
+    ExpectError(LoadText(
+        "<Quest id=\"q\" title=\"Q\">\n"
+        "  <Stage id=\"a\" initial=\"true\" next=\"b\">\n"
+        "    <Objective id=\"o\" type=\"EnemyKilled\"/>\n"
+        "    <Transition goto=\"b\"/>\n"
+        "  </Stage>\n"
+        "  <Stage id=\"b\" final=\"true\"/>\n"
+        "</Quest>\n"), QuestError::Loader_InvalidConditionGroup);
+}
+
+TEST_F(QuestLoaderTest, Load_TransitionLoopReturnsStageCycle)
+{
+    ExpectError(LoadText(
+        "<Quest id=\"q\" title=\"Q\">\n"
+        "  <Stage id=\"a\" initial=\"true\" next=\"b\">\n"
+        "    <Objective id=\"o\" type=\"EnemyKilled\"/>\n"
+        "    <Transition goto=\"a\">\n<QuestCompleted quest=\"wolves\"/>\n</Transition>\n"
+        "  </Stage>\n"
+        "  <Stage id=\"b\" final=\"true\"/>\n"
+        "</Quest>\n"), QuestError::Loader_StageCycle);
+}
+
+TEST_F(QuestLoaderTest, Load_BadTransitionsAndOnEnterStepsFail)
+{
+    // (what the first stage holds besides its objective, expected error)
+    std::pair<char const*, QuestError> const cases[] = {
+        { "<Transition goto=\"x\">\n<QuestCompleted quest=\"wolves\"/>\n</Transition>", QuestError::Loader_UnknownStage },
+        { "<Transition goto=\"end\">\n<Not>\n<QuestCompleted quest=\"q\"/>\n<QuestCompleted quest=\"wolves\"/>\n</Not>\n</Transition>",
+            QuestError::Loader_InvalidConditionGroup },
+        { "<Transition goto=\"end\">\n<QuestCompleted quest=\"nope\"/>\n</Transition>", QuestError::Loader_InvalidQuestName },
+        { "<Transition goto=\"end\">\n<QuestStatus quest=\"q\" is=\"Done\"/>\n</Transition>",
+            QuestError::Loader_InvalidAttributeValue },
+        { "<Transition goto=\"end\">\n<Flag name=\"nope\"/>\n</Transition>", QuestError::Loader_InvalidFlagName },
+        { "<OnEnter>\n<SetFlag name=\"nope\" value=\"true\"/>\n</OnEnter>", QuestError::Loader_InvalidFlagName },
+        { "<OnEnter>\n<Action name=\"nope\"/>\n</OnEnter>", QuestError::Loader_InvalidActionName },
+        { "<OnEnter>\n<Action/>\n</OnEnter>", QuestError::Loader_RequiredAttributeNotFound },
+    };
+
+    for (auto const& [body, error] : cases)
+    {
+        SCOPED_TRACE(body);
+        ExpectError(LoadObjective("<Objective id=\"o\" type=\"EnemyKilled\"/>\n" + std::string(body)), error);
+    }
+}
+
+TEST_F(QuestLoaderTest, Load_FinalStageWithTransitionsFails)
+{
+    ExpectError(LoadStages(
+        "<Stage id=\"s\" initial=\"true\" next=\"end\">\n"
+        "  <Objective id=\"o\" type=\"EnemyKilled\"/>\n"
+        "</Stage>\n"
+        "<Stage id=\"end\" final=\"true\">\n"
+        "  <Transition goto=\"s\">\n<QuestCompleted quest=\"q\"/>\n</Transition>\n"
+        "</Stage>\n"), QuestError::Loader_FinalStageHasTransitions);
+}
+
 TEST_F(QuestLoaderTest, Load_MissingTitleReturnsRequiredAttributeNotFound)
 {
     ExpectError(LoadText("<Quest id=\"q\"/>\n"), QuestError::Loader_RequiredAttributeNotFound);

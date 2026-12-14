@@ -41,6 +41,7 @@ private:
     using EntryFields = std::vector<reflect::FieldInfo>;
     using EventSignal = events::Signal<str::String const&, reflect::ObjectRef>;
     using ActionCallback = std::function<void( QuestContext const& )>;
+    using ConditionCallback = std::function<bool( QuestContext const&, GameConditionDef::ConditionArgs const& )>;
     using OnEnterSignal = events::Signal<QuestContext const&>;
     using OnEnterConnection = events::Connection<QuestContext const&>;
 
@@ -49,6 +50,8 @@ private:
     std::unordered_map<rtti::TypeId, FilterType>    m_FilterTypes; // Field type -> how filters match it
     std::vector<ActionCallback>                     m_Actions;     // Action name -> callback
     str::StringMapLookup<std::size_t>               m_ActionNames; // Action names -> action id
+    std::vector<ConditionCallback>                  m_Conditions;     // Condition id -> callback
+    str::StringMapLookup<std::size_t>               m_ConditionNames; // Condition names -> condition id
     std::shared_ptr<void>                           m_Alive;       // Lifetime token for the bus subscriptions
 
     OnEnterSignal m_OnQuestEntered;          // A quest started
@@ -178,6 +181,24 @@ public:
      * @brief Id of the action named inName; k_InvalidIndex if unknown.
      */
     ActionId FindActionId( str::StringView inName ) const noexcept;
+
+    /**
+     * @brief Makes inCallback available to quest files as <Condition name>.
+     *
+     * It should only query state. A name that is already registered keeps
+     * its first callback.
+     */
+    void RegisterCondition( str::String inName, ConditionCallback inCallback );
+
+    /**
+     * @brief The callback of condition inId; nullptr for an unknown id.
+     */
+    ConditionCallback const* FindCondition( std::size_t inId ) const noexcept;
+
+    /**
+     * @brief Id of the condition named inName; k_InvalidIndex if unknown.
+     */
+    std::size_t FindConditionId( str::StringView inName ) const noexcept;
 
     /**
      * @brief True if inEvent, emitted as inEventName, satisfies inObjective.
