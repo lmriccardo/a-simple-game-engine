@@ -1,5 +1,66 @@
 # Quest system plan (ASGE)
 
+## Implementation status
+The sections after this one are the original design. Where they disagree with this section, this section describes the code (`src/ASGE/Game/Design/Quests`).
+
+| Phase | State |
+|---|---|
+| 0: event bus | Done |
+| 1: registry, definitions, loader | Done |
+| 2: `QuestManager` state machine | Done, without the reentrancy queue |
+| 3: save / load | Done |
+| 4: vocabulary | Done except `Reward` |
+| 5: editor panel | Not started |
+
+### Differences from the design
+
+**Setup and files**
+| Design | Implemented |
+|---|---|
+| `manager.RegisterEvent<T>` and `manager.RegisterFilterType<F>` | `manager.Registry().Register<T>` and `.RegisterFilterType<F>` |
+| The game loads one file per quest | The game loads one `<QuestSet>` file, which declares the flags and lists each quest file with its name |
+| Fields given as `{ "target", &T::mTarget }` | `reflect::FieldInfo::Make<&T::mTarget>("target")` |
+
+**Matching**
+| Design | Implemented |
+|---|---|
+| A converter turns filter text into the field's type once, at load | A filter type has a match function, run on every event with the filter text, and an optional validator, run at load |
+| `ObjectiveDef` holds the registry entry and converted values | It holds the event name and filter strings |
+| Name-to-id types need a converter each | `NameTable<Id>` with `RegisterNameFilter` covers them |
+| A range / comparison predicate hook | Not for objectives. Conditions cover checks on quest start and branching |
+
+**Conditions**
+| Design | Implemented |
+|---|---|
+| `<MinLevel value="5"/>` | `<Condition name="MinLevel" value="5"/>`, registered with `RegisterCondition` |
+| `<Transition if="flag:spared_pup" goto="x"/>` | `<Transition goto="x">` with condition elements as children |
+| `AnyOf` "could be added later" | `AnyOf`, `AllOf`, `Not`, `QuestCompleted`, `QuestStatus` and `Flag` work in prerequisites and transitions |
+| The manager re-checks locked quests when a quest completes | Prerequisites are checked on demand by `Start` and `CanStart`. A quest that does not meet them stays `Available` |
+| `Locked` not described | A quest is `Locked` only when another quest's `<Excludes>` locked it. `Excludes` is one-way |
+
+**Running**
+| Design | Implemented |
+|---|---|
+| Events from handlers go into a queue | No queue. `OnEnter` and lifecycle hooks run after every quest has seen the event, so a nested event cannot move a quest that has not handled the current one |
+| Actions are `SetFlag` | `SetFlag` and `<Action name>`, registered with `RegisterAction` |
+| Lifecycle notifications not described | `ConnectOnQuest{Entered, StageEntered, StageCompleted, Completed, Failed}` on the registry |
+
+**Not implemented:** `<Reward>` and the `repeatable` attribute. `<Reward>` fails to load as an unknown element; `repeatable` is ignored. Use `<Action>` in the final stage's `OnEnter` for rewards.
+
+**Answered open questions:** signals support disconnect; type ids come from `Core/Meta/RTTI`; the flag store is new (`FlagStore`); the bus is in `Core/Events` and the quest system in `Game/Design/Quests`; a field type needs only a filter type.
+
+## Possible improvements
+In the order worth doing them:
+
+1. **Move the lifecycle signals to `QuestManager`.** The registry never fires them, and they are why the manager is its `friend`.
+2. **One "named callbacks" type** for actions and conditions, which are two copies of the same code.
+3. **Report registration mistakes.** A repeated action or condition name silently keeps the first. A failed `Register` is easy to ignore.
+4. **Validate condition arguments at load**, with an optional validator per condition. A condition that throws while the event bus is emitting ends the program.
+5. **Parse several XML elements on one line** (`Core/Formats/XML`). `<Not><Flag name="x"/></Not>` on one line fails to load today.
+6. **`<Reward>`**, if `<Action>` turns out to be too limited: it needs attributes passed to the callback.
+7. **Flag default values** in `<Flags>`. Loading a save resets every missing flag to `false`, so it must then use the declared default.
+8. **Matching performance**, only after profiling (see the section below).
+
 ## What a quest is
 - A **quest** is one task the player can take on (e.g. "Wolves of the Forest"). It is not a level: a level can contain many quests, and a quest can span levels.
 - A quest is made of **stages** (steps, played in order). A stage has **objectives** (things to do). When all non-optional objectives of a stage are done, the quest moves to the next stage. A stage marked final completes the quest.
@@ -141,7 +202,7 @@ Owners: `QuestManager`, `QuestLoader`, data types.
 - Exit: a branching quest test with two different endings.
 
 ### Proposed XML shapes
-These are proposed shapes for Phase 4, not final syntax.
+These were proposed shapes for Phase 4. See [Implementation status](#implementation-status) for the syntax that loads.
 
 **1. Quest chain** ("start this one after that one is done"):
 ```xml
@@ -303,10 +364,3 @@ Today every registered event walks every quest instance; for each objective of a
 1. **Resolve at load time.** The loader stores what matching keeps looking up: the objective's event as a pointer to its registry entry, each filter's `FieldInfo` and filter type as pointers, and number filters already parsed. `OnEvent` passes the entry pointer instead of the name. Matching becomes pointer and typed comparisons: no string compares, hashing or parsing per event. Moderate change, mostly `ObjectiveDef` filters and the loader.
 2. **Event → objective index.** The manager keeps, per event, the (instance, objective) pairs of active quests' current stages, updated in `Start`, `AdvanceStage` and `LoadProgress` (the only places a current stage changes). An event then touches only the objectives listening for it, O(listeners × filters). Worth it with many active quests; the cost is bookkeeping that must stay in sync with every stage change.
 3. **Skip unwanted dispatch.** With the index, the registry can skip `OnEvent` for event types no active objective uses. Small add-on to step 2.
-
-## Open questions
-- Do the existing signals support disconnect? If not, the quest manager stays subscribed and ignores events that no active objective matches.
-- Does the ECS already have a per-type id (component type id) that the bus should reuse for `TypeIndex<T>()`?
-- Is there already a flag / world-state store, or does Phase 4 create it?
-- Where do the bus and the quest manager live (e.g. `Core/Events` for the bus, and the quest manager next to it or in a separate engine-level gameplay module)?
-- What do quest-visible field types need besides `operator==` (nothing, if converters and getters cover them)?
