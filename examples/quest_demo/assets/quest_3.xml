@@ -1,0 +1,12 @@
+<Quest id="the_poachers_deal" title="The Poacher's Deal">
+
+  <Stage id="deliver" next="paid" initial="true">
+    <Description>Sell the pelts to the poacher.</Description>
+    <Objective id="sell_pelts" type="ItemPickedUp" target="wolf_pelt" count="3"/>
+  </Stage>
+
+  <Stage id="paid" final="true">
+    <Description>The poacher pays up.</Description>
+  </Stage>
+
+</Quest>

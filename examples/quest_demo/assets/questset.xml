@@ -1,7 +1,9 @@
 <QuestSet>
     <Flags>
-        <Flag name="flag_1" />
-        <Flag name="flag_2" />
+        <Flag name="spared_pup" />
+        <Flag name="hunter_trusts_you" />
     </Flags>
     <Quest name="wolves_of_the_forest" path="assets/quest_1.xml" />
+    <Quest name="the_hunters_trust" path="assets/quest_2.xml" />
+    <Quest name="the_poachers_deal" path="assets/quest_3.xml" />
 </QuestSet>

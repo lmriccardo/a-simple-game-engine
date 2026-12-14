@@ -1,5 +1,7 @@
 #include <ASGE/ASGE.hpp>
 
+#include <cstdlib>
+
 // ---- ids: small strong types, one per kind of thing -----------------------
 struct EntityTypeId { std::uint32_t mValue = 0; bool operator==( EntityTypeId const& ) const = default; };
 struct AreaId       { std::uint32_t mValue = 0; bool operator==( AreaId const& )       const = default; };
@@ -11,6 +13,7 @@ struct EnemyKilled     { EntityTypeId mTarget; };
 struct AreaEntered     { AreaId       mTarget; };
 struct ItemPickedUp    { ItemId       mTarget; };
 struct DialogueFinished{ DialogueId   mTarget; };
+struct NpcDied         { EntityTypeId mTarget; };
 
 int main()
 {
@@ -25,10 +28,10 @@ int main()
         return 1;
     }
 
-    NameTable<EntityTypeId> entityTypes { { "wolf", { 1 } }, { "bear", { 2 } } };
+    NameTable<EntityTypeId> entityTypes { { "wolf", { 1 } }, { "bear", { 2 } }, { "hunter", { 3 } } };
     NameTable<AreaId>       areas       { { "wolf_den", { 1 } } };
     NameTable<ItemId>       items       { { "wolf_pelt", { 1 } } };
-    NameTable<DialogueId>   dialogues   { { "hunter_report", { 1 } } };
+    NameTable<DialogueId>   dialogues   { { "hunter_report", { 1 } }, { "hunter_verdict", { 2 } } };
 
     EventBus bus;
     QuestManager quests( vfs, bus );
@@ -44,7 +47,16 @@ int main()
     registry.Register<ItemPickedUp>    ( "ItemPickedUp",     {asge::reflect::FieldInfo::Make<&ItemPickedUp::mTarget>("target")} );
     registry.Register<DialogueFinished>( "DialogueFinished", {asge::reflect::FieldInfo::Make<&DialogueFinished::mTarget>("target")} );
 
-    registry.RegisterAction( "give_reward", [&]( QuestContext const& ) { LOG_INFO( "Reward given" ); } );
+    registry.Register<NpcDied>         ( "NpcDied",          {asge::reflect::FieldInfo::Make<&NpcDied::mTarget>("target")} );
+
+    registry.RegisterAction( "give_reward", []( QuestContext const& ) { LOG_INFO( "Reward given" ); } );
+
+    // Conditions answer questions about game state. atoi, not stoi: they must not throw
+    int playerLevel = 3;
+    registry.RegisterCondition( "MinLevel",
+        [&playerLevel]( QuestContext const&, GameConditionDef::ConditionArgs const& inArgs ) {
+            return !inArgs.empty() && playerLevel >= std::atoi( inArgs.front().second.c_str() );
+        } );
 
     registry.ConnectOnQuestStageEntered( []( QuestContext const& inCtx ) {
         LOG_INFO( "[{}] new stage '{}': {}", inCtx.QuestId(), inCtx.StageName(), inCtx.m_StageDef.m_Description );
@@ -55,6 +67,9 @@ int main()
     registry.ConnectOnQuestCompleted( []( QuestContext const& inCtx ) {
         LOG_INFO( "[{}] quest completed", inCtx.QuestId() );
     } );
+    registry.ConnectOnQuestFailed( []( QuestContext const& inCtx ) {
+        LOG_INFO( "[{}] quest failed", inCtx.QuestId() );
+    } );
 
     if ( auto r = quests.LoadQuestSet( "assets/questset.xml" ); !r )
     {
@@ -62,17 +77,47 @@ int main()
         return 1;
     }
 
-    if ( auto r = quests.Start( "wolves_of_the_forest" ); !r )
+    auto const start = [&quests]( asge::str::StringView inId ) {
+        if ( auto r = quests.Start( inId ); !r ) r.LogError();
+    };
+    auto const report = [&quests]( asge::str::StringView inId ) {
+        LOG_INFO( "[{}] state: {}, can start: {}", inId, StateName( quests.Find( inId )->m_State ),
+            quests.CanStart( inId ) ? "yes" : "no" );
+    };
+
+    // 1. The hunter's quest is gated behind the wolves one
+    report( "the_hunters_trust" );
+
+    // Play the first quest through, as gameplay code would
+    start( "wolves_of_the_forest" );
+    bus.Emit( AreaEntered{ { 1 } } );                                 // wolf_den (optional)
+    for ( int i = 0; i < 5; ++i ) bus.Emit( EnemyKilled{ { 1 } } );   // wolf
+    for ( int i = 0; i < 3; ++i ) bus.Emit( ItemPickedUp{ { 1 } } );  // wolf_pelt
+    bus.Emit( DialogueFinished{ { 1 } } );                            // hunter_report
+
+    // 2. Siding with the hunter locks the poacher's quest
+    report( "the_hunters_trust" );
+    report( "the_poachers_deal" );
+    start( "the_hunters_trust" );
+    report( "the_poachers_deal" );
+    bus.Emit( AreaEntered{ { 1 } } );                                 // wolf_den
+
+    // 3. Save, let the hunter die, then load the save
+    auto const save = quests.SaveProgress();
+    bus.Emit( NpcDied{ { 3 } } );                                     // hunter
+    report( "the_hunters_trust" );
+
+    if ( auto r = quests.LoadProgress( save ); !r )
     {
         r.LogError();
         return 1;
     }
+    report( "the_hunters_trust" );
 
-    // Play the quest through, as gameplay code would
-    bus.Emit( AreaEntered{ { 1 } } );                       // wolf_den (optional)
-    for ( int i = 0; i < 5; ++i ) bus.Emit( EnemyKilled{ { 1 } } );   // wolf
-    for ( int i = 0; i < 3; ++i ) bus.Emit( ItemPickedUp{ { 1 } } );  // wolf_pelt
-    bus.Emit( DialogueFinished{ { 1 } } );                  // hunter_report
+    // 4. The choice picks the ending
+    quests.Flags().Set( quests.Flags().Find( "spared_pup" ), true );
+    bus.Emit( DialogueFinished{ { 2 } } );                            // hunter_verdict
+    LOG_INFO( "The hunter trusts you: {}", quests.Flags().GetByName( "hunter_trusts_you" ) ? "yes" : "no" );
 
     return 0;
 }

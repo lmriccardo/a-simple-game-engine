@@ -4,11 +4,6 @@
     <Description>Kill 5 wolves in the forest.</Description>
     <Objective id="kill_wolves" type="EnemyKilled" target="wolf"     count="5"/>
     <Objective id="find_den"    type="AreaEntered" target="wolf_den" count="1" optional="true"/>
-    <OnEnter>
-      <SetFlag name="flag_1" value="true" />
-      <!-- The action needs to be first registered to the registry -->
-      <Action name="give_reward" />
-    </OnEnter>
   </Stage>
 
   <Stage id="report" next="done">
@@ -19,6 +14,10 @@
 
   <Stage id="done" final="true">
     <Description>The hunter thanks you.</Description>
+    <OnEnter>
+      <!-- Actions must be registered before the quest set is loaded -->
+      <Action name="give_reward" />
+    </OnEnter>
   </Stage>
 
 </Quest>
