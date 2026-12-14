@@ -94,8 +94,7 @@ public:
  */
 class XMLNode
 {
-    using XMLAttributeMap = std::unordered_map<str::String, XMLAttribute,
-        TransparentHash, std::equal_to<>>;
+    using XMLAttributeMap = str::StringMapLookup<XMLAttribute>;
 
     str::String             m_Name      {}; // Element name
     XMLAttributeMap         m_Attrs     {}; // Attributes by name

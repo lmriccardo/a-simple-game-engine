@@ -78,8 +78,27 @@ asge::game::quest::QuestEventRegistry::FindFilterType(rtti::TypeId inType) const
     return it == m_FilterTypes.end() ? nullptr : &it->second;
 }
 
+void asge::game::quest::QuestEventRegistry::RegisterAction(str::String inName, ActionCallback inCallback)
+{
+    m_ActionNames.emplace( std::move(inName), m_Actions.size() );
+    m_Actions.emplace_back( std::move( inCallback ) );
+}
+
+asge::game::quest::QuestEventRegistry::ActionCallback const *
+asge::game::quest::QuestEventRegistry::FindAction(str::StringView inName) const noexcept
+{
+    ActionId id = FindActionId( inName );
+    return id == k_InvalidIndex ? nullptr : &m_Actions[id];
+}
+
+asge::game::quest::ActionId asge::game::quest::QuestEventRegistry::FindActionId(str::StringView inName) const noexcept
+{
+    auto it = m_ActionNames.find( inName );
+    return it == m_ActionNames.end() ? k_InvalidIndex : it->second;
+}
+
 bool asge::game::quest::QuestEventRegistry::Matches(
-    ObjectiveDef const& inObjective, str::String const& inEventName, reflect::ObjectRef inEvent ) const
+    ObjectiveDef const &inObjective, str::String const &inEventName, reflect::ObjectRef inEvent) const
 {
     if ( inObjective.m_Type != inEventName ) return false;
 

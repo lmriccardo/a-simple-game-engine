@@ -75,11 +75,11 @@ protected:
 
     static void RegisterEvents(QuestManager& ioManager)
     {
-        ASSERT_TRUE(ioManager.RegisterEvent<EnemyKilled>("EnemyKilled", {
+        ASSERT_TRUE(ioManager.Registry().Register<EnemyKilled>("EnemyKilled", {
             FieldInfo::Make<&EnemyKilled::m_Kind>("kind"),
             FieldInfo::Make<&EnemyKilled::m_Level>("level"),
         }));
-        ASSERT_TRUE(ioManager.RegisterEvent<AreaEntered>("AreaEntered", {
+        ASSERT_TRUE(ioManager.Registry().Register<AreaEntered>("AreaEntered", {
             FieldInfo::Make<&AreaEntered::m_Area>("area"),
         }));
     }
@@ -383,17 +383,17 @@ TEST_F(QuestManagerTest, Events_AdvanceEveryActiveQuestIndependently)
 
 // ─── Custom filter types ──────────────────────────────────────────────────────
 
-TEST_F(QuestManagerTest, RegisterFilterType_CustomTypeMatchesThroughCapturedState)
+TEST_F(QuestManagerTest, Registry_RegisterFilterType_CustomTypeMatchesThroughCapturedState)
 {
     // Simulates an ecs::Registry lookup: entity id -> authored name
     std::unordered_map<int, std::string> names{ { 7, "hunter" }, { 8, "farmer" } };
 
-    m_Manager.RegisterFilterType<Handle>(
+    m_Manager.Registry().RegisterFilterType<Handle>(
         [&names](Handle const& inValue, asge::str::StringView inFilter) {
             auto it = names.find(inValue.m_Id);
             return it != names.end() && it->second == inFilter;
         });
-    ASSERT_TRUE(m_Manager.RegisterEvent<NpcTalkedTo>("NpcTalkedTo", {
+    ASSERT_TRUE(m_Manager.Registry().Register<NpcTalkedTo>("NpcTalkedTo", {
         FieldInfo::Make<&NpcTalkedTo::m_Npc>("npc"),
     }));
 
@@ -413,9 +413,9 @@ TEST_F(QuestManagerTest, RegisterFilterType_CustomTypeMatchesThroughCapturedStat
     EXPECT_EQ(m_Manager.Find("talk")->m_State, QuestState::Completed);
 }
 
-TEST_F(QuestManagerTest, RegisterEvent_FieldWithoutFilterTypeFails)
+TEST_F(QuestManagerTest, Registry_Register_FieldWithoutFilterTypeFails)
 {
-    auto result = m_Manager.RegisterEvent<NpcTalkedTo>("NpcTalkedTo", {
+    auto result = m_Manager.Registry().Register<NpcTalkedTo>("NpcTalkedTo", {
         FieldInfo::Make<&NpcTalkedTo::m_Npc>("npc"),
     });
     ASSERT_FALSE(result);

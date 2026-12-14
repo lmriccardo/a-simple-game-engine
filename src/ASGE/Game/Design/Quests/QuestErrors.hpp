@@ -36,6 +36,9 @@ enum class QuestError
     Loader_StageCycle,                   // Following next from the initial stage loops
     Loader_InvalidFilterValue,           // A filter value is rejected by its field's filter type
     Loader_MultipleFlagsetDefined,       // Two flagset has been defined in the XML
+    Loader_InvalidQuestName,             // The quest name is not registered
+    Loader_InvalidFlagName,              // Invalid flag name
+    Loader_InvalidActionName,            // Invalid action name
 
     // -----------------------------------
     // QUEST MANAGER ERRORS
@@ -51,6 +54,7 @@ BEGIN_ASGE_TOSTRING(QuestError)
     ASGE_TOSTRING_CASE(Registry_FieldOwnerMismatch,         "quest event field does not belong to the event type")
     ASGE_TOSTRING_CASE(Registry_DuplicateFieldName,         "quest event has two fields with the same name")
     ASGE_TOSTRING_CASE(Registry_NoFilterType,               "quest event field type has no registered filter type")
+
     ASGE_TOSTRING_CASE(Loader_InvalidXmlNodeName,           "invalid XML node name")
     ASGE_TOSTRING_CASE(Loader_RequiredAttributeNotFound,    "required attribute not found")
     ASGE_TOSTRING_CASE(Loader_InvalidChildName,             "invalid child name for a node")
@@ -70,6 +74,10 @@ BEGIN_ASGE_TOSTRING(QuestError)
     ASGE_TOSTRING_CASE(Loader_StageCycle,                   "following next from the initial stage loops")
     ASGE_TOSTRING_CASE(Loader_InvalidFilterValue,           "filter value is not valid for its field type")
     ASGE_TOSTRING_CASE(Loader_MultipleFlagsetDefined,       "multiple flagsets in the same file")
+    ASGE_TOSTRING_CASE(Loader_InvalidQuestName,             "quest name not registered")
+    ASGE_TOSTRING_CASE(Loader_InvalidFlagName,              "unregistered flag name")
+    ASGE_TOSTRING_CASE(Loader_InvalidActionName,            "unregistered action name")
+    
     ASGE_TOSTRING_CASE(Manager_DuplicatedQuestId,           "duplicated quest id")
     ASGE_TOSTRING_CASE(Manager_NoSuchQuest,                 "no such quest id")
     ASGE_TOSTRING_CASE(Manager_LockedQuest,                 "this quest is locked")

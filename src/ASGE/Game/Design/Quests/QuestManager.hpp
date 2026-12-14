@@ -17,8 +17,8 @@ namespace asge::game::quest
 /**
  * @brief Loads quest definitions and drives their progress from game events.
  *
- * Setup order: RegisterFilterType for custom field types, RegisterEvent for
- * every quest-visible event, then LoadQuestSet for the quest set file (its
+ * Setup order: through Registry(), RegisterFilterType for custom field types and
+ * Register for every quest-visible event, then LoadQuestSet for the quest set file (its
  * quests are validated against the registered events). A loaded quest is Available until Start
  * makes it Active at its initial stage; from then on every registered event
  * emitted on the bus advances matching objectives, then stages, until the
@@ -30,32 +30,10 @@ class QuestManager
     using VirtualFileSystemRef = filesystem::VirtualFileSystem const&;
     using EventBusRef = events::EventBus &;
 
-    // Do I need Disconnectors? IDK Ill crete them
-    struct IDisconnector 
-    { 
-        virtual ~IDisconnector() = default;
-        virtual void Disconnect() noexcept = 0;
-    };
-
-    template<typename T>
-    struct Disconnector : public IDisconnector
-    {
-        events::Connection<T const&> m_C; // The event's bus connection
-
-        /** @brief Takes ownership of inC. */
-        explicit Disconnector( events::Connection<T const&> inC ) : m_C( std::move( inC ) ) {}
-
-        void Disconnect() noexcept override { m_C.Disconnect(); }
-    };
-
-    using DisconnectorLookup = 
-        std::unordered_map<rtti::TypeId, std::unique_ptr<IDisconnector>>;
-
     QuestEventRegistry          m_Registry;     // Quest-visible events and filter types
     VirtualFileSystemRef        m_Vfs;          // Resolves quest file paths
     QuestSet                    m_QuestSet;     // Loaded flags and quest definitions
     std::vector<QuestInstance>  m_Instancies;   // One instance per loaded quest
-    DisconnectorLookup          m_Disconnector; // Event connections by event type
     std::shared_ptr<void>       m_Alive;        // Lifetime token
 
     /**
@@ -114,37 +92,15 @@ public:
     [[nodiscard]] QuestInstance const* Find( str::StringView inQuestId ) const noexcept;
 
     /**
-     * @brief Makes event fields of type T filterable; forwards to QuestEventRegistry::RegisterFilterType.
+     * @brief The registry of quest-visible events, filter types and actions.
      *
-     * Call it before RegisterEvent for any event with a T field. inMatch may
-     * capture game state (e.g. an ecs::Registry), which must outlive the manager.
+     * Register everything the quests use here before LoadQuestSet. Events
+     * registered on it start advancing quests as soon as they are emitted.
      */
-    template<typename T, typename Match>
-    void RegisterFilterType( Match&& inMatch, std::function<bool( str::StringView )> inValidate = {} )
-    {
-        m_Registry.RegisterFilterType<T>( std::forward<Match>( inMatch ), std::move( inValidate ) );
-    }
+    [[nodiscard]] QuestEventRegistry& Registry() noexcept { return m_Registry; }
 
-    /**
-     * @brief Registers event type Event under inEventName with its quest-visible fields.
-     *
-     * Forwards to QuestEventRegistry::Register and fails with its errors.
-     * From then on every Emit<Event> on the bus is matched against active
-     * quests. Call it before loading quests that use the event.
-     */
-    template<typename Event>
-    [[nodiscard]] BoolResult RegisterEvent( 
-        str::String const& inEventName, 
-        std::initializer_list<reflect::FieldInfo> inEntries
-    ) {
-        if ( auto r = m_Registry.Register<Event>( inEventName, inEntries ); !r )
-            return BoolResult::Err( r.Error() );
-        else {
-            m_Disconnector[ rtti::TypeIdOf<Event>() ] = 
-                std::make_unique<Disconnector<Event>>( std::move(r).Value() );
-            return BoolResult::Ok();
-        }
-    }
+    /** @brief Read-only access to the registry. */
+    [[nodiscard]] QuestEventRegistry const& Registry() const noexcept { return m_Registry; }
 
     /**
      * @brief Makes an Available quest Active at its initial stage, with zeroed progress.

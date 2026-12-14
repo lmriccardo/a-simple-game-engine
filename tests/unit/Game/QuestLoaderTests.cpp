@@ -27,13 +27,34 @@ class QuestLoaderTest : public ::testing::Test
 protected:
     asge::events::EventBus m_Bus;
     QuestEventRegistry     m_Registry{ m_Bus };
+    asge::filesystem::VirtualFileSystem m_Vfs;
+    QuestSet               m_Set; // Stands in for the set that lists the quests being loaded
     std::filesystem::path  m_XmlPath;
+
+    // Lists inId in the quest set, as a <Quest name> entry would
+    void AddToSet(std::string const& inId)
+    {
+        m_Set.m_QuestLookup.emplace(inId, m_Set.m_Quests.size());
+        m_Set.m_Quests.emplace_back();
+    }
+
+    asge::Result<QuestDef> Run(asge::filesystem::Path const& inPath) const
+    {
+        QuestDef quest;
+        if ( auto r = QuestLoader(inPath, QuestLoaderContext{ m_Registry, m_Vfs }, m_Set, quest); !r )
+            return asge::Result<QuestDef>::Err(r.Error());
+
+        return asge::Result<QuestDef>::Ok(std::move(quest));
+    }
 
     void SetUp() override
     {
         auto const uniqueName = "asge_quest_test_"
             + std::to_string(reinterpret_cast<std::uintptr_t>(this)) + ".xml";
         m_XmlPath = std::filesystem::temp_directory_path() / uniqueName;
+
+        AddToSet("q");
+        AddToSet("wolves");
 
         ASSERT_TRUE( m_Registry.Register<EnemyKilled>( "EnemyKilled", {
             FieldInfo::Make<&EnemyKilled::m_Target>( "target" ),
@@ -53,7 +74,7 @@ protected:
             std::ofstream file(m_XmlPath, std::ios::trunc);
             file << inContent;
         }
-        return Loader(m_XmlPath, m_Registry);
+        return Run(m_XmlPath);
     }
 
     // Wraps stage XML in a valid <Quest> root
@@ -129,7 +150,7 @@ TEST_F(QuestLoaderTest, Load_SampleQuestBuildsEveryStageAndObjective)
     StageDef const& done = quest.m_Stages[2];
     EXPECT_TRUE(done.m_Final);
     EXPECT_FALSE(done.m_Initial);
-    EXPECT_EQ(done.m_Next, k_NullNext);
+    EXPECT_EQ(done.m_Next, k_NullStageNext);
     EXPECT_TRUE(done.m_Objectives.empty());
 }
 
@@ -156,7 +177,7 @@ TEST_F(QuestLoaderTest, Load_ObjectiveWithoutFiltersHasNone)
 
 TEST_F(QuestLoaderTest, Load_MissingFileReturnsParserError)
 {
-    auto result = Loader(m_XmlPath, m_Registry);
+    auto result = Run(m_XmlPath);
     ASSERT_FALSE(result);
     EXPECT_EQ(result.Error().s_Code, std::make_error_code(std::errc::no_such_file_or_directory));
 }
@@ -164,6 +185,11 @@ TEST_F(QuestLoaderTest, Load_MissingFileReturnsParserError)
 TEST_F(QuestLoaderTest, Load_WrongRootReturnsInvalidXmlNodeName)
 {
     ExpectError(LoadText("<Dialogue id=\"q\" title=\"Q\"/>\n"), QuestError::Loader_InvalidXmlNodeName);
+}
+
+TEST_F(QuestLoaderTest, Load_QuestNotInTheSetReturnsInvalidQuestName)
+{
+    ExpectError(LoadText("<Quest id=\"unlisted\" title=\"U\"/>\n"), QuestError::Loader_InvalidQuestName);
 }
 
 TEST_F(QuestLoaderTest, Load_MissingTitleReturnsRequiredAttributeNotFound)

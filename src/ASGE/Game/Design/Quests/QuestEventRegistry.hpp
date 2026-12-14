@@ -42,11 +42,14 @@ public:
 private:
     using EntryFields = std::vector<reflect::FieldInfo>;
     using EventSignal = events::Signal<str::String const&, reflect::ObjectRef>;
+    using ActionCallback = std::function<void( QuestContext const& )>;
 
-    asge::events::EventBus&                       m_EventBus;    // The event bus on which registers quest events
-    std::unordered_map<str::String, EntryFields>  m_Entries;     // Event name -> its quest-visible fields
-    std::unordered_map<rtti::TypeId, FilterType>  m_FilterTypes; // Field type -> how filters match it
-    std::shared_ptr<void>                         m_Alive;       // Lifetime token for the bus subscriptions
+    asge::events::EventBus&                         m_EventBus;    // The event bus on which registers quest events
+    std::unordered_map<str::String, EntryFields>    m_Entries;     // Event name -> its quest-visible fields
+    std::unordered_map<rtti::TypeId, FilterType>    m_FilterTypes; // Field type -> how filters match it
+    std::vector<ActionCallback>                     m_Actions;     // Action name -> callback
+    str::StringMapLookup<std::size_t>               m_ActionNames; // Action names -> action id
+    std::shared_ptr<void>                           m_Alive;       // Lifetime token for the bus subscriptions
 
 public:
     EventSignal OnEvent; // Fired for every emitted registered event
@@ -112,6 +115,12 @@ public:
             { return inTable.Contains( inFilter ); }
         );
     }
+
+    void RegisterAction( str::String inName, ActionCallback inCallback );
+
+    ActionCallback const* FindAction( str::StringView inName ) const noexcept;
+
+    ActionId FindActionId( str::StringView inName ) const noexcept;
 
     /**
      * @brief True if inEvent, emitted as inEventName, satisfies inObjective.

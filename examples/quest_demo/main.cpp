@@ -44,6 +44,8 @@ int main()
     registry.Register<ItemPickedUp>    ( "ItemPickedUp",     {asge::reflect::FieldInfo::Make<&ItemPickedUp::mTarget>("target")} );
     registry.Register<DialogueFinished>( "DialogueFinished", {asge::reflect::FieldInfo::Make<&DialogueFinished::mTarget>("target")} );
 
+    registry.RegisterAction( "give_reward", [&]( QuestContext const& ) { LOG_INFO( "Reward given" ); } );
+
     QuestLoaderContext ctx{ .m_Registry = registry, .m_Vfs = vfs };
     auto result = QuestSetLoader( "assets/questset.xml", ctx );
     if ( !result )

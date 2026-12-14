@@ -206,6 +206,74 @@ After the objectives finish, the transitions are checked in order. The first one
 
 **Reading these together:** a prerequisite decides *whether a quest can start*, `OnEnter` and `SetFlag` change the world, `FailIf` ends a quest early, and `Transition` picks the *path* inside a quest. All of them use the same two ingredients: events (what happened) and flags (what's true now).
 
+Here is a full XML example
+
+```xml
+<Quest id="the_hunters_trust" title="The Hunter's Trust"
+       repeatable="false">                                  <!-- later: repeatable / cooldown / hidden -->
+
+  <!-- ===== Phase 4: when can this quest start? Top level = all must hold (AND) ===== -->
+  <Prerequisites>
+    <QuestCompleted quest="wolves_of_the_forest"/>
+
+    <Not>
+      <QuestCompleted quest="the_poachers_deal"/>
+    </Not>
+
+    <!-- OR: at least one of these must hold -->
+    <AnyOf>
+      <Flag name="met_hunter" value="true"/>                <!-- either you already know him... -->
+      <MinLevel value="5"/>                                 <!-- ...or you are strong enough to be noticed -->
+    </AnyOf>
+  </Prerequisites>
+
+  <!-- ===== Phase 4: taking this quest locks the rival one ===== -->
+  <Excludes quest="the_poachers_deal"/>
+
+  <!-- ===== Phase 4: any of these events fails the quest while it is active ===== -->
+  <FailIf>
+    <Event type="NpcDied" target="hunter"/>
+  </FailIf>
+
+  <!-- ===== Stage 1: parallel objectives, one optional (Phase 1) ===== -->
+  <Stage id="track" next="decide">
+    <Description>Track the wolf pack through the forest.</Description>
+    <Objective id="kill_wolves" type="EnemyKilled" target="wolf"      count="5"/>
+    <Objective id="find_pelts"  type="ItemPickedUp" target="wolf_pelt" count="3"/>
+    <Objective id="find_den"    type="AreaEntered" target="wolf_den"  count="1" optional="true"/>
+  </Stage>
+
+  <!-- ===== Stage 2: branching on a choice (Phase 4) ===== -->
+  <Stage id="decide" next="complete">
+    <Description>Tell the hunter what you found.</Description>
+    <Objective id="talk_hunter" type="DialogueFinished" target="hunter_report" count="1"/>
+
+    <Transition goto="mercy_end">
+      <Flag name="spared_pup" value="true"/>
+    </Transition>
+  </Stage>
+
+  <!-- ===== Final stages ===== -->
+  <Stage id="mercy_end" final="true">
+    <Description>The hunter respects your mercy.</Description>
+    <OnEnter>
+      <SetFlag name="hunter_trusts_you" value="true"/>
+      <SetFlag name="wolves_befriended" value="true"/>
+    </OnEnter>
+    <Reward xp="150" item="wolf_pup_companion"/>
+  </Stage>
+
+  <Stage id="complete" final="true">
+    <Description>The hunter thanks you.</Description>
+    <OnEnter>
+      <SetFlag name="hunter_trusts_you" value="true"/>
+    </OnEnter>
+    <Reward xp="100" gold="50" item="hunter_bow"/>
+  </Stage>
+
+</Quest>
+```
+
 ## Phase 5: editor panel
 Owner: the editor, reading the registry.
 - The quest event registry already provides event names and field names; add equivalent registries for conditions and actions, with field kinds that decide the widget (dropdown of valid ids, text, number). The engine provides the registration mechanism; the game fills it in.
