@@ -1,5 +1,4 @@
 #include <ASGE/ASGE.hpp>
-#include <ASGE/Game/Design/Quests/QuestLoader.hpp>
 
 // ---- ids: small strong types, one per kind of thing -----------------------
 struct EntityTypeId { std::uint32_t mValue = 0; bool operator==( EntityTypeId const& ) const = default; };
@@ -32,7 +31,8 @@ int main()
     NameTable<DialogueId>   dialogues   { { "hunter_report", { 1 } } };
 
     EventBus bus;
-    QuestEventRegistry registry(bus);
+    QuestManager quests( vfs, bus );
+    QuestEventRegistry& registry = quests.Registry();
 
     registry.RegisterNameFilter( entityTypes );
     registry.RegisterNameFilter( areas );
@@ -46,13 +46,33 @@ int main()
 
     registry.RegisterAction( "give_reward", [&]( QuestContext const& ) { LOG_INFO( "Reward given" ); } );
 
-    QuestLoaderContext ctx{ .m_Registry = registry, .m_Vfs = vfs };
-    auto result = QuestSetLoader( "assets/questset.xml", ctx );
-    if ( !result )
+    registry.ConnectOnQuestStageEntered( []( QuestContext const& inCtx ) {
+        LOG_INFO( "[{}] new stage '{}': {}", inCtx.QuestId(), inCtx.StageName(), inCtx.m_StageDef.m_Description );
+    } );
+    registry.ConnectOnQuestStageCompleted( []( QuestContext const& inCtx ) {
+        LOG_INFO( "[{}] stage '{}' completed", inCtx.QuestId(), inCtx.StageName() );
+    } );
+    registry.ConnectOnQuestCompleted( []( QuestContext const& inCtx ) {
+        LOG_INFO( "[{}] quest completed", inCtx.QuestId() );
+    } );
+
+    if ( auto r = quests.LoadQuestSet( "assets/questset.xml" ); !r )
     {
-        result.LogError();
+        r.LogError();
         return 1;
     }
+
+    if ( auto r = quests.Start( "wolves_of_the_forest" ); !r )
+    {
+        r.LogError();
+        return 1;
+    }
+
+    // Play the quest through, as gameplay code would
+    bus.Emit( AreaEntered{ { 1 } } );                       // wolf_den (optional)
+    for ( int i = 0; i < 5; ++i ) bus.Emit( EnemyKilled{ { 1 } } );   // wolf
+    for ( int i = 0; i < 3; ++i ) bus.Emit( ItemPickedUp{ { 1 } } );  // wolf_pelt
+    bus.Emit( DialogueFinished{ { 1 } } );                  // hunter_report
 
     return 0;
 }
