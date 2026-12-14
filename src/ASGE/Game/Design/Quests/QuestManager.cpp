@@ -28,6 +28,7 @@ using asge::str::StringView;
 constexpr StringView k_SaveRoot      = "QuestSave";
 constexpr StringView k_SaveQuest     = "Quest";
 constexpr StringView k_SaveObjective = "Objective";
+constexpr StringView k_SaveFlag      = "Flag";
 
 constexpr std::array<std::pair<StringView, QuestState>, 5> k_StateNames = { {
     { "Locked",    QuestState::Locked    },
@@ -76,11 +77,7 @@ R InvalidSave( asge::str::String inDetail )
 }
 
 /**
- * @brief Reads one saved <Quest> element against its definition.
- *
- * A Locked or Available quest has no stage. Any other state needs a stage
- * of inDef, named by id, and each <Objective> must name an objective of that
- * stage; counters are clamped to the objective's count, missing ones are 0.
+ * @brief Reads one saved quest against its definition.
  */
 asge::Result<SavedQuest> ReadSavedQuest( XMLNode const& inNode, QuestDef const& inDef )
 {
@@ -148,6 +145,27 @@ bool asge::game::quest::QuestManager::IsStageComplete(QuestInstance const &inIns
     return true;
 }
 
+void asge::game::quest::QuestManager::EnterStage(
+    QuestInstance const& inInstance, StageDef const& inStage )
+{
+    QuestContext const context{ inInstance, inStage, m_QuestSet.m_Flags };
+
+    for ( ActionDef const& step : inStage.m_OnEnter )
+    {
+        if ( auto const* change = std::get_if<FlagChange>( &step ) )
+        {
+            m_QuestSet.m_Flags.Set( change->m_Id, change->m_Value );
+        }
+        else if ( auto const* callback = m_Registry.FindAction( std::get<Action>( step ).m_Action ) )
+        {
+            (*callback)( context );
+        }
+    }
+
+    m_Registry.m_OnQuestStageEntered.Emit( context );
+    if ( inStage.m_Final ) m_Registry.m_OnQuestCompleted.Emit( context );
+}
+
 void asge::game::quest::QuestManager::AdvanceStage( QuestInstance& ioInstance ) noexcept
 {
     auto const& stages = ioInstance.m_Quest->m_Stages;
@@ -159,8 +177,13 @@ void asge::game::quest::QuestManager::AdvanceStage( QuestInstance& ioInstance ) 
 }
 
 void asge::game::quest::QuestManager::HandleQuestEvent(
-    str::String const &inEventName, reflect::ObjectRef inObjRef) noexcept
+    str::String const &inEventName, reflect::ObjectRef inObjRef)
 {
+    // Run OnEnter and hooks only after the loop: an event emitted by them must
+    // not move a quest that has yet to see this one
+    struct Advance { std::size_t m_Instance; StageId m_From; StageId m_To; };
+    std::vector<Advance> advanced;
+
     for ( QuestInstance& instance : m_Instancies )
     {
         if ( instance.m_State != QuestState::Active ) continue;
@@ -181,7 +204,20 @@ void asge::game::quest::QuestManager::HandleQuestEvent(
         }
 
         if ( progressed && IsStageComplete(instance) )
+        {
+            StageId const from = instance.m_Stage;
             AdvanceStage( instance );
+            advanced.push_back( { instance.m_Quest->m_Instance, from, instance.m_Stage } );
+        }
+    }
+
+    for ( auto const& [ index, from, to ] : advanced )
+    {
+        QuestInstance const& instance = m_Instancies[index];
+        auto const& stages = instance.m_Quest->m_Stages;
+
+        m_Registry.m_OnQuestStageCompleted.Emit( { instance, stages[from], m_QuestSet.m_Flags } );
+        EnterStage( instance, stages[to] );
     }
 }
 
@@ -222,7 +258,7 @@ asge::game::quest::QuestManager::Find( str::StringView inQuestId ) const noexcep
     return &m_Instancies[ def->m_Instance ];
 }
 
-asge::BoolResult asge::game::quest::QuestManager::Start(str::StringView inQuestId) noexcept
+asge::BoolResult asge::game::quest::QuestManager::Start(str::StringView inQuestId)
 {
     QuestDef const* def = m_QuestSet.GetQuestByName( inQuestId );
     if ( !def )
@@ -242,12 +278,25 @@ asge::BoolResult asge::game::quest::QuestManager::Start(str::StringView inQuestI
     std::size_t nObjectives = def->m_Stages[ instance.m_Stage ].m_Objectives.size();
     instance.m_Progress.assign( nObjectives, 0 );
 
+    StageDef const& stage = def->m_Stages[ instance.m_Stage ];
+    m_Registry.m_OnQuestEntered.Emit( { instance, stage, m_QuestSet.m_Flags } );
+    EnterStage( instance, stage );
+
     return BoolResult::Ok();
 }
 
 asge::formats::xml::XMLNode asge::game::quest::QuestManager::SaveProgress() const
 {
     XMLNode root( k_SaveRoot );
+
+    FlagStore const& flags = m_QuestSet.m_Flags;
+    for ( FlagId id = 0; id < flags.Count(); ++id )
+    {
+        XMLNode& flagNode = root.AddChild();
+        flagNode.SetName( k_SaveFlag );
+        (void)flagNode.AddAttribute( "name", flags.NameOf( id ) );
+        (void)flagNode.AddAttribute( "value", flags.Get( id ) ? "true" : "false" );
+    }
 
     for ( QuestDef const& def : m_QuestSet.m_Quests )
     {
@@ -284,9 +333,25 @@ asge::BoolResult asge::game::quest::QuestManager::LoadProgress( formats::xml::XM
 
     // Read everything first, so a bad save changes nothing
     std::vector<SavedQuest> savedQuests;
+    std::vector<std::pair<FlagId, bool>> savedFlags;
 
     for ( XMLNode const& questNode : inSave )
     {
+        if ( StringView( questNode.Name() ) == k_SaveFlag )
+        {
+            auto const* name  = questNode.Find( "name" );
+            auto const* value = questNode.Find( "value" );
+            if ( !name || !value ) return InvalidSave<BoolResult>( "Flag needs name and value" );
+
+            FlagId const id = m_QuestSet.m_Flags.Find( name->Value() );
+            auto const flag = value->AsBool();
+            if ( id == k_InvalidFlag || !flag )
+                return InvalidSave<BoolResult>( "flag " + str::String( name->Value() ) );
+
+            savedFlags.emplace_back( id, flag.Value() );
+            continue;
+        }
+
         if ( StringView( questNode.Name() ) != k_SaveQuest )
             return InvalidSave<BoolResult>( "unexpected " + questNode.Name() );
 
@@ -304,6 +369,12 @@ asge::BoolResult asge::game::quest::QuestManager::LoadProgress( formats::xml::XM
 
         savedQuests.push_back( std::move( saved ).Value() );
     }
+
+    // ponytail: every flag defaults to false; keep the declared defaults if the XML gains them
+    for ( FlagId id = 0; id < m_QuestSet.m_Flags.Count(); ++id )
+        m_QuestSet.m_Flags.Set( id, false );
+    for ( auto const& [ id, value ] : savedFlags )
+        m_QuestSet.m_Flags.Set( id, value );
 
     // Quests missing from the save start over as Available
     for ( QuestInstance& instance : m_Instancies )

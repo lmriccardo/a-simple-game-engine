@@ -55,12 +55,9 @@ asge::BoolResult Fail( asge::errors::_internal::ErrorInfo const& inErrInfo )
 }
 
 /**
- * @brief Converts attribute inXmlAttr with inHandler and stores it in outObj.*inMember.
+ * @brief Converts an XML attribute into outObj.*inMember.
  *
- * inHandler takes the XMLAttribute and returns a Result of the member type.
- * Returns Ok(false) when the attribute is missing (the member is untouched),
- * Ok(true) once stored, and Loader_InvalidAttributeValue when the handler
- * rejects the value.
+ * Ok(false) if the attribute is missing, Ok(true) once stored.
  */
 template<typename Member, typename Handler>
 asge::Result<bool> LoadXmlValueIntoField(
@@ -110,9 +107,6 @@ auto MakeField(
 
 /**
  * @brief Loads one FieldAttribute from inNode into outObj.
- *
- * A missing required attribute fails with Loader_RequiredAttributeNotFound;
- * a missing optional one stores m_Default. Conversion errors are passed through.
  */
 template<typename Member, typename Converter>
 asge::BoolResult LoadXMLAttribute(
@@ -169,12 +163,7 @@ asge::BoolResult LoadQuestAttributes(
 }
 
 /**
- * @brief Loads an <Objective> element into outObjective and checks it against the registry.
- *
- * id and type are required, count (default 1, must not be 0) and optional are
- * not; every other attribute becomes a filter. Fails if type is not a
- * registered event, a filter names a field that event does not expose, or
- * the field's filter type rejects the filter text.
+ * @brief Loads an objective and checks it against the registry.
  */
 asge::BoolResult LoadObjective(
     asge::formats::xml::XMLNode const& inNode, asge::game::quest::ObjectiveDef& outObjective,
@@ -269,11 +258,7 @@ asge::BoolResult LoadStageOnEnter(
 }
 
 /**
- * @brief Loads a <Stage> element and appends it to outQuest.m_Stages.
- *
- * Reads id, initial and final, the <Description> text and every <Objective>.
- * Fails on a duplicate stage id and unknown children. Everything that needs
- * the other stages (next, objective ids, stage rules) is left to ValidateQuest.
+ * @brief Loads a stage and appends it to outQuest.
  */
 asge::BoolResult LoadStage( XMLNode const&              inNode, 
                             QuestDef&                   outQuest, 
@@ -318,10 +303,7 @@ asge::BoolResult LoadStage( XMLNode const&              inNode,
 }
 
 /**
- * @brief Resolves every stage's next id to its index in ioQuest.m_Stages.
- *
- * Stage i was loaded from child i of inRoot, so the raw next id is read back
- * from the XML. Fails with Loader_UnknownStage when no stage has that id.
+ * @brief Resolves every stage's next id to its index.
  */
 asge::BoolResult ResolveNextStages( XMLNode const& inRoot, QuestDef& ioQuest )
 {
@@ -377,10 +359,6 @@ asge::BoolResult CheckStageCounts( QuestDef const& inQuest )
 
 /**
  * @brief Checks the rules a single stage must follow on its own.
- *
- * A final stage ends the quest: it has no next, no objectives and is not
- * initial. Any other stage must lead somewhere (a next) and have at least
- * one non-optional objective, or it would complete as soon as it starts.
  */
 asge::BoolResult CheckStageShape( StageDef const& inStage )
 {
@@ -405,11 +383,9 @@ asge::BoolResult CheckStageShape( StageDef const& inStage )
 }
 
 /**
- * @brief Follows next from the initial stage and fails with Loader_StageCycle on a revisit.
+ * @brief Fails if following next from the initial stage loops.
  *
- * Expects CheckStageCounts and CheckStageShape to have passed: there is one
- * initial stage and every non-final stage has a next, so the walk either
- * reaches a final stage or loops.
+ * Expects CheckStageCounts and CheckStageShape to have passed.
  */
 asge::BoolResult CheckNoCycle( QuestDef const& inQuest )
 {

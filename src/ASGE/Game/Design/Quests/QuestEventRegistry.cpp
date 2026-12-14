@@ -87,14 +87,49 @@ void asge::game::quest::QuestEventRegistry::RegisterAction(str::String inName, A
 asge::game::quest::QuestEventRegistry::ActionCallback const *
 asge::game::quest::QuestEventRegistry::FindAction(str::StringView inName) const noexcept
 {
-    ActionId id = FindActionId( inName );
-    return id == k_InvalidIndex ? nullptr : &m_Actions[id];
+    return FindAction( FindActionId( inName ) );
+}
+
+asge::game::quest::QuestEventRegistry::ActionCallback const *
+asge::game::quest::QuestEventRegistry::FindAction(ActionId inId) const noexcept
+{
+    return inId < m_Actions.size() ? &m_Actions[inId] : nullptr;
 }
 
 asge::game::quest::ActionId asge::game::quest::QuestEventRegistry::FindActionId(str::StringView inName) const noexcept
 {
     auto it = m_ActionNames.find( inName );
     return it == m_ActionNames.end() ? k_InvalidIndex : it->second;
+}
+
+asge::game::quest::QuestEventRegistry::OnEnterConnection
+asge::game::quest::QuestEventRegistry::ConnectOnQuestEntered(ActionCallback inCallback, std::shared_ptr<void> inToken)
+{
+    return m_OnQuestEntered.Connect( std::move( inCallback ), std::move( inToken ) );
+}
+
+asge::game::quest::QuestEventRegistry::OnEnterConnection
+asge::game::quest::QuestEventRegistry::ConnectOnQuestStageEntered(ActionCallback inCallback, std::shared_ptr<void> inToken)
+{
+    return m_OnQuestStageEntered.Connect( std::move( inCallback ), std::move( inToken ) );
+}
+
+asge::game::quest::QuestEventRegistry::OnEnterConnection
+asge::game::quest::QuestEventRegistry::ConnectOnQuestStageCompleted(ActionCallback inCallback, std::shared_ptr<void> inToken)
+{
+    return m_OnQuestStageCompleted.Connect( std::move( inCallback ), std::move( inToken ) );
+}
+
+asge::game::quest::QuestEventRegistry::OnEnterConnection
+asge::game::quest::QuestEventRegistry::ConnectOnQuestCompleted(ActionCallback inCallback, std::shared_ptr<void> inToken)
+{
+    return m_OnQuestCompleted.Connect( std::move( inCallback ), std::move( inToken ) );
+}
+
+asge::game::quest::QuestEventRegistry::OnEnterConnection
+asge::game::quest::QuestEventRegistry::ConnectOnQuestFailed(ActionCallback inCallback, std::shared_ptr<void> inToken)
+{
+    return m_OnQuestFailed.Connect( std::move( inCallback ), std::move( inToken ) );
 }
 
 bool asge::game::quest::QuestEventRegistry::Matches(

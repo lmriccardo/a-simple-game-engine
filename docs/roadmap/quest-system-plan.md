@@ -132,7 +132,7 @@ Owner: `QuestManager`.
 
 ## Phase 3: save / load of running quests
 Owner: `QuestManager` (functionality, not a new class).
-- Serialize instances only (quest id, state, stage, progress). Definitions are reloaded from XML.
+- Serialize instances (quest id, state, stage, progress) and world flags. Definitions are reloaded from XML.
 - Exit: round-trip test in the middle of a quest.
 
 ## Phase 4: extend the vocabulary

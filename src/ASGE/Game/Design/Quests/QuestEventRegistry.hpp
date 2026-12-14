@@ -16,19 +16,17 @@
 namespace asge::game::quest
 {
 
+class QuestManager;
+
 /**
- * @brief Bridges typed game events on the EventBus to the name-based quest layer.
+ * @brief Holds the events, filter types, actions and hooks quests can use.
  *
- * The game registers each quest-visible event struct once, under the name
- * quest files use, with the fields quests may filter on. Every emitted
- * registered event is then re-published on OnEvent as (name, ObjectRef), so
- * the quest layer can read fields by name without knowing the C++ type.
- * Every field type needs a filter type (RegisterFilterType) that decides
- * whether a field value matches the filter text written in a quest file.
- * Handlers stop when the registry is destroyed; it must not outlive the bus.
+ * Must not outlive the bus.
  */
 class QuestEventRegistry
 {
+    friend class QuestManager;
+    
 public:
     /**
      * @brief How quest filters compare against fields of one C++ type.
@@ -43,6 +41,8 @@ private:
     using EntryFields = std::vector<reflect::FieldInfo>;
     using EventSignal = events::Signal<str::String const&, reflect::ObjectRef>;
     using ActionCallback = std::function<void( QuestContext const& )>;
+    using OnEnterSignal = events::Signal<QuestContext const&>;
+    using OnEnterConnection = events::Connection<QuestContext const&>;
 
     asge::events::EventBus&                         m_EventBus;    // The event bus on which registers quest events
     std::unordered_map<str::String, EntryFields>    m_Entries;     // Event name -> its quest-visible fields
@@ -51,14 +51,17 @@ private:
     str::StringMapLookup<std::size_t>               m_ActionNames; // Action names -> action id
     std::shared_ptr<void>                           m_Alive;       // Lifetime token for the bus subscriptions
 
+    OnEnterSignal m_OnQuestEntered;          // A quest started
+    OnEnterSignal m_OnQuestStageEntered;     // A quest entered a stage
+    OnEnterSignal m_OnQuestStageCompleted;   // A stage was completed
+    OnEnterSignal m_OnQuestCompleted;        // A quest completed
+    OnEnterSignal m_OnQuestFailed;           // A quest failed
+
 public:
     EventSignal OnEvent; // Fired for every emitted registered event
 
     /**
-     * @brief Creates a registry that subscribes to inBus, with the built-in filter types.
-     *
-     * Built-in: str::String (exact text), bool ("true"/"false"), every
-     * standard integer type, float and double (parsed, compared with ==).
+     * @brief Creates a registry on inBus, with filter types for strings, bools and numbers.
      */
     QuestEventRegistry( asge::events::EventBus& inBus );
 
@@ -85,13 +88,10 @@ public:
     FilterType const* FindFilterType( rtti::TypeId inType ) const noexcept;
 
     /**
-     * @brief Makes fields of type T filterable, replacing any previous filter type for T.
+     * @brief Makes fields of type T filterable.
      *
-     * inMatch( T const& value, StringView filter ) -> bool decides a match at
-     * event time, so it may capture game state (e.g. an ecs::Registry to
-     * compare an EntityId's Name against the filter). inValidate, if given,
-     * rejects filter text at load time; leave it empty when any text may be
-     * valid. Register filter types before the events that use them.
+     * inValidate, if given, rejects filter text at load time. Register before
+     * the events that use T.
      */
     template<typename T, typename Match>
     void RegisterFilterType( 
@@ -105,6 +105,11 @@ public:
         };
     }
 
+    /**
+     * @brief Makes Id fields filterable by the names in inTable.
+     *
+     * The table is referenced, so it must outlive the registry.
+     */
     template< NameId Id >
     void RegisterNameFilter( NameTable<Id> const& inTable )
     {
@@ -116,19 +121,66 @@ public:
         );
     }
 
+    /**
+     * @brief Calls inCallback when a quest starts.
+     *
+     * Dropped once inToken dies, or through the returned connection.
+     */
+    OnEnterConnection ConnectOnQuestEntered( ActionCallback inCallback, std::shared_ptr<void> inToken = nullptr );
+
+    /**
+     * @brief Calls inCallback when a quest enters a stage.
+     *
+     * Dropped once inToken dies, or through the returned connection.
+     */
+    OnEnterConnection ConnectOnQuestStageEntered( ActionCallback inCallback, std::shared_ptr<void> inToken = nullptr );
+
+    /**
+     * @brief Calls inCallback when a stage's required objectives are done.
+     *
+     * Dropped once inToken dies, or through the returned connection.
+     */
+    OnEnterConnection ConnectOnQuestStageCompleted( ActionCallback inCallback, std::shared_ptr<void> inToken = nullptr );
+
+    /**
+     * @brief Calls inCallback when a quest completes.
+     *
+     * Dropped once inToken dies, or through the returned connection.
+     */
+    OnEnterConnection ConnectOnQuestCompleted( ActionCallback inCallback, std::shared_ptr<void> inToken = nullptr );
+
+    /**
+     * @brief Calls inCallback when a quest fails.
+     *
+     * Dropped once inToken dies, or through the returned connection.
+     */
+    OnEnterConnection ConnectOnQuestFailed( ActionCallback inCallback, std::shared_ptr<void> inToken = nullptr );
+
+    /**
+     * @brief Makes inCallback available to quest files as <Action name>.
+     *
+     * Register before loading the quests that use it. A name that is
+     * already registered keeps its first callback.
+     */
     void RegisterAction( str::String inName, ActionCallback inCallback );
 
+    /**
+     * @brief The callback of the action named inName; nullptr if unknown.
+     *
+     * The pointer is invalidated by the next RegisterAction.
+     */
     ActionCallback const* FindAction( str::StringView inName ) const noexcept;
 
+    /** @brief The callback of action inId; nullptr for an unknown id. */
+    ActionCallback const* FindAction( ActionId inId ) const noexcept;
+
+    /**
+     * @brief Id of the action named inName; k_InvalidIndex if unknown.
+     */
     ActionId FindActionId( str::StringView inName ) const noexcept;
 
     /**
      * @brief True if inEvent, emitted as inEventName, satisfies inObjective.
-     *
-     * The event name must equal the objective type and every filter must
-     * match its field through the field's filter type. An objective without
-     * filters matches every event of its type; fields without a filter are
-     * ignored. Count and progress are left to the caller.
      */
     bool Matches( ObjectiveDef const& inObjective, str::String const& inEventName,
         reflect::ObjectRef inEvent ) const;
@@ -136,11 +188,8 @@ public:
     /**
      * @brief Registers event type T with the fields quests may filter on.
      *
-     * Fails with Registry_EventAlreadyExists if the name is taken, Registry_FieldOwnerMismatch if a field is
-     * not a member of T, Registry_DuplicateFieldName if two fields share a name, or Registry_NoFilterType if a
-     * field's type has no filter type; nothing is registered on failure. On success every Emit<T> on the bus
-     * fires OnEvent( inEventName, event ). The returned connection is only needed to unregister early; it is
-     * dropped with the registry anyway.
+     * Registers nothing on failure. The returned connection is only needed to
+     * unregister early.
      */
     template<typename T>
     Result<events::Connection<T const&>> Register( str::String const& inEventName, 
@@ -154,14 +203,10 @@ public:
         };
 
         if ( m_Entries.contains( inEventName ) )
-        {
             return fail( QuestError::Registry_EventAlreadyExists, inEventName );
-        }
 
         if ( !reflect::AllFieldInfoMatchOwner<T>( inEntries ) )
-        {
             return fail( QuestError::Registry_FieldOwnerMismatch, inEventName );
-        }
 
         for ( auto it = inEntries.begin(); it != inEntries.end(); ++it )
         {
@@ -183,7 +228,6 @@ public:
         }
 
         auto [ entry, _ ] = m_Entries.emplace( inEventName, inEntries );
-
         auto conn = m_EventBus.Subscribe<T>(
             [this, name = &entry->first]( T const& inEvent ) { OnEvent.Emit( *name, inEvent ); },
             m_Alive

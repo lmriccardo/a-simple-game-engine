@@ -422,6 +422,93 @@ TEST_F(QuestManagerTest, Registry_Register_FieldWithoutFilterTypeFails)
     EXPECT_EQ(result.Error().s_Code, make_error_code(QuestError::Registry_NoFilterType));
 }
 
+// ─── OnEnter ──────────────────────────────────────────────────────────────────
+
+// Sets one flag per stage and calls "note" on each
+constexpr char const* k_HookSet =
+    "<QuestSet>\n"
+    "  <Flags><Flag name=\"started\"/><Flag name=\"finished\"/></Flags>\n"
+    "  <Quest name=\"hooks\" path=\"quests/hooks.quest\"/>\n"
+    "</QuestSet>\n";
+
+constexpr char const* k_HookQuest =
+    "<Quest id=\"hooks\" title=\"Hooks\">\n"
+    "  <Stage id=\"go\" initial=\"true\" next=\"end\">\n"
+    "    <Objective id=\"arrive\" type=\"AreaEntered\" area=\"village\"/>\n"
+    "    <OnEnter><SetFlag name=\"started\"/><Action name=\"note\"/></OnEnter>\n"
+    "  </Stage>\n"
+    "  <Stage id=\"end\" final=\"true\">\n"
+    "    <OnEnter><SetFlag name=\"finished\"/><Action name=\"note\"/></OnEnter>\n"
+    "  </Stage>\n"
+    "</Quest>\n";
+
+TEST_F(QuestManagerTest, OnEnter_RunsOnStartAndOnEveryStageEntered)
+{
+    std::vector<std::string> entered;
+    m_Manager.Registry().RegisterAction("note", [&entered](QuestContext const& inCtx) {
+        entered.emplace_back(inCtx.StageName());
+    });
+    WriteFile("hooks.quest", k_HookQuest);
+    WriteFile("set.xml", k_HookSet);
+    ASSERT_TRUE(m_Manager.LoadQuestSet("quests/set.xml"));
+
+    ASSERT_TRUE(m_Manager.Start("hooks"));
+    EXPECT_TRUE(m_Manager.Flags().GetByName("started"));
+    EXPECT_FALSE(m_Manager.Flags().GetByName("finished"));
+
+    m_Bus.Emit(AreaEntered{ "village" });
+    EXPECT_TRUE(m_Manager.Flags().GetByName("finished"));
+    EXPECT_EQ(entered, (std::vector<std::string>{ "go", "end" }));
+}
+
+TEST_F(QuestManagerTest, Hooks_ReportEveryLifecycleStepInOrder)
+{
+    std::vector<std::string> steps;
+    auto record = [&steps](std::string inStep) {
+        return [&steps, inStep](QuestContext const& inCtx) {
+            steps.push_back(inStep + " " + std::string(inCtx.StageName()));
+        };
+    };
+    auto& registry = m_Manager.Registry();
+    registry.ConnectOnQuestEntered(record("quest"));
+    registry.ConnectOnQuestStageEntered(record("enter"));
+    registry.ConnectOnQuestStageCompleted(record("done"));
+    registry.ConnectOnQuestCompleted(record("completed"));
+    registry.RegisterAction("note", [](QuestContext const&) {});
+
+    WriteFile("hooks.quest", k_HookQuest);
+    WriteFile("set.xml", k_HookSet);
+    ASSERT_TRUE(m_Manager.LoadQuestSet("quests/set.xml"));
+    ASSERT_TRUE(m_Manager.Start("hooks"));
+    m_Bus.Emit(AreaEntered{ "village" });
+
+    EXPECT_EQ(steps, (std::vector<std::string>{
+        "quest go", "enter go", "done go", "enter end", "completed end" }));
+}
+
+TEST_F(QuestManagerTest, SaveLoad_RestoresFlagsWithoutRunningOnEnter)
+{
+    int calls = 0;
+    m_Manager.Registry().RegisterAction("note", [&calls](QuestContext const&) { ++calls; });
+    WriteFile("hooks.quest", k_HookQuest);
+    WriteFile("set.xml", k_HookSet);
+    ASSERT_TRUE(m_Manager.LoadQuestSet("quests/set.xml"));
+    ASSERT_TRUE(m_Manager.Start("hooks"));
+    auto const save = m_Manager.SaveProgress();
+
+    m_Bus.Emit(AreaEntered{ "village" });
+    ASSERT_TRUE(m_Manager.LoadProgress(save));
+
+    EXPECT_TRUE(m_Manager.Flags().GetByName("started"));
+    EXPECT_FALSE(m_Manager.Flags().GetByName("finished"));
+    EXPECT_EQ(calls, 2);
+}
+
+TEST_F(QuestManagerTest, LoadProgress_UnknownFlagReturnsInvalidSave)
+{
+    ExpectError(LoadWolvesSave("<Flag name=\"nope\" value=\"true\"/>\n"), QuestError::Manager_InvalidSave);
+}
+
 // ─── Save / load progress ─────────────────────────────────────────────────────
 
 TEST_F(QuestManagerTest, SaveLoad_RoundTripMidQuestRestoresStateAndContinues)

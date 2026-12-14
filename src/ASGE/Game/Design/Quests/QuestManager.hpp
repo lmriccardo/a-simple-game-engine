@@ -15,15 +15,9 @@ namespace asge::game::quest
 {
 
 /**
- * @brief Loads quest definitions and drives their progress from game events.
+ * @brief Loads quests and drives their progress from game events.
  *
- * Setup order: through Registry(), RegisterFilterType for custom field types and
- * Register for every quest-visible event, then LoadQuestSet for the quest set file (its
- * quests are validated against the registered events). A loaded quest is Available until Start
- * makes it Active at its initial stage; from then on every registered event
- * emitted on the bus advances matching objectives, then stages, until the
- * quest reaches a final stage and is Completed. Not movable: the bus and
- * registry handlers point at this instance.
+ * Register events and actions through Registry() before LoadQuestSet.
  */
 class QuestManager
 {
@@ -42,22 +36,23 @@ class QuestManager
     bool IsStageComplete( QuestInstance const& inInstance ) const noexcept;
 
     /**
-     * @brief Moves the instance to its stage's next and resets the objective counters.
+     * @brief Runs inStage's OnEnter, then the stage hooks.
      *
-     * The loader guarantees a non-final stage has a next, and final stages
-     * have no objectives, so reaching a final stage completes the quest.
+     * Actions and hooks must not call LoadQuestSet.
+     */
+    void EnterStage( QuestInstance const& inInstance, StageDef const& inStage );
+
+    /**
+     * @brief Moves the instance to its next stage and resets its progress.
      */
     void AdvanceStage( QuestInstance& ioInstance ) noexcept;
 
     /**
-     * @brief Counts a registered event toward every active quest's current stage.
+     * @brief Counts an event toward every active quest.
      *
-     * Each matching, not yet complete objective gains one; the stage then
-     * advances if complete. An event counts only for the stage it arrived
-     * in: after advancing, the new stage's objectives do not see it, so one
-     * event moves a quest forward at most one stage.
+     * One event moves a quest forward at most one stage.
      */
-    void HandleQuestEvent( str::String const& inEventName, reflect::ObjectRef inObjRef ) noexcept;
+    void HandleQuestEvent( str::String const& inEventName, reflect::ObjectRef inObjRef );
 
 public:
     /**
@@ -75,12 +70,9 @@ public:
     ~QuestManager() = default;
 
     /**
-     * @brief Loads the QuestSet file at inVirtualPath; every quest in it becomes Available.
+     * @brief Loads a quest set, replacing the current one and resetting progress.
      *
-     * The path is resolved through the VFS and the file goes through
-     * QuestSetLoader, so register every event the quests use first. Replaces
-     * any previously loaded set and resets all quest progress. Fails with the
-     * VFS or loader error, leaving the current set untouched.
+     * Fails leaving the current set untouched.
      */
     [[nodiscard]] BoolResult LoadQuestSet( str::StringView inVirtualPath );
 
@@ -92,43 +84,39 @@ public:
     [[nodiscard]] QuestInstance const* Find( str::StringView inQuestId ) const noexcept;
 
     /**
-     * @brief The registry of quest-visible events, filter types and actions.
-     *
-     * Register everything the quests use here before LoadQuestSet. Events
-     * registered on it start advancing quests as soon as they are emitted.
+     * @brief The registry of quest events, filter types and actions.
      */
     [[nodiscard]] QuestEventRegistry& Registry() noexcept { return m_Registry; }
 
     /** @brief Read-only access to the registry. */
     [[nodiscard]] QuestEventRegistry const& Registry() const noexcept { return m_Registry; }
 
-    /**
-     * @brief Makes an Available quest Active at its initial stage, with zeroed progress.
-     *
-     * Fails with Manager_NoSuchQuest for an unknown id and Manager_LockedQuest
-     * for a Locked quest. Starting an Active, Completed or Failed quest does
-     * nothing and succeeds (no repeatable quests yet).
-     */
-    BoolResult Start( str::StringView inQuestId ) noexcept;
+    /** @brief The world flags of the loaded set, shared by all its quests. */
+    [[nodiscard]] FlagStore& Flags() noexcept { return m_QuestSet.m_Flags; }
+
+    /** @brief Read-only access to the flags. */
+    [[nodiscard]] FlagStore const& Flags() const noexcept { return m_QuestSet.m_Flags; }
 
     /**
-     * @brief Writes every quest's runtime state to a <QuestSave> node.
+     * @brief Starts an Available quest.
      *
-     * One <Quest id state stage> per loaded quest, with one <Objective id
-     * progress> per objective of its current stage; stage is omitted before
-     * Start. Only runtime state is written: definitions come from the quest
-     * files. Embed the node in a save file or write it with SaveToFile.
+     * Fails if the quest is unknown or Locked; does nothing if already started.
+     */
+    BoolResult Start( str::StringView inQuestId );
+
+    /**
+     * @brief Returns the flags and every quest's runtime state as an XML node.
+     *
+     * Quest definitions are not included. Embed the node in a save file or
+     * write it with SaveToFile.
      */
     [[nodiscard]] formats::xml::XMLNode SaveProgress() const;
 
     /**
-     * @brief Restores quest runtime state from a node written by SaveProgress.
+     * @brief Restores the state written by SaveProgress.
      *
-     * Load the quest files first: stages and objectives are matched by id,
-     * so a save survives reordering them. Quests missing from the save
-     * return to Available; saved counters above an objective's count are
-     * clamped. Fails with Manager_NoSuchQuest for a quest that is not loaded
-     * and Manager_InvalidSave for anything malformed, changing nothing.
+     * Load the quest set first. Anything missing from the save is reset, and
+     * OnEnter and hooks do not run. Fails on an invalid save, changing nothing.
      */
     [[nodiscard]] BoolResult LoadProgress( formats::xml::XMLNode const& inSave );
 };

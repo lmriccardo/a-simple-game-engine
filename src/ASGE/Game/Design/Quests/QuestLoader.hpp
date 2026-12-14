@@ -13,29 +13,31 @@
 namespace asge::game::quest
 {
 
+/**
+ * @brief What the loaders need besides the file. Both must outlive the load.
+ */
 struct QuestLoaderContext
 {
-    QuestEventRegistry const&            m_Registry;
-    filesystem::VirtualFileSystem const& m_Vfs;
+    QuestEventRegistry const&            m_Registry; // Events, filters and actions to check against
+    filesystem::VirtualFileSystem const& m_Vfs;      // Resolves the quest file paths
 };
 
 /**
- * @brief Loads and validates the quest XML file at inPath into outQuest.
+ * @brief Loads and validates one quest file into outQuest.
  *
- * outQuest must be default constructed, typically the slot QuestSetLoader
- * reserved for the quest. The root must be <Quest id title> with only <Stage>
- * children, and its id must be listed in inQuestSet. Exactly one stage is
- * initial and at least one is final; a final stage has no next, no
- * objectives and is not initial, any other stage has a next and a required
- * objective, and following next never loops. Objective ids are unique across
- * the quest, and events and filter fields are checked against the registry
- * of inCtx, so register every quest event before loading. On failure
- * outQuest is left partially filled.
+ * outQuest must be default constructed and its id listed in inQuestSet.
+ * Register the events and actions it uses first. On failure outQuest is
+ * left partially filled.
  */
 [[nodiscard]] BoolResult QuestLoader(
     filesystem::Path const& inPath, QuestLoaderContext const& inCtx,
     QuestSet const& inQuestSet, QuestDef& outQuest );
 
+/**
+ * @brief Loads a quest set: its flags and every quest it lists.
+ *
+ * Fails with the first error found.
+ */
 [[nodiscard]] Result<QuestSet> QuestSetLoader( 
     str::String const& inPath, QuestLoaderContext& inCtx );
 

@@ -21,11 +21,7 @@ inline constexpr FlagId      k_InvalidFlag   = std::numeric_limits<std::uint32_t
 inline constexpr std::size_t k_InvalidIndex  = std::numeric_limits<std::size_t>::max();
     
 /**
- * @brief One objective of a stage, as loaded from a quest's XML definition.
- *
- * Progresses when a registered event named m_Type is emitted and matches
- * every filter in m_Filters; completes after m_Count matches. Optional objectives do not
- * count toward completing their stage.
+ * @brief One objective of a stage.
  */
 struct ObjectiveDef
 {
@@ -40,6 +36,11 @@ struct ObjectiveDef
     bool          m_Optional{false}; // Excluded from stage completion
 };
 
+/**
+ * @brief A <SetFlag> step of a stage's OnEnter.
+ *
+ * The loader resolves m_Name to m_Id.
+ */
 struct FlagChange
 {
     str::String m_Name;                     // The name of the flag
@@ -47,15 +48,18 @@ struct FlagChange
     bool        m_Value  { true };          // The value put into the flag
 };
 
-struct Action { ActionId m_Action { k_InvalidIndex }; };
+/**
+ * @brief An <Action> step of a stage's OnEnter: a registered action.
+ */
+struct Action { ActionId m_Action { k_InvalidIndex }; }; // Id in the registry
 
+/**
+ * @brief One OnEnter step.
+ */
 using ActionDef = std::variant<FlagChange, Action>;
 
 /**
- * @brief One stage of a quest: a set of objectives and the stage that follows.
- *
- * The stage completes when all its non-optional objectives are complete;
- * the quest then moves to m_Next, or ends if the stage is final.
+ * @brief One stage of a quest.
  */
 struct StageDef
 {
@@ -69,13 +73,13 @@ struct StageDef
     bool            m_Initial {false};      // The stage the quest starts in
 };
 
+/**
+ * @brief Where a quest is in its lifecycle.
+ */
 enum class QuestState { Locked, Available, Active, Completed, Failed };
 
 /**
- * @brief A whole quest definition: its id, title and stages.
- *
- * Built by the XML loader; stages refer to each other by index into
- * m_Stages.
+ * @brief A quest definition.
  */
 struct QuestDef
 {
@@ -86,30 +90,65 @@ struct QuestDef
     // Runtime
     std::size_t m_Instance{0}; // The position of the quest instance
 
+    /**
+     * @brief Index of the initial stage; k_NullStageNext if there is none.
+     */
     StageId GetInitialStage() const noexcept;
 };
 
+/**
+ * @brief The named boolean world flags of a quest set.
+ */
 class FlagStore
 {
     std::vector<bool>            m_Values;      // All the flags defined by the quest set
     str::StringMapLookup<FlagId> m_FlagNames;   // Names -> id mapping
     std::vector<str::String>     m_Names;       // For id -> name mapping
 public:
+    /**
+     * @brief Adds a flag and returns its id.
+     *
+     * k_InvalidFlag if the name is already declared.
+     */
     FlagId Declare( str::StringView inName, bool inDefault=false );
+    /**
+     * @brief Id of the flag named inFlagName; k_InvalidFlag if unknown.
+     */
     FlagId Find( str::StringView inFlagName ) const noexcept;
+    /**
+     * @brief Name of flag inId; empty if unknown.
+     */
     str::StringView NameOf( FlagId inId ) const noexcept;
+    /**
+     * @brief Value of the flag named inFlagName; false if unknown.
+     */
     bool GetByName( str::StringView inFlagName ) const noexcept;
+    /**
+     * @brief Value of flag inId; false if unknown.
+     */
     bool Get( FlagId inId ) const noexcept;
+    /**
+     * @brief Sets flag inId; an unknown id is ignored.
+     */
     void Set( FlagId inId, bool inValue ) noexcept;
+    /**
+     * @brief Number of declared flags.
+     */
     std::size_t Count() const noexcept;
 };
 
+/**
+ * @brief Everything loaded from one <QuestSet> file: its flags and quests.
+ */
 struct QuestSet
 {
     FlagStore                          m_Flags;       // All flags defined by the quest XML file
     std::vector<QuestDef>              m_Quests;      // All the quest definition vector
     str::StringMapLookup<std::size_t>  m_QuestLookup; // Quest lookup table
 
+    /**
+     * @brief The quest with id inQuestName; nullptr if the set has none.
+     */
     QuestDef const* GetQuestByName( str::StringView inQuestName ) const noexcept;
 };
 
@@ -124,12 +163,20 @@ struct QuestInstance
     std::vector<std::uint32_t> m_Progress;                          // Per-objective counters of the current stage
 };
 
+/**
+ * @brief What an action or lifecycle hook is given.
+ *
+ * Holds references into the manager: do not keep it past the call.
+ */
 struct QuestContext
 {
     QuestInstance const& m_Instance;    // def pointer, state, current stage, progress
     StageDef const&      m_StageDef;    // the stage this hook is about (entered, completed, or the final one)
     FlagStore&           m_Flags;       // world flags
 
+    /**
+     * @brief Shortcuts to the quest definition, its id and the stage name.
+     */
     inline QuestDef const&  Quest()   const { return *m_Instance.m_Quest; }
     inline str::StringView  QuestId() const { return Quest().m_Id; }
     inline str::StringView  StageName() const { return m_StageDef.m_Name; }
