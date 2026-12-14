@@ -43,17 +43,30 @@ consume ASGE from another C++ project, are in [README.md](README.md).
 
 Every function — public API or internal `_internal`/SDL-translation helper —
 gets a Doxygen block on its **declaration** (the header, not a repeated one on
-an out-of-line `.cpp` definition): a small one-line `@brief`, a blank ` *`
-line, then ~4-5 lines of description (what it does, notable behavior/edge
-cases). Skip `@param`/`@return`/`@tparam` breakdowns unless the signature
-alone doesn't make them obvious.
+an out-of-line `.cpp` definition): a one-line `@brief`, then, only if needed,
+a blank ` *` line and at most 3 lines on what a caller must know
+(preconditions, lifetime, failure behaviour). If there is nothing to add, stop
+at the brief: there is no minimum length. Never describe file formats,
+validation rules or how the function works inside. Skip
+`@param`/`@return`/`@tparam` breakdowns unless the signature alone doesn't
+make them obvious.
 
-Trivial functions — plain getters/setters, one-line forwarders, defaulted
-special members — may use a shorter block: the `@brief`, a blank ` *` line,
-and 1-3 lines covering only what the name doesn't already say (lifetime,
-edge cases, preconditions). Don't pad them to 4-5 lines with restated
-signatures; filler goes stale. Anything with real behavior keeps the full
-block.
+```cpp
+// Good
+/**
+ * @brief Loads a quest set: its flags and every quest it lists.
+ *
+ * Fails with the first error found.
+ */
+
+// Bad: restates the file format
+/**
+ * @brief Loads a <QuestSet> file: its flags and every quest it lists.
+ *
+ * The root holds at most one <Flags> of <Flag name> and any number of
+ * <Quest name path> entries. Flag and quest names must be unique...
+ */
+```
 
 File-local helpers (anonymous-namespace functions in a `.cpp` that no header
 declares) have no declaration to put the block on, so their block stays on the
