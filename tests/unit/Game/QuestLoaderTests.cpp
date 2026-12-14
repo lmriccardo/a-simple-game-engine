@@ -239,6 +239,15 @@ TEST_F(QuestLoaderTest, Load_BadTransitionsAndOnEnterStepsFail)
     }
 }
 
+TEST_F(QuestLoaderTest, Load_EmptyOrRepeatedPrerequisitesFail)
+{
+    std::string const block = "<Prerequisites>\n<QuestCompleted quest=\"wolves\"/>\n</Prerequisites>\n";
+
+    ExpectError(LoadStages("<Prerequisites/>\n"), QuestError::Loader_InvalidConditionGroup);
+    ExpectError(LoadStages(block + block), QuestError::Loader_InvalidChildName);
+}
+
+
 TEST_F(QuestLoaderTest, Load_FinalStageWithTransitionsFails)
 {
     ExpectError(LoadStages(

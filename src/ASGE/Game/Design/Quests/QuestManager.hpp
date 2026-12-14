@@ -47,6 +47,11 @@ class QuestManager
     bool Holds( ConditionDef const& inCondition, QuestContext const& inContext ) const;
 
     /**
+     * @brief True if every condition currently holds; true for none.
+     */
+    bool AllHold( std::vector<ConditionDef> const& inConditions, QuestContext const& inContext ) const;
+
+    /**
      * @brief The stage that follows the instance's completed one.
      *
      * The first transition that holds, else the stage's next.
@@ -116,9 +121,17 @@ public:
     [[nodiscard]] FlagStore const& Flags() const noexcept { return m_QuestSet.m_Flags; }
 
     /**
+     * @brief True if the quest is Available and its prerequisites hold.
+     *
+     * False for an unknown id. Runs the game conditions on every call.
+     */
+    [[nodiscard]] bool CanStart( str::StringView inQuestId );
+
+    /**
      * @brief Starts an Available quest.
      *
-     * Fails if the quest is unknown or Locked; does nothing if already started.
+     * Fails if the quest is unknown, Locked or its prerequisites do not hold;
+     * does nothing if already started.
      */
     BoolResult Start( str::StringView inQuestId );
 

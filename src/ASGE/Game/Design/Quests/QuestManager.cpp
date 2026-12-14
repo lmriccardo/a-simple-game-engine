@@ -14,6 +14,9 @@ using enum asge::errors::QuestError;
 namespace
 {
 
+/**
+ * @brief Builds a failed BoolResult carrying a QuestError and a detail.
+ */
 asge::BoolResult Fail( asge::errors::QuestError inE, asge::str::StringCRef inD )
 {
     return asge::BoolResult::Err( make_error_code( inE ), inD );
@@ -38,6 +41,9 @@ asge::BoolResult InvalidSave( asge::str::String inDetail )
     return Fail( Manager_InvalidSave, std::move( inDetail ) );
 }
 
+/**
+ * @brief Adds one Flag node per flag to ioRoot.
+ */
 void WriteFlags( FlagStore const& inFlags, XMLNode& ioRoot )
 {
     // Attributes cannot fail here or below: names are fixed and unique, values are non-empty
@@ -50,6 +56,9 @@ void WriteFlags( FlagStore const& inFlags, XMLNode& ioRoot )
     }
 }
 
+/**
+ * @brief Adds the runtime state of one quest to ioRoot.
+ */
 void WriteQuest( QuestInstance const& inInstance, XMLNode& ioRoot )
 {
     XMLNode& node = ioRoot.AddChild();
@@ -71,6 +80,9 @@ void WriteQuest( QuestInstance const& inInstance, XMLNode& ioRoot )
     }
 }
 
+/**
+ * @brief Reads one saved flag into ioFlags.
+ */
 asge::BoolResult ReadFlag( XMLNode const& inNode, FlagStore& ioFlags )
 {
     auto const* name  = inNode.Find( "name" );
@@ -208,15 +220,21 @@ bool asge::game::quest::QuestManager::Holds(
     return result != inCondition.m_Negated;
 }
 
+bool asge::game::quest::QuestManager::AllHold(
+    std::vector<ConditionDef> const& inConditions, QuestContext const& inContext ) const
+{
+    return std::ranges::all_of( inConditions,
+        [&]( ConditionDef const& inCondition ) { return Holds( inCondition, inContext ); } );
+}
+
 asge::game::quest::StageId asge::game::quest::QuestManager::NextStage( QuestInstance const& inInstance )
 {
     StageDef const& completed = inInstance.m_Quest->m_Stages[ inInstance.m_Stage ];
     QuestContext const context{ inInstance, completed, m_QuestSet.m_Flags };
-    auto const holds = [&]( ConditionDef const& inCondition ) { return Holds( inCondition, context ); };
 
     for ( TransitionDef const& transition : completed.m_Transitions )
     {
-        if ( std::ranges::all_of( transition.m_Conditions, holds ) ) return transition.m_Target;
+        if ( AllHold( transition.m_Conditions, context ) ) return transition.m_Target;
     }
 
     return completed.m_Next;
@@ -318,6 +336,16 @@ asge::game::quest::QuestManager::Find( str::StringView inQuestId ) const noexcep
     return &m_Instancies[ def->m_Instance ];
 }
 
+bool asge::game::quest::QuestManager::CanStart( str::StringView inQuestId )
+{
+    QuestInstance const* instance = Find( inQuestId );
+    if ( !instance || instance->m_State != QuestState::Available ) return false;
+
+    QuestDef const& def = *instance->m_Quest;
+    StageDef const& stage = def.m_Stages[ def.GetInitialStage() ];
+    return AllHold( def.m_Prerequisites, { *instance, stage, m_QuestSet.m_Flags } );
+}
+
 asge::BoolResult asge::game::quest::QuestManager::Start(str::StringView inQuestId)
 {
     QuestDef const* def = m_QuestSet.GetQuestByName( inQuestId );
@@ -332,13 +360,15 @@ asge::BoolResult asge::game::quest::QuestManager::Start(str::StringView inQuestI
 
     if ( instance.m_State != QuestState::Available ) return BoolResult::Ok();
 
-    instance.m_Stage = def->GetInitialStage();
+    if ( !CanStart( inQuestId ) ) return Fail( Manager_LockedQuest, str::String(inQuestId) );
+
+    StageId const initial = def->GetInitialStage();
+    StageDef const& stage = def->m_Stages[ initial ];
+
+    instance.m_Stage = initial;
     instance.m_State = QuestState::Active;
+    instance.m_Progress.assign( stage.m_Objectives.size(), 0 );
 
-    std::size_t nObjectives = def->m_Stages[ instance.m_Stage ].m_Objectives.size();
-    instance.m_Progress.assign( nObjectives, 0 );
-
-    StageDef const& stage = def->m_Stages[ instance.m_Stage ];
     m_Registry.m_OnQuestEntered.Emit( { instance, stage, m_QuestSet.m_Flags } );
     EnterStage( instance, stage );
 

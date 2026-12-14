@@ -26,6 +26,9 @@ inline constexpr std::size_t k_InvalidIndex  = std::numeric_limits<std::size_t>:
  */
 enum class QuestState { Locked, Available, Active, Completed, Failed };
 
+/**
+ * @brief How a condition group combines its children.
+ */
 enum class GroupType { All, Any };
 
 /**
@@ -117,32 +120,47 @@ struct Action { ActionId m_Action { k_InvalidIndex }; }; // Id in the registry
  */
 using ActionDef = std::variant<FlagChange, Action>;
 
+/**
+ * @brief A condition on the state of a quest in the set.
+ */
 struct QuestStatusDef
 {
-    std::size_t m_QuestIndex { k_InvalidIndex };
-    QuestState  m_Status     { QuestState::Completed };
+    std::size_t m_QuestIndex { k_InvalidIndex };        // Index in QuestSet::m_Quests
+    QuestState  m_Status     { QuestState::Completed }; // State it must be in
 };
 
+/**
+ * @brief A condition on the value of a flag.
+ */
 struct FlagSetDef
 {
-    FlagId m_Flag  { k_InvalidFlag };
-    bool   m_Value { true };
+    FlagId m_Flag  { k_InvalidFlag }; // Flag to read
+    bool   m_Value { true };          // Value it must have
 };
 
+/**
+ * @brief A condition answered by a callback registered by the game.
+ */
 struct GameConditionDef
 {
     using ConditionArgs = std::vector<std::pair<str::String, str::String>>;
-    std::size_t     m_Condition { k_InvalidIndex };
-    ConditionArgs   m_Args;
+    std::size_t     m_Condition { k_InvalidIndex }; // Id in the registry
+    ConditionArgs   m_Args;                         // Its (name, value) attributes
 };
 
 struct ConditionDef;
+/**
+ * @brief An AllOf or AnyOf of conditions.
+ */
 struct ConditionGroupDef
 {
-    GroupType                 m_Type { GroupType::All };
-    std::vector<ConditionDef> m_Children;
+    GroupType                 m_Type { GroupType::All };     // All or any
+    std::vector<ConditionDef> m_Children;                    // Grouped conditions
 };
 
+/**
+ * @brief One condition, possibly negated.
+ */
 struct ConditionDef
 {
     using ConditionType = std::variant< QuestStatusDef, 
@@ -150,14 +168,17 @@ struct ConditionDef
                                         GameConditionDef, 
                                         ConditionGroupDef>;
 
-    ConditionType m_Condition;
-    bool          m_Negated     { false };
+    ConditionType m_Condition;              // What is tested
+    bool          m_Negated     { false };  // Inverts the result
 };
 
+/**
+ * @brief A conditional jump to another stage.
+ */
 struct TransitionDef
 {
-    std::vector<ConditionDef> m_Conditions;
-    StageId                   m_Target      { k_NullStageNext };
+    std::vector<ConditionDef> m_Conditions;                        // All must hold
+    StageId                   m_Target      { k_NullStageNext };   // Stage to jump to
 };
 
 /**
@@ -181,9 +202,10 @@ struct StageDef
  */
 struct QuestDef
 {
-    str::String           m_Id;     // Unique quest id
-    str::String           m_Title;  // Title shown to the player
-    std::vector<StageDef> m_Stages; // Every stage of the quest
+    str::String               m_Id;            // Unique quest id
+    str::String               m_Title;         // Title shown to the player
+    std::vector<StageDef>     m_Stages;        // Every stage of the quest
+    std::vector<ConditionDef> m_Prerequisites; // All must hold to start
 
     // Runtime
     std::size_t m_Instance{0}; // The position of the quest instance

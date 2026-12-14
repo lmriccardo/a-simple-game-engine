@@ -12,6 +12,7 @@ namespace
 
 inline constexpr asge::str::StringView k_QuestRootNode   = "Quest";
 inline constexpr asge::str::StringView k_StageNode       = "Stage";
+inline constexpr asge::str::StringView k_PrerequisitesNode  = "Prerequisites";
 inline constexpr asge::str::StringView k_ObjectiveNode   = "Objective";
 inline constexpr asge::str::StringView k_DescriptionNode = "Description";
 inline constexpr asge::str::StringView k_FlagSetNode     = "Flags";
@@ -56,6 +57,9 @@ asge::BoolResult Fail( asge::errors::QuestError inE, asge::str::StringCRef inD )
     return asge::BoolResult::Err( make_error_code( inE ), inD );
 }
 
+/**
+ * @brief Builds a failed BoolResult from another error.
+ */
 asge::BoolResult Fail( asge::errors::_internal::ErrorInfo const& inErrInfo )
 {
     return asge::BoolResult::Err( inErrInfo );
@@ -241,6 +245,9 @@ asge::Result<StringView> Require( XMLNode const& inNode, StringView inName )
         make_error_code( Loader_RequiredAttributeNotFound ), inNode.Name() + "." + String( inName ) );
 }
 
+/**
+ * @brief Fails because inChild is not allowed under inParent.
+ */
 asge::BoolResult InvalidChild( XMLNode const& inParent, XMLNode const& inChild )
 {
     return Fail( Loader_InvalidChildName, "parent is " + inParent.Name() + " child " + inChild.Name() );
@@ -267,6 +274,9 @@ asge::BoolResult LoadConditions(
     return asge::BoolResult::Ok();
 }
 
+/**
+ * @brief Loads a Not: its single condition, negated.
+ */
 asge::BoolResult LoadNot( XMLNode const& inNode, ConditionDef& outCondition, StageScope const& inScope )
 {
     std::vector<ConditionDef> inner;
@@ -278,6 +288,9 @@ asge::BoolResult LoadNot( XMLNode const& inNode, ConditionDef& outCondition, Sta
     return asge::BoolResult::Ok();
 }
 
+/**
+ * @brief Loads an AllOf or AnyOf.
+ */
 asge::BoolResult LoadGroup(
     XMLNode const& inNode, GroupType inType, ConditionDef& outCondition, StageScope const& inScope )
 {
@@ -288,6 +301,9 @@ asge::BoolResult LoadGroup(
     return asge::BoolResult::Ok();
 }
 
+/**
+ * @brief Loads a Flag condition.
+ */
 asge::BoolResult LoadFlagCondition( XMLNode const& inNode, ConditionDef& outCondition, StageScope const& inScope )
 {
     auto const name = Require( inNode, k_AttributeName );
@@ -332,6 +348,9 @@ asge::BoolResult LoadQuestCondition( XMLNode const& inNode, ConditionDef& outCon
     return asge::BoolResult::Ok();
 }
 
+/**
+ * @brief Loads a Condition answered by the game.
+ */
 asge::BoolResult LoadGameCondition( XMLNode const& inNode, ConditionDef& outCondition, StageScope const& inScope )
 {
     auto const name = Require( inNode, k_AttributeName );
@@ -352,6 +371,9 @@ asge::BoolResult LoadGameCondition( XMLNode const& inNode, ConditionDef& outCond
     return asge::BoolResult::Ok();
 }
 
+/**
+ * @brief Loads one condition element.
+ */
 asge::BoolResult LoadCondition( XMLNode const& inNode, ConditionDef& outCondition, StageScope const& inScope )
 {
     StringView const name = inNode.Name();
@@ -369,6 +391,9 @@ asge::BoolResult LoadCondition( XMLNode const& inNode, ConditionDef& outConditio
 
 // ─── OnEnter ─────────────────────────────────────────────────────────────────
 
+/**
+ * @brief Loads a SetFlag step into ioStage.
+ */
 asge::BoolResult LoadSetFlag( XMLNode const& inNode, StageDef& ioStage, StageScope const& inScope )
 {
     FlagChange change;
@@ -384,6 +409,9 @@ asge::BoolResult LoadSetFlag( XMLNode const& inNode, StageDef& ioStage, StageSco
     return asge::BoolResult::Ok();
 }
 
+/**
+ * @brief Loads an Action step into ioStage.
+ */
 asge::BoolResult LoadAction( XMLNode const& inNode, StageDef& ioStage, StageScope const& inScope )
 {
     auto const name = Require( inNode, k_AttributeName );
@@ -396,6 +424,9 @@ asge::BoolResult LoadAction( XMLNode const& inNode, StageDef& ioStage, StageScop
     return asge::BoolResult::Ok();
 }
 
+/**
+ * @brief Loads every OnEnter step into ioStage.
+ */
 asge::BoolResult LoadOnEnter( XMLNode const& inNode, StageDef& ioStage, StageScope const& inScope )
 {
     for ( XMLNode const& child : inNode )
@@ -427,6 +458,9 @@ asge::BoolResult ResolveStage(
     return asge::BoolResult::Ok();
 }
 
+/**
+ * @brief Loads a Transition into ioStage.
+ */
 asge::BoolResult LoadTransition( XMLNode const& inNode, StageDef& ioStage, StageScope const& inScope )
 {
     auto const target = Require( inNode, k_AttributeGoto );
@@ -440,6 +474,9 @@ asge::BoolResult LoadTransition( XMLNode const& inNode, StageDef& ioStage, Stage
     return asge::BoolResult::Ok();
 }
 
+/**
+ * @brief Loads one child element of a stage.
+ */
 asge::BoolResult LoadStageChild( XMLNode const& inStage, XMLNode const& inChild,
                                  StageDef& ioStage, StageScope const& inScope )
 {
@@ -602,6 +639,9 @@ asge::BoolResult ValidateQuest( QuestDef const& inQuest )
 
 // ─── Quest set ───────────────────────────────────────────────────────────────
 
+/**
+ * @brief Declares the flags of a Flags block.
+ */
 asge::BoolResult LoadFlags( XMLNode const& inNode, QuestSet& outSet )
 {
     for ( XMLNode const& child : inNode )
@@ -707,10 +747,12 @@ asge::BoolResult asge::game::quest::QuestLoader(
     if ( inQuestSet.GetQuestByName( outQuest.m_Id ) == nullptr )
         return Fail( Loader_InvalidQuestName, outQuest.m_Id );
 
-    // Stage ids come first, so next and goto can point forward. One per child, so indices match
+    // Stage ids come first, so next and goto can point forward. One per stage, so indices match
     std::vector<String> stageNames;
     for ( XMLNode const& child : root )
     {
+        if ( StringView( child.Name() ) != k_StageNode ) continue;
+
         auto const* id = child.Find( k_AttributeId );
         stageNames.emplace_back( id ? id->Value() : StringView{} );
     }
@@ -720,8 +762,22 @@ asge::BoolResult asge::game::quest::QuestLoader(
     // Unknown quest attributes are ignored
     for ( XMLNode const& child : root )
     {
-        if ( StringView( child.Name() ) != k_StageNode ) return InvalidChild( root, child );
-        if ( auto r = LoadStage( child, outQuest, scope ); !r ) return r;
+        StringView const name = child.Name();
+
+        if ( name == k_PrerequisitesNode )
+        {
+            // A loaded block is never empty, so this catches a second one
+            if ( !outQuest.m_Prerequisites.empty() ) return InvalidChild( root, child );
+            if ( auto r = LoadConditions( child, outQuest.m_Prerequisites, scope ); !r ) return r;
+        }
+        else if ( name == k_StageNode )
+        {
+            if ( auto r = LoadStage( child, outQuest, scope ); !r ) return r;
+        }
+        else
+        {
+            return InvalidChild( root, child );
+        }
     }
 
     return ValidateQuest( outQuest );

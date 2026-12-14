@@ -612,6 +612,40 @@ TEST_F(QuestManagerTest, Transitions_CanDependOnAnotherQuestAndSurviveSave)
     EXPECT_EQ(m_Manager.Find("second")->m_State, QuestState::Completed);
 }
 
+TEST_F(QuestManagerTest, Prerequisites_BlockStartUntilTheyHold)
+{
+    WriteFile("gated.quest",
+        "<Quest id=\"gated\" title=\"Gated\">\n"
+        "  <Prerequisites>\n"
+        "    <Flag name=\"met\"/>\n"
+        "  </Prerequisites>\n"
+        "  <Stage id=\"go\" initial=\"true\" next=\"end\">\n"
+        "    <Objective id=\"arrive\" type=\"AreaEntered\" area=\"village\"/>\n"
+        "  </Stage>\n"
+        "  <Stage id=\"end\" final=\"true\"/>\n"
+        "</Quest>\n");
+    WriteFile("set.xml",
+        "<QuestSet>\n"
+        "  <Flags>\n"
+        "    <Flag name=\"met\"/>\n"
+        "  </Flags>\n"
+        "  <Quest name=\"gated\" path=\"quests/gated.quest\"/>\n"
+        "</QuestSet>\n");
+    ASSERT_TRUE(m_Manager.LoadQuestSet("quests/set.xml"));
+
+    EXPECT_FALSE(m_Manager.CanStart("gated"));
+    EXPECT_FALSE(m_Manager.CanStart("nope"));
+    ExpectError(m_Manager.Start("gated"), QuestError::Manager_LockedQuest);
+    EXPECT_EQ(m_Manager.Find("gated")->m_State, QuestState::Available);
+
+    m_Manager.Flags().Set(m_Manager.Flags().Find("met"), true);
+    EXPECT_TRUE(m_Manager.CanStart("gated"));
+    ASSERT_TRUE(m_Manager.Start("gated"));
+    EXPECT_FALSE(m_Manager.CanStart("gated")); // Already started
+    EXPECT_EQ(m_Manager.Find("gated")->m_State, QuestState::Active);
+}
+
+
 TEST_F(QuestManagerTest, LoadQuestSet_TwoFlagBlocksFails)
 {
     WriteFile("set.xml", "<QuestSet>\n  <Flags/>\n  <Flags/>\n</QuestSet>\n");
