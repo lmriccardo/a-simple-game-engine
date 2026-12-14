@@ -206,6 +206,8 @@ struct QuestDef
     str::String               m_Title;         // Title shown to the player
     std::vector<StageDef>     m_Stages;        // Every stage of the quest
     std::vector<ConditionDef> m_Prerequisites; // All must hold to start
+    std::vector<ObjectiveDef> m_FailIf;        // Any match fails it; only type and filters
+    std::vector<std::size_t>  m_Excludes;      // Quests locked when it starts, by index
 
     // Runtime
     std::size_t m_Instance{0}; // The position of the quest instance

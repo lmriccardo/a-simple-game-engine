@@ -248,6 +248,14 @@ TEST_F(QuestLoaderTest, Load_EmptyOrRepeatedPrerequisitesFail)
 }
 
 
+TEST_F(QuestLoaderTest, Load_BadExcludesAndFailIfFail)
+{
+    ExpectError(LoadStages("<Excludes quest=\"nope\"/>\n"), QuestError::Loader_InvalidQuestName);
+    ExpectError(LoadStages("<Excludes quest=\"q\"/>\n"), QuestError::Loader_InvalidQuestName);
+    ExpectError(LoadStages("<FailIf/>\n"), QuestError::Loader_InvalidConditionGroup);
+    ExpectError(LoadStages("<FailIf>\n<Event type=\"Nope\"/>\n</FailIf>\n"), QuestError::Loader_UnknownEvent);
+}
+
 TEST_F(QuestLoaderTest, Load_FinalStageWithTransitionsFails)
 {
     ExpectError(LoadStages(

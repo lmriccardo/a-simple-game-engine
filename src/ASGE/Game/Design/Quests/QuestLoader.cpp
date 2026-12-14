@@ -2,6 +2,7 @@
 #include "QuestErrors.hpp"
 
 #include <algorithm>
+#include <span>
 #include <unordered_set>
 #include <ASGE/Core/Traits.hpp>
 
@@ -13,6 +14,9 @@ namespace
 inline constexpr asge::str::StringView k_QuestRootNode   = "Quest";
 inline constexpr asge::str::StringView k_StageNode       = "Stage";
 inline constexpr asge::str::StringView k_PrerequisitesNode  = "Prerequisites";
+inline constexpr asge::str::StringView k_ExcludesNode       = "Excludes";
+inline constexpr asge::str::StringView k_FailIfNode         = "FailIf";
+inline constexpr asge::str::StringView k_EventNode          = "Event";
 inline constexpr asge::str::StringView k_ObjectiveNode   = "Objective";
 inline constexpr asge::str::StringView k_DescriptionNode = "Description";
 inline constexpr asge::str::StringView k_FlagSetNode     = "Flags";
@@ -48,6 +52,9 @@ inline constexpr asge::str::StringView k_AttributeIs       = "is";
 inline constexpr std::array<asge::str::StringView, 4> k_ObjectiveReserved = {
     k_AttributeId, k_AttributeType, k_AttributeCount, k_AttributeOptional
 };
+
+// FailIf event attributes that are not filters
+inline constexpr std::array<asge::str::StringView, 1> k_EventReserved = { k_AttributeType };
 
 /**
  * @brief Builds a failed BoolResult carrying a QuestError and a detail.
@@ -174,6 +181,38 @@ asge::BoolResult LoadQuestAttributes(
 }
 
 /**
+ * @brief Checks the event type and loads every non-reserved attribute as a filter.
+ */
+asge::BoolResult LoadFilters(
+    asge::formats::xml::XMLNode const& inNode, asge::game::quest::ObjectiveDef& ioObjective,
+    std::span<asge::str::StringView const> inReserved,
+    asge::game::quest::QuestEventRegistry const& inRegistry
+) {
+    auto const* fields = inRegistry.Fields( ioObjective.m_Type );
+    if ( !fields ) return Fail( Loader_UnknownEvent, ioObjective.m_Id + ": " + ioObjective.m_Type );
+
+    for ( auto const& [ name, attr ] : inNode.Attributes() )
+    {
+        if ( std::ranges::contains( inReserved, asge::str::StringView( name ) ) ) continue;
+
+        auto field = std::ranges::find( *fields, name, &asge::reflect::FieldInfo::Name );
+        if ( field == fields->end() ) return Fail( Loader_UnknownEventField, ioObjective.m_Type + "." + name );
+
+        // Register guarantees every field type has a filter type
+        auto const& validate = inRegistry.FindFilterType( field->Type() )->m_Validate;
+        if ( validate && !validate( attr.Value() ) )
+        {
+            return Fail( Loader_InvalidFilterValue,
+                ioObjective.m_Id + "." + name + "=\"" + asge::str::String( attr.Value() ) + "\"" );
+        }
+
+        ioObjective.m_Filters.emplace_back( name, asge::str::String( attr.Value() ) );
+    }
+
+    return asge::BoolResult::Ok();
+}
+
+/**
  * @brief Loads an objective and checks it against the registry.
  */
 asge::BoolResult LoadObjective(
@@ -193,28 +232,7 @@ asge::BoolResult LoadObjective(
     if ( outObjective.m_Count == 0 )
         return Fail( Loader_InvalidAttributeValue, outObjective.m_Id + ".count=\"0\"" );
 
-    auto const* fields = inRegistry.Fields( outObjective.m_Type );
-    if ( !fields ) return Fail( Loader_UnknownEvent, outObjective.m_Id + ": " + outObjective.m_Type );
-
-    for ( auto const& [ name, attr ] : inNode.Attributes() )
-    {
-        if ( std::ranges::contains( k_ObjectiveReserved, asge::str::StringView( name ) ) ) continue;
-
-        auto field = std::ranges::find( *fields, name, &asge::reflect::FieldInfo::Name );
-        if ( field == fields->end() ) return Fail( Loader_UnknownEventField, outObjective.m_Type + "." + name );
-
-        // Register guarantees every field type has a filter type
-        auto const& validate = inRegistry.FindFilterType( field->Type() )->m_Validate;
-        if ( validate && !validate( attr.Value() ) )
-        {
-            return Fail( Loader_InvalidFilterValue,
-                outObjective.m_Id + "." + name + "=\"" + asge::str::String( attr.Value() ) + "\"" );
-        }
-
-        outObjective.m_Filters.emplace_back( name, asge::str::String( attr.Value() ) );
-    }
-
-    return asge::BoolResult::Ok();
+    return LoadFilters( inNode, outObjective, k_ObjectiveReserved, inRegistry );
 }
 
 // ─── Small helpers ───────────────────────────────────────────────────────────
@@ -532,6 +550,66 @@ asge::BoolResult LoadStage( XMLNode const& inNode, QuestDef& outQuest, StageScop
     return asge::BoolResult::Ok();
 }
 
+// ─── Quest children ──────────────────────────────────────────────────────────
+
+/**
+ * @brief Loads an Excludes element: another quest of the set.
+ */
+asge::BoolResult LoadExcludes( XMLNode const& inNode, QuestDef& ioQuest, StageScope const& inScope )
+{
+    auto const quest = Require( inNode, k_AttributeQuest );
+    if ( !quest ) return Fail( quest.Error() );
+
+    auto const it = inScope.m_Set.m_QuestLookup.find( quest.Value() );
+    if ( it == inScope.m_Set.m_QuestLookup.end() || quest.Value() == ioQuest.m_Id )
+        return Fail( Loader_InvalidQuestName, String( quest.Value() ) );
+
+    ioQuest.m_Excludes.push_back( it->second );
+    return asge::BoolResult::Ok();
+}
+
+/**
+ * @brief Loads the Event elements of a FailIf block; there must be at least one.
+ */
+asge::BoolResult LoadFailIf( XMLNode const& inNode, QuestDef& ioQuest, StageScope const& inScope )
+{
+    for ( XMLNode const& child : inNode )
+    {
+        if ( StringView( child.Name() ) != k_EventNode ) return InvalidChild( inNode, child );
+
+        auto const type = Require( child, k_AttributeType );
+        if ( !type ) return Fail( type.Error() );
+
+        // The id only labels errors
+        ObjectiveDef event{ .m_Id = String( k_FailIfNode ), .m_Type = String( type.Value() ) };
+        if ( auto r = LoadFilters( child, event, k_EventReserved, inScope.m_Registry ); !r ) return r;
+        ioQuest.m_FailIf.push_back( std::move( event ) );
+    }
+
+    if ( ioQuest.m_FailIf.empty() ) return Fail( Loader_InvalidConditionGroup, "FailIf is empty" );
+    return asge::BoolResult::Ok();
+}
+
+/**
+ * @brief Loads one child element of a quest.
+ */
+asge::BoolResult LoadQuestChild(
+    XMLNode const& inRoot, XMLNode const& inChild, QuestDef& ioQuest, StageScope const& inScope )
+{
+    StringView const name = inChild.Name();
+
+    if ( name == k_StageNode )    return LoadStage( inChild, ioQuest, inScope );
+    if ( name == k_ExcludesNode ) return LoadExcludes( inChild, ioQuest, inScope );
+
+    // A loaded block is never empty, so these catch a second one
+    if ( name == k_PrerequisitesNode && ioQuest.m_Prerequisites.empty() )
+        return LoadConditions( inChild, ioQuest.m_Prerequisites, inScope );
+    if ( name == k_FailIfNode && ioQuest.m_FailIf.empty() )
+        return LoadFailIf( inChild, ioQuest, inScope );
+
+    return InvalidChild( inRoot, inChild );
+}
+
 // ─── Whole quest checks ──────────────────────────────────────────────────────
 
 /**
@@ -762,22 +840,7 @@ asge::BoolResult asge::game::quest::QuestLoader(
     // Unknown quest attributes are ignored
     for ( XMLNode const& child : root )
     {
-        StringView const name = child.Name();
-
-        if ( name == k_PrerequisitesNode )
-        {
-            // A loaded block is never empty, so this catches a second one
-            if ( !outQuest.m_Prerequisites.empty() ) return InvalidChild( root, child );
-            if ( auto r = LoadConditions( child, outQuest.m_Prerequisites, scope ); !r ) return r;
-        }
-        else if ( name == k_StageNode )
-        {
-            if ( auto r = LoadStage( child, outQuest, scope ); !r ) return r;
-        }
-        else
-        {
-            return InvalidChild( root, child );
-        }
+        if ( auto r = LoadQuestChild( root, child, outQuest, scope ); !r ) return r;
     }
 
     return ValidateQuest( outQuest );

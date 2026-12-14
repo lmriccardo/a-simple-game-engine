@@ -66,6 +66,11 @@ class QuestManager
     bool CountEvent( QuestInstance& ioInstance, str::String const& inEventName, reflect::ObjectRef inObjRef ) const;
 
     /**
+     * @brief True if the event matches any of the quest's FailIf events.
+     */
+    bool IsFailedBy( QuestDef const& inQuest, str::String const& inEventName, reflect::ObjectRef inObjRef ) const;
+
+    /**
      * @brief Moves the instance on from its completed stage and resets its progress.
      */
     void AdvanceStage( QuestInstance& ioInstance );
@@ -73,7 +78,8 @@ class QuestManager
     /**
      * @brief Counts an event toward every active quest.
      *
-     * One event moves a quest forward at most one stage.
+     * One event moves a quest forward at most one stage. A quest it fails
+     * does not progress.
      */
     void HandleQuestEvent( str::String const& inEventName, reflect::ObjectRef inObjRef );
 
@@ -131,7 +137,7 @@ public:
      * @brief Starts an Available quest.
      *
      * Fails if the quest is unknown, Locked or its prerequisites do not hold;
-     * does nothing if already started.
+     * does nothing if already started. Locks the Available quests it excludes.
      */
     BoolResult Start( str::StringView inQuestId );
 

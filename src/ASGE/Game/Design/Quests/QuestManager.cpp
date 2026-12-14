@@ -249,6 +249,13 @@ void asge::game::quest::QuestManager::AdvanceStage( QuestInstance& ioInstance )
     if ( stage.m_Final ) ioInstance.m_State = QuestState::Completed;
 }
 
+bool asge::game::quest::QuestManager::IsFailedBy(
+    QuestDef const& inQuest, str::String const& inEventName, reflect::ObjectRef inObjRef ) const
+{
+    return std::ranges::any_of( inQuest.m_FailIf,
+        [&]( ObjectiveDef const& inFailure ) { return m_Registry.Matches( inFailure, inEventName, inObjRef ); } );
+}
+
 bool asge::game::quest::QuestManager::CountEvent(
     QuestInstance& ioInstance, str::String const& inEventName, reflect::ObjectRef inObjRef ) const
 {
@@ -276,10 +283,18 @@ void asge::game::quest::QuestManager::HandleQuestEvent(
     // not move a quest that has yet to see this one
     struct Advance { std::size_t m_Instance; StageId m_From; StageId m_To; };
     std::vector<Advance> advanced;
+    std::vector<std::size_t> failed;
 
     for ( QuestInstance& instance : m_Instancies )
     {
         if ( instance.m_State != QuestState::Active ) continue;
+
+        if ( IsFailedBy( *instance.m_Quest, inEventName, inObjRef ) )
+        {
+            instance.m_State = QuestState::Failed;
+            failed.push_back( instance.m_Quest->m_Instance );
+            continue;
+        }
 
         if ( CountEvent( instance, inEventName, inObjRef ) && IsStageComplete( instance ) )
         {
@@ -287,6 +302,14 @@ void asge::game::quest::QuestManager::HandleQuestEvent(
             AdvanceStage( instance );
             advanced.push_back( { instance.m_Quest->m_Instance, from, instance.m_Stage } );
         }
+    }
+
+    for ( std::size_t const index : failed )
+    {
+        QuestInstance const& instance = m_Instancies[index];
+        StageDef const& stage = instance.m_Quest->m_Stages[ instance.m_Stage ];
+
+        m_Registry.m_OnQuestFailed.Emit( { instance, stage, m_QuestSet.m_Flags } );
     }
 
     for ( auto const& [ index, from, to ] : advanced )
@@ -368,6 +391,12 @@ asge::BoolResult asge::game::quest::QuestManager::Start(str::StringView inQuestI
     instance.m_Stage = initial;
     instance.m_State = QuestState::Active;
     instance.m_Progress.assign( stage.m_Objectives.size(), 0 );
+
+    for ( std::size_t const index : def->m_Excludes )
+    {
+        QuestInstance& rival = m_Instancies[index];
+        if ( rival.m_State == QuestState::Available ) rival.m_State = QuestState::Locked;
+    }
 
     m_Registry.m_OnQuestEntered.Emit( { instance, stage, m_QuestSet.m_Flags } );
     EnterStage( instance, stage );

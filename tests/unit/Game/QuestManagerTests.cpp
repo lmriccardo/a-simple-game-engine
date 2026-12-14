@@ -646,6 +646,56 @@ TEST_F(QuestManagerTest, Prerequisites_BlockStartUntilTheyHold)
 }
 
 
+TEST_F(QuestManagerTest, FailIf_FailsTheActiveQuestWithoutProgressingIt)
+{
+    int failures = 0;
+    m_Manager.Registry().ConnectOnQuestFailed([&failures](QuestContext const&) { ++failures; });
+    ASSERT_TRUE(Load("doomed.quest",
+        "<Quest id=\"doomed\" title=\"Doomed\">\n"
+        "  <FailIf>\n"
+        "    <Event type=\"EnemyKilled\" kind=\"hunter\"/>\n"
+        "  </FailIf>\n"
+        "  <Stage id=\"go\" initial=\"true\" next=\"end\">\n"
+        "    <Objective id=\"kill\" type=\"EnemyKilled\" count=\"2\"/>\n"
+        "  </Stage>\n"
+        "  <Stage id=\"end\" final=\"true\"/>\n"
+        "</Quest>\n"));
+    ASSERT_TRUE(m_Manager.Start("doomed"));
+
+    m_Bus.Emit(EnemyKilled{ "wolf", 1 });
+    m_Bus.Emit(EnemyKilled{ "hunter", 1 });
+    m_Bus.Emit(EnemyKilled{ "wolf", 1 });
+
+    auto const* instance = m_Manager.Find("doomed");
+    EXPECT_EQ(instance->m_State, QuestState::Failed);
+    EXPECT_EQ(instance->m_Progress, (std::vector<std::uint32_t>{ 1 }));
+    EXPECT_EQ(failures, 1);
+
+    ASSERT_TRUE(m_Manager.LoadProgress(m_Manager.SaveProgress()));
+    EXPECT_EQ(instance->m_State, QuestState::Failed);
+}
+
+TEST_F(QuestManagerTest, Excludes_StartingAQuestLocksTheRival)
+{
+    auto const quest = [](std::string const& inId, std::string const& inExtra) {
+        return "<Quest id=\"" + inId + "\" title=\"Q\">\n" + inExtra +
+            "  <Stage id=\"go\" initial=\"true\" next=\"end\">\n"
+            "    <Objective id=\"arrive\" type=\"AreaEntered\"/>\n"
+            "  </Stage>\n"
+            "  <Stage id=\"end\" final=\"true\"/>\n"
+            "</Quest>\n";
+    };
+    ASSERT_TRUE(LoadAll({
+        { "hunter.quest", quest("hunter", "  <Excludes quest=\"poacher\"/>\n") },
+        { "poacher.quest", quest("poacher", "") } }));
+
+    ASSERT_TRUE(m_Manager.Start("hunter"));
+
+    EXPECT_EQ(m_Manager.Find("poacher")->m_State, QuestState::Locked);
+    EXPECT_FALSE(m_Manager.CanStart("poacher"));
+    ExpectError(m_Manager.Start("poacher"), QuestError::Manager_LockedQuest);
+}
+
 TEST_F(QuestManagerTest, LoadQuestSet_TwoFlagBlocksFails)
 {
     WriteFile("set.xml", "<QuestSet>\n  <Flags/>\n  <Flags/>\n</QuestSet>\n");
