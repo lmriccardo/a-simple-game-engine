@@ -6,6 +6,7 @@ add_executable(ASGE_EditorTests
     EntityGroupsTests.cpp
     AssetTreeTests.cpp
     AnimGraphTests.cpp
+    QuestDocTests.cpp
     ${CMAKE_SOURCE_DIR}/editor/CppProject.cpp
     ${CMAKE_SOURCE_DIR}/editor/CppBuild.cpp
     ${CMAKE_SOURCE_DIR}/editor/Toolchain.cpp
@@ -13,6 +14,7 @@ add_executable(ASGE_EditorTests
     ${CMAKE_SOURCE_DIR}/editor/EntityGroups.cpp
     ${CMAKE_SOURCE_DIR}/editor/AssetTree.cpp
     ${CMAKE_SOURCE_DIR}/editor/AnimGraph.cpp
+    ${CMAKE_SOURCE_DIR}/editor/QuestDoc.cpp
 )
 
 target_include_directories(ASGE_EditorTests PRIVATE "${CMAKE_SOURCE_DIR}/editor")
