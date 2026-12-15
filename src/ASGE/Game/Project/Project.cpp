@@ -73,6 +73,8 @@ asge::Result<asge::game::project::ProjectData> asge::game::project::LoadProjectF
         data.m_MainScene = Resolve( base, main );
     }
 
+    data.m_QuestSet = doc.Get<std::string>( "QuestSet", {} );
+
     if ( doc.HasTable( "View" ) )
     {
         auto const view = doc.GetTable( "View" ).Value();
