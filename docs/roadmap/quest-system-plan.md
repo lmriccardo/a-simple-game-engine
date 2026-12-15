@@ -10,7 +10,7 @@ The sections after this one are the original design. Where they disagree with th
 | 2: `QuestManager` state machine | Done, without the reentrancy queue |
 | 3: save / load | Done |
 | 4: vocabulary | Done except `Reward` |
-| 5: quest editor | Designed, not started (see Phase 5) |
+| 5: quest editor | Steps 1 to 4 done (window and stage graph); generator and vocabulary export open (see Phase 5) |
 
 ### Differences from the design
 
@@ -416,11 +416,22 @@ Node positions go in a `.layout` file next to each quest file, as Animation Grap
 
 The writer must put one XML element per line, because the engine's parser does not read more.
 
-Exit: the demo quest set opens in the editor, is changed, saved, and runs in `quest_demo`.
+Exit: a quest set opens in the editor, is changed, saved, and loads in the engine.
+
+### Differences from the design
+- The window opens from **Designer > Quest** (New, Open, Save All, Load Vocabulary), not from the Asset Browser.
+- Quest paths in a set are virtual. When the file system does not resolve one, the editor looks for a parent folder of the set named like the first path segment.
+- The vocabulary is `questvocabulary.xml` next to the set. A new set starts from a starter vocabulary, and **Load Vocabulary** picks another file.
+- The editor opens only the root element each reader expects, so a vocabulary cannot be opened as a quest set.
+- A quest created in the editor is saved as `<id>.xml`; a quest already on disk keeps its file name.
+- The graph replaces the stage list: stages are added and deleted from the graph's context menus.
+
+### Remaining
+- Generate the vocabulary file from the game's registry.
+- The C++ project generator writes `RegisterQuests` (Decision 4).
 
 ### To decide
 - Whether the generator also writes the `Register` stubs from the vocabulary file.
-- Where the vocabulary file lives and how the editor finds it (a project setting, or a fixed name next to the quest set).
 - Whether fields need a `type` (number, bool) so the editor can check values that have no list.
 
 ## Future steps (add only when a specific problem appears)
