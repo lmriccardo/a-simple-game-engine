@@ -10,7 +10,7 @@ The sections after this one are the original design. Where they disagree with th
 | 2: `QuestManager` state machine | Done, without the reentrancy queue |
 | 3: save / load | Done |
 | 4: vocabulary | Done except `Reward` |
-| 5: editor panel | Not started |
+| 5: quest editor | Designed, not started (see Phase 5) |
 
 ### Differences from the design
 
@@ -335,12 +335,93 @@ Here is a full XML example
 </Quest>
 ```
 
-## Phase 5: editor panel
-Owner: the editor, reading the registry.
-- The quest event registry already provides event names and field names; add equivalent registries for conditions and actions, with field kinds that decide the widget (dropdown of valid ids, text, number). The engine provides the registration mechanism; the game fills it in.
-- Form-based panel: stage list, objective rows with event-type dropdowns, live validation.
-- Save and load quests through the same serializer / loader as the runtime.
-- Exit: the Phase 2 quest authored in the editor runs unchanged.
+## Phase 5: quest editor
+Status: proposed design, not yet approved or started. It replaces the earlier form-based panel plan and goes straight to the final shape.
+
+### Goal
+Author a whole quest set in `asge-editor`: quests, stages, objectives, transitions, conditions and flags. The editor stays independent of the game's C++ types: it never needs the game's events, actions or conditions to be compiled in.
+
+### The problem
+Events, name tables, actions and conditions are registered in game C++, which the editor does not run. So the editor cannot fill its dropdowns from the registry, and cannot run `QuestSetLoader` as it is.
+
+### Decisions
+**1. The editor has its own model of the files.** It does not edit `QuestSet` / `QuestDef`. The Animation Graph editor already works this way (`AnimMachineDoc`). This is needed even with the game's types available, because `QuestSetLoader`:
+- stops at the first error,
+- rejects a half-finished quest, which an editor must be able to open and save,
+- turns names into indices and folds `<Not>` into a flag on its child.
+
+**2. The vocabulary is declared by hand in a file.** It describes what the game registered:
+
+```xml
+<QuestVocabulary>
+  <Event name="EnemyKilled">
+    <Field name="target" values="wolf,bear,hunter"/>
+  </Event>
+  <Action name="give_reward"/>
+  <Condition name="MinLevel">
+    <Arg name="value"/>
+  </Condition>
+</QuestVocabulary>
+```
+
+`values` is optional: with it the editor shows a dropdown, without it a text box.
+
+**3. Validation rules are not written twice.** The loader asks the registry only four things: the fields of an event, whether a filter value is valid, whether an action exists and whether a condition exists. Put those four behind a small interface. `QuestEventRegistry` implements it for the game, the editor implements it from the vocabulary file, and the same loader validates both.
+
+**4. Generated projects register before loading.** The loader validates against the registry, so every registration must exist before the quest set is loaded, and after the content the registrations refer to (for example the prefab table behind a name table). The generated C++ project gets a `RegisterQuests( QuestManager& )` function in its own file, filled in by the user, and the generated startup calls it in this order: create the manager, load content, `RegisterQuests`, load the quest set, start quests. An "unknown event" error from the loader says the name may not be registered yet.
+
+### What this costs
+- The vocabulary file can fall behind the C++ code. The editor then reports no problem and the game fails at load with "unknown event". This is accepted because it fails loudly. The game could later export the same format from its registry, with no change to the editor.
+- A field without `values` cannot be checked in the editor, so `level="abc"` is only caught when the game loads.
+- Saving from the editor drops XML comments written by hand.
+- The loader reports one error per quest.
+
+### The window
+A large floating window like Animation Graph, opened from the Asset Browser on a quest set file. One window edits the whole set, because prerequisites and `Excludes` link quests to each other.
+
+```text
++ Quest Editor - questset.xml * ------------------------------------------+
+| [New quest] [Save] [Save All]                                           |
++--------------+-----------------------------------+----------------------+
+| QUESTS       | The Hunter's Trust                | STAGE: decide        |
+|  Wolves      |                                   | Description [______] |
+| >Hunter's    |  [track]-->[decide]--next-->[complete]                   |
+|  Poacher     |                +--(1)-->[mercy_end]| Objectives   [+]    |
+|              |                                   | On enter     [+]     |
+| FLAGS    [+] |                                   | Transitions  [^v]    |
+|  spared_pup  |                                   |  (1) -> mercy_end    |
+|  trusts_you  |                                   |    Flag spared_pup   |
+|              |                                   |    MinLevel 3        |
++--------------+-----------------------------------+----------------------+
+| PROBLEMS  the_poachers_deal: stage "deliver" has no objective           |
++-------------------------------------------------------------------------+
+```
+
+| Area | Content |
+|---|---|
+| Left | The quests of the set and its flags |
+| Centre | The stage graph. `next` is a solid arrow; transitions are numbered in the order they are checked |
+| Right | Whatever is selected. With nothing selected, the quest: title, prerequisites, `Excludes`, `FailIf`. Conditions are an editable tree |
+| Bottom | Problems reported by the loader |
+
+Events, targets, actions, conditions, flags and quest and stage names are picked from lists, not typed.
+
+### Order of work
+1. Engine: the vocabulary interface, with the loader taking it instead of `QuestEventRegistry`.
+2. Editor: read the vocabulary file, and read and write quest sets and quests in the editor's model. Test: open and save the demo set, then load it in the game.
+3. Editor: the window, with the quest list, inspector and problems.
+4. Editor: the stage graph.
+
+Node positions go in a `.layout` file next to each quest file, as Animation Graph does.
+
+The writer must put one XML element per line, because the engine's parser does not read more.
+
+Exit: the demo quest set opens in the editor, is changed, saved, and runs in `quest_demo`.
+
+### To decide
+- Whether the generator also writes the `Register` stubs from the vocabulary file.
+- Where the vocabulary file lives and how the editor finds it (a project setting, or a fixed name next to the quest set).
+- Whether fields need a `type` (number, bool) so the editor can check values that have no list.
 
 ## Future steps (add only when a specific problem appears)
 
