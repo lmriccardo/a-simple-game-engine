@@ -426,9 +426,11 @@ Exit: a quest set opens in the editor, is changed, saved, and loads in the engin
 - A quest created in the editor is saved as `<id>.xml`; a quest already on disk keeps its file name.
 - The graph replaces the stage list: stages are added and deleted from the graph's context menus.
 
+- The vocabulary file can be written from the game's registry with `QuestEventRegistry::ExportVocabulary`. It lists names only: value lists and condition arguments are added by hand.
+- A `.asgeproject` names its quest set with a top-level `QuestSet` (virtual path), set from **Designer > Quest > Use as Project Quest Set**. Only then does the generated C++ project get a `QuestManager`, a user-owned `states/RegisterQuests.cpp` (Decision 4) and `Quests()` in its states.
+
 ### Remaining
-- Generate the vocabulary file from the game's registry.
-- The C++ project generator writes `RegisterQuests` (Decision 4).
+- Build a generated project with a quest set, to check the generated code compiles.
 
 ### To decide
 - Whether the generator also writes the `Register` stubs from the vocabulary file.
