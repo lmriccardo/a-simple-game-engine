@@ -14,6 +14,7 @@
 #include "AnimClipSetPanel.hpp"
 #include "AnimPreview.hpp"
 #include "AnimGraphPanel.hpp"
+#include "QuestEditorPanel.hpp"
 #include "BuildOutputPanel.hpp"
 #include "CppBuild.hpp"
 #include "CppProject.hpp"
@@ -904,6 +905,7 @@ int main(int, char**)
     CppBuild cppBuild;
     bool showAnimGraph = false;
     bool showClipSet = false;
+    bool showQuestEditor = false;
     bool animPreview = false;
     bool showBuildOutput = false; // opens by itself when a compile or run starts
     enum class CppAction { None, Compile, Run, CompileAndRun };
@@ -1834,6 +1836,20 @@ int main(int, char**)
                         if (!anyLayer) ImGui::TextDisabled("No layer scenes yet (set a scene's Kind to Layer)");
                         ImGui::EndMenu();
                     }
+                    ImGui::EndMenu();
+                }
+                ImGui::EndMenu();
+            }
+            if (ImGui::BeginMenu("Designer"))
+            {
+                if (ImGui::BeginMenu("Quest"))
+                {
+                    if (ImGui::MenuItem("New Quest Set...")) AskNewQuestSet(window);
+                    if (ImGui::MenuItem("Open Quest Set...")) AskOpenQuestSet(window);
+                    if (ImGui::MenuItem("Save All", nullptr, false, HasQuestSet())) SaveAllQuests();
+                    if (ImGui::MenuItem("Load Vocabulary...", nullptr, false, HasQuestSet())) AskOpenQuestVocabulary(window);
+                    ImGui::Separator();
+                    if (ImGui::MenuItem("Quest Editor", nullptr, showQuestEditor, HasQuestSet())) showQuestEditor = !showQuestEditor;
                     ImGui::EndMenu();
                 }
                 ImGui::EndMenu();
@@ -3292,6 +3308,7 @@ int main(int, char**)
             if (animPreview) BeginAnimPreview(sceneManager.GetRegistry());
             else EndAnimPreview(sceneManager.GetRegistry());
         }
+        DrawQuestEditorPanel(showQuestEditor, window, vfs);
         if (showClipSet) DrawAnimClipSetPanel(showClipSet, window, vfs, assets, sceneManager.GetRegistry());
 
         // Flushes this frame's gizmo-drag/inspector edits (and any Hierarchy

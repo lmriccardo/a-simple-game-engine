@@ -97,6 +97,17 @@ protected:
     }
 };
 
+TEST_F( QuestDocTest, Readers_RejectAFileOfAnotherKind )
+{
+    auto const vocabulary = Write( "vocabulary.xml", kVocabularyXml );
+    auto const set = Write( "set.xml", kQuestSetXml );
+
+    EXPECT_FALSE( ReadQuestSet( vocabulary ) );
+    EXPECT_FALSE( ReadQuest( set ) );
+    EXPECT_FALSE( ReadVocabulary( set ) );
+    EXPECT_TRUE( ReadQuestSet( set ) );
+}
+
 TEST_F( QuestDocTest, ReadQuest_KeepsEveryElement )
 {
     auto quest = ReadQuest( Write( "q.xml", kQuestXml ) );
@@ -185,6 +196,62 @@ TEST_F( QuestDocTest, Vocabulary_AnswersFromTheFile )
     EXPECT_NE( vocabulary.FindActionId( "give_reward" ), k_InvalidIndex );
     EXPECT_EQ( vocabulary.FindActionId( "nope" ), k_InvalidIndex );
     EXPECT_NE( vocabulary.FindConditionId( "MinLevel" ), k_InvalidIndex );
+}
+
+TEST_F( QuestDocTest, StarterVocabulary_WritesAndReadsBack )
+{
+    auto const path = m_Dir / "starter.xml";
+    ASSERT_TRUE( BuildVocabularyXml( StarterVocabulary() ).SaveToFile( path ) );
+
+    auto read = ReadVocabulary( path );
+    ASSERT_TRUE( read );
+    DocVocabulary vocabulary( read.Value() );
+    EXPECT_TRUE( vocabulary.IsValidFilter( "EnemyKilled", "target", "wolf" ) );
+    EXPECT_FALSE( vocabulary.IsValidFilter( "EnemyKilled", "target", "dragon" ) );
+    EXPECT_NE( vocabulary.FindActionId( "give_reward" ), asge::game::quest::k_InvalidIndex );
+    EXPECT_NE( vocabulary.FindConditionId( "MinLevel" ), asge::game::quest::k_InvalidIndex );
+}
+
+TEST_F( QuestDocTest, ValidateQuest_ReportsWhatTheLoaderRejects )
+{
+    auto vocabularyFile = ReadVocabulary( Write( "vocabulary.xml", kVocabularyXml ) );
+    auto setFile = ReadQuestSet( Write( "set.xml", kQuestSetXml ) );
+    auto questFile = ReadQuest( Write( "q.xml", kQuestXml ) );
+    ASSERT_TRUE( vocabularyFile && setFile && questFile );
+
+    VocabularyDoc const vocabulary = vocabularyFile.Value();
+    QuestSetDoc set = setFile.Value();
+    QuestDoc quest = questFile.Value();
+
+    // The demo quest excludes a quest this small set does not list
+    EXPECT_FALSE( ValidateQuest( set, vocabulary, quest ) );
+
+    set.m_Quests.push_back( { .m_Name = "the_poachers_deal", .m_Path = "assets/quest_3.xml" } );
+    auto ok = ValidateQuest( set, vocabulary, quest );
+    EXPECT_TRUE( ok ) << ok.Error().s_Detail;
+
+    quest.m_Stages[0].m_Objectives[0].m_Type = "BossKilled";
+    EXPECT_FALSE( ValidateQuest( set, vocabulary, quest ) );
+}
+
+TEST_F( QuestDocTest, ValidateQuest_AcceptsAnEventWithoutFields )
+{
+    auto vocabularyFile = ReadVocabulary( Write( "vocabulary.xml", kVocabularyXml ) );
+    auto setFile = ReadQuestSet( Write( "set.xml", kQuestSetXml ) );
+    auto questFile = ReadQuest( Write( "q.xml", kQuestXml ) );
+    ASSERT_TRUE( vocabularyFile && setFile && questFile );
+
+    VocabularyDoc vocabulary = vocabularyFile.Value();
+    QuestSetDoc set = setFile.Value();
+    QuestDoc quest = questFile.Value();
+    set.m_Quests.push_back( { .m_Name = "the_poachers_deal", .m_Path = "assets/quest_3.xml" } );
+
+    vocabulary.m_Events.push_back( { .m_Name = "BossKilled" } );
+    quest.m_Stages[0].m_Objectives[0].m_Type = "BossKilled";
+    quest.m_Stages[0].m_Objectives[0].m_Filters.clear();
+
+    auto result = ValidateQuest( set, vocabulary, quest );
+    EXPECT_TRUE( result ) << result.Error().s_Detail;
 }
 
 }

@@ -164,8 +164,23 @@ public:
  */
 [[nodiscard]] asge::Result<QuestDoc> ReadQuest( std::filesystem::path const& inPath );
 
+/** @brief Builds the XML tree of a vocabulary file. */
+[[nodiscard]] asge::formats::xml::XMLNode BuildVocabularyXml( VocabularyDoc const& inDoc );
+
+/** @brief A vocabulary with one example event, action and condition, to copy from. */
+[[nodiscard]] VocabularyDoc StarterVocabulary();
+
 /** @brief Builds the XML tree of a quest set; empty values are left out so the engine reports them. */
 [[nodiscard]] asge::formats::xml::XMLNode BuildQuestSetXml( QuestSetDoc const& inDoc );
 
 /** @brief Builds the XML tree of a quest; empty values are left out so the engine reports them. */
 [[nodiscard]] asge::formats::xml::XMLNode BuildQuestXml( QuestDoc const& inDoc );
+
+/**
+ * @brief Checks a quest with the engine's loader.
+ *
+ * Names and flags come from inSet and events, actions and conditions from
+ * inVocabulary. The loader stops at the first error, so there is one per quest.
+ */
+[[nodiscard]] asge::BoolResult ValidateQuest(
+    QuestSetDoc const& inSet, VocabularyDoc const& inVocabulary, QuestDoc const& inQuest );

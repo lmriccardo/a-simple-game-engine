@@ -1,10 +1,14 @@
 #include "QuestDoc.hpp"
 
 #include <algorithm>
+#include <atomic>
+#include <format>
 #include <initializer_list>
 #include <ranges>
 
 #include <ASGE/Game/Design/Quests/QuestData.hpp>
+#include <ASGE/Game/Design/Quests/QuestErrors.hpp>
+#include <ASGE/Game/Design/Quests/QuestLoader.hpp>
 
 namespace
 {
@@ -15,6 +19,11 @@ std::string AttrOf( XMLNode const& inNode, std::string_view inName )
 {
     auto const* attr = inNode.Find( inName );
     return attr ? std::string( attr->Value() ) : std::string{};
+}
+
+bool HasRoot( XMLNode const& inRoot, std::string_view inName )
+{
+    return inRoot.Name() == inName;
 }
 
 /** @brief Adds an attribute unless its value is empty, so the engine reports it as missing. */
@@ -216,6 +225,9 @@ asge::Result<VocabularyDoc> ReadVocabulary( std::filesystem::path const& inPath 
 {
     auto parsed = asge::formats::xml::Parse( inPath );
     if ( !parsed ) return asge::Result<VocabularyDoc>::Err( parsed.Error() );
+    if ( !HasRoot( parsed.Value(), "QuestVocabulary" ) )
+        return asge::Result<VocabularyDoc>::Err(
+            make_error_code( asge::errors::QuestError::Loader_InvalidXmlNodeName ), parsed.Value().Name() );
 
     VocabularyDoc doc;
     for ( auto const& child : parsed.Value() )
@@ -259,6 +271,9 @@ asge::Result<QuestSetDoc> ReadQuestSet( std::filesystem::path const& inPath )
 {
     auto parsed = asge::formats::xml::Parse( inPath );
     if ( !parsed ) return asge::Result<QuestSetDoc>::Err( parsed.Error() );
+    if ( !HasRoot( parsed.Value(), "QuestSet" ) )
+        return asge::Result<QuestSetDoc>::Err(
+            make_error_code( asge::errors::QuestError::Loader_InvalidXmlNodeName ), parsed.Value().Name() );
 
     QuestSetDoc doc;
     doc.m_Flags = ReadNames( parsed.Value(), "Flags", "Flag" );
@@ -274,6 +289,9 @@ asge::Result<QuestDoc> ReadQuest( std::filesystem::path const& inPath )
 {
     auto parsed = asge::formats::xml::Parse( inPath );
     if ( !parsed ) return asge::Result<QuestDoc>::Err( parsed.Error() );
+    if ( !HasRoot( parsed.Value(), "Quest" ) )
+        return asge::Result<QuestDoc>::Err(
+            make_error_code( asge::errors::QuestError::Loader_InvalidXmlNodeName ), parsed.Value().Name() );
 
     auto const& root = parsed.Value();
     QuestDoc doc{ .m_Id = AttrOf( root, "id" ), .m_Title = AttrOf( root, "title" ) };
@@ -295,6 +313,45 @@ asge::Result<QuestDoc> ReadQuest( std::filesystem::path const& inPath )
         }
     }
     return asge::Result<QuestDoc>::Ok( std::move( doc ) );
+}
+
+XMLNode BuildVocabularyXml( VocabularyDoc const& inDoc )
+{
+    XMLNode root( "QuestVocabulary" );
+
+    for ( auto const& event : inDoc.m_Events )
+    {
+        XMLNode& eventNode = AddNode( root, "Event" );
+        SetAttr( eventNode, "name", event.m_Name );
+        for ( auto const& field : event.m_Fields )
+        {
+            XMLNode& fieldNode = AddNode( eventNode, "Field" );
+            SetAttr( fieldNode, "name", field.m_Name );
+
+            std::string values;
+            for ( auto const& value : field.m_Values ) values += ( values.empty() ? "" : "," ) + value;
+            SetAttr( fieldNode, "values", values );
+        }
+    }
+
+    for ( auto const& action : inDoc.m_Actions ) SetAttr( AddNode( root, "Action" ), "name", action );
+
+    for ( auto const& condition : inDoc.m_Conditions )
+    {
+        XMLNode& conditionNode = AddNode( root, "Condition" );
+        SetAttr( conditionNode, "name", condition.m_Name );
+        for ( auto const& arg : condition.m_Args ) SetAttr( AddNode( conditionNode, "Arg" ), "name", arg );
+    }
+    return root;
+}
+
+VocabularyDoc StarterVocabulary()
+{
+    return {
+        .m_Events     = { { .m_Name = "EnemyKilled", .m_Fields = { { .m_Name = "target", .m_Values = { "wolf", "bear" } } } } },
+        .m_Actions    = { "give_reward" },
+        .m_Conditions = { { .m_Name = "MinLevel", .m_Args = { "value" } } },
+    };
 }
 
 XMLNode BuildQuestSetXml( QuestSetDoc const& inDoc )
@@ -343,4 +400,32 @@ XMLNode BuildQuestXml( QuestDoc const& inDoc )
 
     for ( auto const& stage : inDoc.m_Stages ) WriteStage( root, stage );
     return root;
+}
+
+asge::BoolResult ValidateQuest(
+    QuestSetDoc const& inSet, VocabularyDoc const& inVocabulary, QuestDoc const& inQuest )
+{
+    using namespace asge::game::quest;
+
+    static std::atomic<unsigned> s_Counter{ 0 };
+    auto const tmp = std::filesystem::temp_directory_path()
+        / std::format( "asge_quest_check_{}_{}.xml", reinterpret_cast<std::uintptr_t>( &s_Counter ), s_Counter++ );
+    if ( auto saved = BuildQuestXml( inQuest ).SaveToFile( tmp ); !saved ) return saved;
+
+    QuestSet set;
+    for ( auto const& flag : inSet.m_Flags ) set.m_Flags.Declare( flag );
+    for ( auto const& quest : inSet.m_Quests )
+    {
+        set.m_QuestLookup.emplace( quest.m_Name, set.m_Quests.size() );
+        set.m_Quests.emplace_back();
+    }
+
+    DocVocabulary const vocabulary( inVocabulary );
+    asge::filesystem::VirtualFileSystem const vfs;
+    QuestDef loaded;
+    auto result = QuestLoader( tmp, QuestLoaderContext{ vocabulary, vfs }, set, loaded );
+
+    std::error_code ec;
+    std::filesystem::remove( tmp, ec );
+    return result;
 }
