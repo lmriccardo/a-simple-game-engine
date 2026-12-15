@@ -12,6 +12,7 @@
 #include "QuestData.hpp"
 #include "QuestErrors.hpp"
 #include "NameTable.hpp"
+#include "QuestVocabulary.hpp"
 
 namespace asge::game::quest
 {
@@ -23,7 +24,7 @@ class QuestManager;
  *
  * Must not outlive the bus.
  */
-class QuestEventRegistry
+class QuestEventRegistry : public QuestVocabulary
 {
     friend class QuestManager;
     
@@ -180,7 +181,7 @@ public:
     /**
      * @brief Id of the action named inName; k_InvalidIndex if unknown.
      */
-    ActionId FindActionId( str::StringView inName ) const noexcept;
+    ActionId FindActionId( str::StringView inName ) const noexcept override;
 
     /**
      * @brief Makes inCallback available to quest files as <Condition name>.
@@ -198,7 +199,17 @@ public:
     /**
      * @brief Id of the condition named inName; k_InvalidIndex if unknown.
      */
-    std::size_t FindConditionId( str::StringView inName ) const noexcept;
+    std::size_t FindConditionId( str::StringView inName ) const noexcept override;
+
+    /** @brief True if an event is registered as inEventName. */
+    bool HasEvent( str::String const& inEventName ) const noexcept override;
+
+    /** @brief True if the event inEventName has a quest-visible field inField. */
+    bool HasEventField( str::String const& inEventName, str::StringView inField ) const noexcept override;
+
+    /** @brief True if inValue is usable as a filter on inEventName.inField. */
+    bool IsValidFilter(
+        str::String const& inEventName, str::StringView inField, str::StringView inValue ) const override;
 
     /**
      * @brief True if inEvent, emitted as inEventName, satisfies inObjective.

@@ -186,21 +186,19 @@ asge::BoolResult LoadQuestAttributes(
 asge::BoolResult LoadFilters(
     asge::formats::xml::XMLNode const& inNode, asge::game::quest::ObjectiveDef& ioObjective,
     std::span<asge::str::StringView const> inReserved,
-    asge::game::quest::QuestEventRegistry const& inRegistry
+    asge::game::quest::QuestVocabulary const& inRegistry
 ) {
-    auto const* fields = inRegistry.Fields( ioObjective.m_Type );
-    if ( !fields ) return Fail( Loader_UnknownEvent, ioObjective.m_Id + ": " + ioObjective.m_Type );
+    if ( !inRegistry.HasEvent( ioObjective.m_Type ) )
+        return Fail( Loader_UnknownEvent, ioObjective.m_Id + ": " + ioObjective.m_Type );
 
     for ( auto const& [ name, attr ] : inNode.Attributes() )
     {
         if ( std::ranges::contains( inReserved, asge::str::StringView( name ) ) ) continue;
 
-        auto field = std::ranges::find( *fields, name, &asge::reflect::FieldInfo::Name );
-        if ( field == fields->end() ) return Fail( Loader_UnknownEventField, ioObjective.m_Type + "." + name );
+        if ( !inRegistry.HasEventField( ioObjective.m_Type, name ) )
+            return Fail( Loader_UnknownEventField, ioObjective.m_Type + "." + name );
 
-        // Register guarantees every field type has a filter type
-        auto const& validate = inRegistry.FindFilterType( field->Type() )->m_Validate;
-        if ( validate && !validate( attr.Value() ) )
+        if ( !inRegistry.IsValidFilter( ioObjective.m_Type, name, attr.Value() ) )
         {
             return Fail( Loader_InvalidFilterValue,
                 ioObjective.m_Id + "." + name + "=\"" + asge::str::String( attr.Value() ) + "\"" );
@@ -217,7 +215,7 @@ asge::BoolResult LoadFilters(
  */
 asge::BoolResult LoadObjective(
     asge::formats::xml::XMLNode const& inNode, asge::game::quest::ObjectiveDef& outObjective,
-    asge::game::quest::QuestEventRegistry const& inRegistry
+    asge::game::quest::QuestVocabulary const& inRegistry
 ) {
     using namespace asge::game::quest;
 
@@ -248,7 +246,7 @@ using asge::str::StringView;
 struct StageScope
 {
     QuestSet const&             m_Set;        // Flags and quest names
-    QuestEventRegistry const&   m_Registry;   // Events, actions and conditions
+    QuestVocabulary const&      m_Registry;   // Events, actions and conditions
     std::vector<String> const&  m_StageNames; // Stage ids of the quest, by index
 };
 

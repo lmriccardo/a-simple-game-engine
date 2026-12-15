@@ -150,6 +150,34 @@ std::size_t asge::game::quest::QuestEventRegistry::FindConditionId(str::StringVi
     return it == m_ConditionNames.end() ? k_InvalidIndex : it->second;
 }
 
+bool asge::game::quest::QuestEventRegistry::HasEvent(str::String const &inEventName) const noexcept
+{
+    return Fields( inEventName ) != nullptr;
+}
+
+bool asge::game::quest::QuestEventRegistry::HasEventField(
+    str::String const &inEventName, str::StringView inField) const noexcept
+{
+    auto const* fields = Fields( inEventName );
+    return fields && std::ranges::any_of( *fields,
+        [&]( reflect::FieldInfo const& f ) { return str::StringView( f.Name() ) == inField; } );
+}
+
+bool asge::game::quest::QuestEventRegistry::IsValidFilter(
+    str::String const &inEventName, str::StringView inField, str::StringView inValue) const
+{
+    auto const* fields = Fields( inEventName );
+    if ( !fields ) return false;
+
+    auto field = std::ranges::find_if( *fields,
+        [&]( reflect::FieldInfo const& f ) { return str::StringView( f.Name() ) == inField; } );
+    if ( field == fields->end() ) return false;
+
+    // Register guarantees every field type has a filter type
+    auto const& validate = FindFilterType( field->Type() )->m_Validate;
+    return !validate || validate( inValue );
+}
+
 bool asge::game::quest::QuestEventRegistry::Matches(
     ObjectiveDef const &inObjective, str::String const &inEventName, reflect::ObjectRef inEvent) const
 {

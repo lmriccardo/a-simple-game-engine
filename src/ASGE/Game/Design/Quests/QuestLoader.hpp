@@ -8,7 +8,7 @@
 #include <ASGE/Core/Formats/XML/XML.hpp>
 
 #include "QuestData.hpp"
-#include "QuestEventRegistry.hpp"
+#include "QuestVocabulary.hpp"
 
 namespace asge::game::quest
 {
@@ -18,7 +18,7 @@ namespace asge::game::quest
  */
 struct QuestLoaderContext
 {
-    QuestEventRegistry const&            m_Registry; // Events, filters and actions to check against
+    QuestVocabulary const&               m_Registry; // Events, filters and actions to check against
     filesystem::VirtualFileSystem const& m_Vfs;      // Resolves the quest file paths
 };
 

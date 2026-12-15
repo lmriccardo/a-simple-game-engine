@@ -1,4 +1,5 @@
 #include <ASGE/Game/Design/Quests/QuestLoader.hpp>
+#include <ASGE/Game/Design/Quests/QuestEventRegistry.hpp>
 
 #include <gtest/gtest.h>
 
@@ -457,6 +458,43 @@ TEST_F(QuestLoaderTest, Load_NextLoopReturnsStageCycle)
         "<Stage id=\"b\" next=\"a\">\n"
         "  <Objective id=\"p\" type=\"EnemyKilled\"/>\n"
         "</Stage>\n" + std::string(k_EndStage)), QuestError::Loader_StageCycle);
+}
+
+// A vocabulary that only knows names, like a tool without the game's C++ types
+class NamesOnlyVocabulary : public QuestVocabulary
+{
+public:
+    bool HasEvent( std::string const& inEvent ) const noexcept override { return inEvent == "EnemyKilled"; }
+    bool HasEventField( std::string const& inEvent, std::string_view inField ) const noexcept override
+    {
+        return HasEvent( inEvent ) && inField == "target";
+    }
+    bool IsValidFilter( std::string const&, std::string_view, std::string_view inValue ) const override
+    {
+        return inValue != "dragon";
+    }
+    std::size_t FindActionId( std::string_view ) const noexcept override { return k_InvalidIndex; }
+    std::size_t FindConditionId( std::string_view ) const noexcept override { return k_InvalidIndex; }
+};
+
+TEST_F(QuestLoaderTest, Load_ValidatesAgainstAnyVocabulary)
+{
+    NamesOnlyVocabulary vocabulary;
+    auto const load = [&]( std::string const& inObjective )
+    {
+        {
+            std::ofstream file(m_XmlPath, std::ios::trunc);
+            file << "<Quest id=\"q\" title=\"Q\">\n<Stage id=\"s\" initial=\"true\" next=\"end\">\n"
+                 << inObjective << "\n</Stage>\n" << k_EndStage << "</Quest>\n";
+        }
+        QuestDef quest;
+        return QuestLoader(m_XmlPath, QuestLoaderContext{ vocabulary, m_Vfs }, m_Set, quest);
+    };
+
+    EXPECT_TRUE( load("<Objective id=\"o\" type=\"EnemyKilled\" target=\"wolf\"/>") );
+    EXPECT_FALSE( load("<Objective id=\"o\" type=\"ItemPickedUp\"/>") );
+    EXPECT_FALSE( load("<Objective id=\"o\" type=\"EnemyKilled\" level=\"3\"/>") );
+    EXPECT_FALSE( load("<Objective id=\"o\" type=\"EnemyKilled\" target=\"dragon\"/>") );
 }
 
 }
