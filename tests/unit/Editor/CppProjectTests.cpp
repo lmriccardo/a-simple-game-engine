@@ -119,6 +119,49 @@ TEST_F(CppProjectTest, Create_GameMapsEveryStateIdToItsSceneStem)
               std::string::npos);
 }
 
+TEST_F(CppProjectTest, Create_WithoutAQuestSet_WritesNoQuestCode)
+{
+    ASSERT_TRUE(CreateCppProject(Input({ "Main" }), "C:/dev/asge").IsOk());
+
+    EXPECT_FALSE(fs::exists(Code() / "states" / "RegisterQuests.cpp"));
+    EXPECT_EQ(ReadAll(Code() / "Game.cpp").find("RegisterQuests"), std::string::npos);
+    EXPECT_EQ(ReadAll(Code() / "Game.hpp").find("QuestManager"), std::string::npos);
+    EXPECT_EQ(ReadAll(Code() / "Game.cpp").find("&m_Quests"), std::string::npos);
+}
+
+TEST_F(CppProjectTest, Create_WithAQuestSet_RegistersBeforeLoadingIt)
+{
+    auto input = Input({ "Main" });
+    input.m_QuestSet = "assets/questset.xml";
+    ASSERT_TRUE(CreateCppProject(input, "C:/dev/asge").IsOk());
+
+    EXPECT_NE(ReadAll(Code() / "Game.hpp").find("QuestManager m_Quests{ m_Vfs, m_EventBus }"), std::string::npos);
+    EXPECT_NE(ReadAll(Code() / "Game.cpp").find("GetProject().m_Scenes, &m_Quests }"), std::string::npos);
+    EXPECT_NE(ReadAll(Code() / "SceneState.hpp").find("QuestManager* Quests() const"), std::string::npos);
+
+    auto const game = ReadAll(Code() / "Game.cpp");
+    auto const project = game.find("LoadProject( ResolveProjectFile() )");
+    auto const registered = game.find("RegisterQuests( m_Quests )");
+    auto const loaded = game.find("LoadQuestSet( \"assets/questset.xml\" )");
+    ASSERT_NE(registered, std::string::npos);
+    EXPECT_LT(project, registered);
+    EXPECT_LT(registered, loaded);
+    EXPECT_TRUE(fs::exists(Code() / "states" / "RegisterQuests.cpp"));
+}
+
+TEST_F(CppProjectTest, Update_NeverOverwritesRegisterQuests)
+{
+    auto input = Input({ "Main" });
+    input.m_QuestSet = "assets/questset.xml";
+    ASSERT_TRUE(CreateCppProject(input, "C:/dev/asge").IsOk());
+
+    auto const file = Code() / "states" / "RegisterQuests.cpp";
+    { std::ofstream out(file, std::ios::trunc); out << "mine"; }
+    ASSERT_TRUE(UpdateCppProject(input).IsOk());
+
+    EXPECT_EQ(ReadAll(file), "mine");
+}
+
 TEST_F(CppProjectTest, Create_GameReadsTheWindowSizeFromTheProjectAndMainUsesIt)
 {
     ASSERT_TRUE(CreateCppProject(Input({ "Main" }), "C:/dev/asge").IsOk());

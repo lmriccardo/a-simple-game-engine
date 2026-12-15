@@ -862,6 +862,8 @@ void AskOpenQuestVocabulary( SDL_Window* inWindow ) noexcept
 
 bool HasQuestSet() noexcept { return !g.m_SetPath.empty(); }
 
+std::filesystem::path QuestSetPath() noexcept { return g.m_SetPath; }
+
 void SaveAllQuests() noexcept { if ( HasQuestSet() ) SaveAll(); }
 
 void DrawQuestEditorPanel(

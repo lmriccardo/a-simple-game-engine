@@ -23,6 +23,9 @@ void AskOpenQuestVocabulary( SDL_Window* inWindow ) noexcept;
 /** @brief True once a quest set is open. */
 [[nodiscard]] bool HasQuestSet() noexcept;
 
+/** @brief The file of the open quest set; empty if none is open. */
+[[nodiscard]] std::filesystem::path QuestSetPath() noexcept;
+
 /** @brief Saves the open quest set and all its quests; does nothing if none is open. */
 void SaveAllQuests() noexcept;
 

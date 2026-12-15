@@ -633,6 +633,7 @@ CppProjectInput CppInputFor( Project const& inProject, asge::filesystem::Virtual
     input.m_ProjectFile = inProject.m_FilePath;
     for ( auto const& scene : inProject.m_Scenes ) input.m_Scenes.push_back( { scene.m_Name, scene.m_Path, scene.m_Kind, scene.m_Layers } );
     for ( auto const& mount : inVfs.ListMounts() ) input.m_MountDirs.push_back( mount.m_RealDirectory );
+    input.m_QuestSet = inProject.m_QuestSet;
     return input;
 }
 
@@ -1850,6 +1851,16 @@ int main(int, char**)
                     if (ImGui::MenuItem("Load Vocabulary...", nullptr, false, HasQuestSet())) AskOpenQuestVocabulary(window);
                     ImGui::Separator();
                     if (ImGui::MenuItem("Quest Editor", nullptr, showQuestEditor, HasQuestSet())) showQuestEditor = !showQuestEditor;
+
+                    // The game loads this set at startup; the generated C++ project registers its vocabulary first
+                    auto const virtualSet = HasQuestSet() ? vfs.ToVirtualPath(QuestSetPath()) : asge::Result<std::string>::Err(std::make_error_code(std::errc::no_such_file_or_directory));
+                    bool const isProjectSet = currentProject && virtualSet && currentProject->m_QuestSet == virtualSet.Value();
+                    if (ImGui::MenuItem("Use as Project Quest Set", nullptr, isProjectSet, currentProject && virtualSet))
+                    {
+                        currentProject->m_QuestSet = isProjectSet ? std::string{} : virtualSet.Value();
+                        saveProjectNow();
+                        SyncCppProject(*currentProject, vfs);
+                    }
                     ImGui::EndMenu();
                 }
                 ImGui::EndMenu();

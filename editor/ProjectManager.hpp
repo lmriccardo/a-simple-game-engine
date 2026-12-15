@@ -42,6 +42,7 @@ struct Project
 {
     std::filesystem::path     m_FilePath; // <Folder>/<Name>.asgeproject
     std::vector<ProjectScene> m_Scenes;
+    std::string               m_QuestSet; // virtual path of the quest set the game loads; empty for none
     int                       m_ActiveSceneIndex = -1;
 };
 
