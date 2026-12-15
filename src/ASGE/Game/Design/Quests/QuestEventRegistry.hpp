@@ -7,6 +7,7 @@
 #include <initializer_list>
 
 #include <ASGE/Core/Events/EventBus.hpp>
+#include <ASGE/Core/Filesystem/FileData.hpp>
 #include <ASGE/Core/Meta/Reflection/FieldInfo.hpp>
 
 #include "QuestData.hpp"
@@ -210,6 +211,13 @@ public:
     /** @brief True if inValue is usable as a filter on inEventName.inField. */
     bool IsValidFilter(
         str::String const& inEventName, str::StringView inField, str::StringView inValue ) const override;
+
+    /**
+     * @brief Writes the names of the events, fields, actions and conditions to a vocabulary file for the editor.
+     *
+     * Value lists and condition arguments are not known here, so they are left out.
+     */
+    BoolResult ExportVocabulary( filesystem::Path const& inPath ) const;
 
     /**
      * @brief True if inEvent, emitted as inEventName, satisfies inObjective.

@@ -4,6 +4,8 @@
 #include <charconv>
 #include <optional>
 
+#include <ASGE/Core/Formats/XML/XML.hpp>
+
 namespace
 {
 
@@ -202,4 +204,37 @@ bool asge::game::quest::QuestEventRegistry::Matches(
     }
 
     return true;
+}
+
+asge::BoolResult asge::game::quest::QuestEventRegistry::ExportVocabulary( filesystem::Path const& inPath ) const
+{
+    using formats::xml::XMLNode;
+
+    auto const add = []( XMLNode& inParent, str::StringView inName, str::StringView inTag ) -> XMLNode&
+    {
+        XMLNode& node = inParent.AddChild();
+        node.SetName( inTag );
+        if ( auto r = node.AddAttribute( "name", inName ); !r ) r.LogError();
+        return node;
+    };
+
+    auto const sorted = []( auto const& inMap )
+    {
+        std::vector<str::String> names;
+        for ( auto const& entry : inMap ) names.push_back( entry.first );
+        std::ranges::sort( names );
+        return names;
+    };
+
+    XMLNode root( "QuestVocabulary" );
+
+    for ( auto const& name : sorted( m_Entries ) )
+    {
+        XMLNode& event = add( root, name, "Event" );
+        for ( auto const& field : m_Entries.at( name ) ) add( event, field.Name(), "Field" );
+    }
+    for ( auto const& name : sorted( m_ActionNames ) ) add( root, name, "Action" );
+    for ( auto const& name : sorted( m_ConditionNames ) ) add( root, name, "Condition" );
+
+    return root.SaveToFile( inPath );
 }
