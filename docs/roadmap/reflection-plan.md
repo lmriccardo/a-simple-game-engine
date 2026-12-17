@@ -11,17 +11,19 @@ Follows `docs/theory/Dynamic loading of game modules (DLL plugins).md`. ECS and 
 - Fields with no filter type are skipped instead of failing registration.
 - Include inherited fields. Move the demo, the tests and the generated `RegisterQuests` over.
 
-**Phase 2: Windows test with a throwaway module**
-- Load, register, construct, destroy, unload, reload. Check the MSVC type names match across modules.
-- `Construct`/`Destroy` already allocate and free inside the module (option A, your latest change).
+**Phase 2: Windows test with a throwaway module (done, Debug build only)**
+- Load, register, construct, destroy, unload, rollback and reload all work. MSVC type names and ids match.
+- A loaded DLL is locked; loading a temporary copy lets the original be rebuilt.
+- `TypeIndexOf` differs per module, so a module must not use the editor's `EventBus`.
+- A `std::error_code` made in the DLL does not equal the host's: none may cross the boundary.
 
-**Phase 3: module loader**
+**Phase 3: module loader (done: `ModuleLoader` and `ASGE_MODULE`)**
 - `LoadModule`/`UnloadModule` return `Result`, roll back on failure and unload in reverse load order.
-- `ASGE_MODULE_EXPORT` macro and an ABI version checked before the entry point is called.
+- `ASGE_MODULE_EXPORT` macro, an entry point returning `bool`, and an ABI version (including Debug/Release) checked first.
 - Load a temporary copy of the DLL, so rebuilding is not blocked by the file lock.
 - The module only registers types: ASGE is static, so it must not use the editor's `EventBus`.
 
-**Phase 4: editor integration**
+**Phase 4: editor integration (done, awaiting a manual test)**
 - Generated projects get a `SHARED` module target next to the game executable.
 - The quest editor reads events and fields from the loaded types, and reloads after a build.
 - Actions and conditions are names, not types: keep the XML vocabulary for them for now.
