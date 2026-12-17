@@ -7,6 +7,9 @@
 namespace asge::game::quest
 {
 
+/** @brief The quest-file name of the member inMember: m_Target -> target. */
+[[nodiscard]] str::String QuestFieldName( str::StringView inMember );
+
 /**
  * @brief What the quest loader asks about the game's events, actions and conditions.
  *

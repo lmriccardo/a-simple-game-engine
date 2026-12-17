@@ -43,18 +43,15 @@ void RegisterNumber( asge::game::quest::QuestEventRegistry& ioRegistry )
     );
 }
 
-/**
- * @brief The quest-file name of the member inMember: m_Target -> target.
- */
-asge::str::String QuestFieldName( asge::str::StringView inMember )
+}
+
+asge::str::String asge::game::quest::QuestFieldName( str::StringView inMember )
 {
     if ( inMember.starts_with( "m_" ) ) inMember.remove_prefix( 2 );
 
-    asge::str::String name( inMember );
+    str::String name( inMember );
     if ( !name.empty() ) name[0] = static_cast<char>( std::tolower( static_cast<unsigned char>( name[0] ) ) );
     return name;
-}
-
 }
 
 asge::game::quest::QuestEventRegistry::QuestEventRegistry(asge::events::EventBus &inBus)
