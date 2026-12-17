@@ -28,14 +28,7 @@ FieldRef TypeInfo::GetField( std::string_view inName ) const noexcept
 
 ObjectRef TypeInfo::Construct() const
 {
-    void* ptr = ::operator new( m_Size, std::align_val_t{ m_Alignment } );
-    try { m_Construct( ptr ); }
-    catch ( ... )
-    {
-        ::operator delete( ptr, std::align_val_t{ m_Alignment } );
-        throw;
-    }
-    return { ptr, m_TypeId };
+    return ObjectRef{ m_Create(), m_TypeId };
 }
 
 BoolResult TypeInfo::Destroy( ObjectRef inObj ) const
@@ -48,8 +41,7 @@ BoolResult TypeInfo::Destroy( ObjectRef inObj ) const
     if ( !inObj.m_Ptr ) return fail( ReflectionError::NullObject );
     if ( inObj.m_Type != m_TypeId ) return fail( ReflectionError::WrongObjectType );
 
-    m_Destroy( inObj.m_Ptr );
-    ::operator delete( inObj.m_Ptr, std::align_val_t{ m_Alignment } );
+    m_Delete( inObj.m_Ptr );
     return BoolResult::Ok();
 }
 

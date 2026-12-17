@@ -10,8 +10,6 @@ namespace asge::reflection
 /** @brief Runtime description of a reflected class: fields, ancestors and lifecycle. */
 struct TypeInfo
 {
-    using LifecycleFn = void (*)( void* );
-
     std::string_view                m_Name;      // Qualified type name
     rtti::TypeId                    m_TypeId;    // TypeIdOf the class
     std::size_t                     m_Alignment; // alignof the class
@@ -19,8 +17,9 @@ struct TypeInfo
     std::span<FieldInfo const>      m_OwnFields; // Declared by the class
     std::span<InheritedField const> m_Inherited; // Declared by ancestors
     std::span<rtti::TypeId const>   m_Ancestors; // Every ancestor's id
-    LifecycleFn                     m_Construct; // Default-constructs in place
-    LifecycleFn                     m_Destroy;   // Destroys in place
+
+    void* (*m_Create)() ;          // Allocates and default-constructs
+    void  (*m_Delete)( void* ) ;   // Destroys and frees
 
     /** @brief True if inId is this class or one of its ancestors. */
     [[nodiscard]] bool IsA( rtti::TypeId inId ) const noexcept;
@@ -67,8 +66,8 @@ template<HasReflector T>
         }(),
         .m_Inherited = InheritedFieldsOf<T>(),
         .m_Ancestors = AncestorIdsOf<T>(),
-        .m_Construct = []( void* where ){ ::new (where) T{}; },
-        .m_Destroy   = []( void* obj ){ static_cast<T*>( obj )->~T(); }
+        .m_Create    = []() -> void* { return new T{}; },
+        .m_Delete    = []( void* obj ){ delete static_cast<T*>( obj ); }
     };
 }
 
