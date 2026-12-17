@@ -65,6 +65,7 @@ add_library(ASGE STATIC
 
     # Reflection
     Core/Meta/Reflection/FieldInfo.cpp
+    Core/Meta/Reflection/ModuleLoader.cpp
     Core/Meta/Reflection/TypeInfo.cpp
     Core/Meta/Reflection/TypeRegistry.cpp
 
