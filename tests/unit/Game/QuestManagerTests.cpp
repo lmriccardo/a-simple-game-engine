@@ -14,7 +14,6 @@ namespace
 
 using namespace asge::game::quest;
 using asge::errors::QuestError;
-using asge::reflection::FieldInfo;
 
 struct EnemyKilled
 {
@@ -37,6 +36,15 @@ struct NpcTalkedTo
 {
     Handle m_Npc;
 };
+
+}
+
+ASGE_REFLECT( EnemyKilled, &T::m_Kind, &T::m_Level );
+ASGE_REFLECT( AreaEntered, &T::m_Area );
+ASGE_REFLECT( NpcTalkedTo, &T::m_Npc );
+
+namespace
+{
 
 // Initial stage is not the first one: hunt (1) -> report (0) -> done (2)
 constexpr char const* k_WolvesQuest =
@@ -75,13 +83,8 @@ protected:
 
     static void RegisterEvents(QuestManager& ioManager)
     {
-        ASSERT_TRUE(ioManager.Registry().Register<EnemyKilled>("EnemyKilled", {
-            FieldInfo::Make<&EnemyKilled::m_Kind>("kind"),
-            FieldInfo::Make<&EnemyKilled::m_Level>("level"),
-        }));
-        ASSERT_TRUE(ioManager.Registry().Register<AreaEntered>("AreaEntered", {
-            FieldInfo::Make<&AreaEntered::m_Area>("area"),
-        }));
+        ASSERT_TRUE(ioManager.Registry().Register<EnemyKilled>("EnemyKilled"));
+        ASSERT_TRUE(ioManager.Registry().Register<AreaEntered>("AreaEntered"));
     }
 
     void WriteFile(std::string const& inFile, std::string const& inText) const
@@ -393,9 +396,7 @@ TEST_F(QuestManagerTest, Registry_RegisterFilterType_CustomTypeMatchesThroughCap
             auto it = names.find(inValue.m_Id);
             return it != names.end() && it->second == inFilter;
         });
-    ASSERT_TRUE(m_Manager.Registry().Register<NpcTalkedTo>("NpcTalkedTo", {
-        FieldInfo::Make<&NpcTalkedTo::m_Npc>("npc"),
-    }));
+    ASSERT_TRUE(m_Manager.Registry().Register<NpcTalkedTo>("NpcTalkedTo"));
 
     ASSERT_TRUE(Load("talk.quest",
         "<Quest id=\"talk\" title=\"Talk\">\n"
@@ -411,15 +412,6 @@ TEST_F(QuestManagerTest, Registry_RegisterFilterType_CustomTypeMatchesThroughCap
 
     m_Bus.Emit(NpcTalkedTo{ Handle{ 7 } });
     EXPECT_EQ(m_Manager.Find("talk")->m_State, QuestState::Completed);
-}
-
-TEST_F(QuestManagerTest, Registry_Register_FieldWithoutFilterTypeFails)
-{
-    auto result = m_Manager.Registry().Register<NpcTalkedTo>("NpcTalkedTo", {
-        FieldInfo::Make<&NpcTalkedTo::m_Npc>("npc"),
-    });
-    ASSERT_FALSE(result);
-    EXPECT_EQ(result.Error().s_Code, make_error_code(QuestError::Registry_NoFilterType));
 }
 
 // ─── OnEnter ──────────────────────────────────────────────────────────────────
@@ -470,10 +462,10 @@ TEST_F(QuestManagerTest, Hooks_ReportEveryLifecycleStepInOrder)
         };
     };
     auto& registry = m_Manager.Registry();
-    registry.ConnectOnQuestEntered(record("quest"));
-    registry.ConnectOnQuestStageEntered(record("enter"));
-    registry.ConnectOnQuestStageCompleted(record("done"));
-    registry.ConnectOnQuestCompleted(record("completed"));
+    m_Manager.ConnectOnQuestEntered(record("quest"));
+    m_Manager.ConnectOnQuestStageEntered(record("enter"));
+    m_Manager.ConnectOnQuestStageCompleted(record("done"));
+    m_Manager.ConnectOnQuestCompleted(record("completed"));
     registry.RegisterAction("note", [](QuestContext const&) {});
 
     WriteFile("hooks.quest", k_HookQuest);
@@ -649,7 +641,7 @@ TEST_F(QuestManagerTest, Prerequisites_BlockStartUntilTheyHold)
 TEST_F(QuestManagerTest, FailIf_FailsTheActiveQuestWithoutProgressingIt)
 {
     int failures = 0;
-    m_Manager.Registry().ConnectOnQuestFailed([&failures](QuestContext const&) { ++failures; });
+    m_Manager.ConnectOnQuestFailed([&failures](QuestContext const&) { ++failures; });
     ASSERT_TRUE(Load("doomed.quest",
         "<Quest id=\"doomed\" title=\"Doomed\">\n"
         "  <FailIf>\n"

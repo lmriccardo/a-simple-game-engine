@@ -22,12 +22,21 @@ class QuestManager
 {
     using VirtualFileSystemRef = filesystem::VirtualFileSystem const&;
     using EventBusRef = events::EventBus &;
+    using HookCallback = std::function<void( QuestContext const& )>;
+    using HookSignal = events::Signal<QuestContext const&>;
+    using HookConnection = events::Connection<QuestContext const&>;
 
     QuestEventRegistry          m_Registry;     // Quest-visible events and filter types
     VirtualFileSystemRef        m_Vfs;          // Resolves quest file paths
     QuestSet                    m_QuestSet;     // Loaded flags and quest definitions
     std::vector<QuestInstance>  m_Instancies;   // One instance per loaded quest
     std::shared_ptr<void>       m_Alive;        // Lifetime token
+
+    HookSignal  m_OnQuestEntered;          // A quest started
+    HookSignal  m_OnQuestStageEntered;     // A quest entered a stage
+    HookSignal  m_OnQuestStageCompleted;   // A stage was completed
+    HookSignal  m_OnQuestCompleted;        // A quest completed
+    HookSignal  m_OnQuestFailed;           // A quest failed
 
     /**
      * @brief True when every non-optional objective of the instance's current stage reached its count.
@@ -97,6 +106,41 @@ public:
     QuestManager& operator=( QuestManager&& )      = delete;
 
     ~QuestManager() = default;
+
+    /**
+     * @brief Calls inCallback when a quest starts.
+     *
+     * Dropped once inToken dies, or through the returned connection.
+     */
+    HookConnection ConnectOnQuestEntered( HookCallback inCallback, std::shared_ptr<void> inToken = nullptr );
+
+    /**
+     * @brief Calls inCallback when a quest enters a stage.
+     *
+     * Dropped once inToken dies, or through the returned connection.
+     */
+    HookConnection ConnectOnQuestStageEntered( HookCallback inCallback, std::shared_ptr<void> inToken = nullptr );
+
+    /**
+     * @brief Calls inCallback when a stage's required objectives are done.
+     *
+     * Dropped once inToken dies, or through the returned connection.
+     */
+    HookConnection ConnectOnQuestStageCompleted( HookCallback inCallback, std::shared_ptr<void> inToken = nullptr );
+
+    /**
+     * @brief Calls inCallback when a quest completes.
+     *
+     * Dropped once inToken dies, or through the returned connection.
+     */
+    HookConnection ConnectOnQuestCompleted( HookCallback inCallback, std::shared_ptr<void> inToken = nullptr );
+
+    /**
+     * @brief Calls inCallback when a quest fails.
+     *
+     * Dropped once inToken dies, or through the returned connection.
+     */
+    HookConnection ConnectOnQuestFailed( HookCallback inCallback, std::shared_ptr<void> inToken = nullptr );
 
     /**
      * @brief Loads a quest set, replacing the current one and resetting progress.

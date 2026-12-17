@@ -136,14 +136,4 @@ TEST_F(FieldInfoTest, FieldRef_ConstObjectIsReadable)
     EXPECT_EQ( result.Value(), &m_Player.m_Health );
 }
 
-// ─── AllFieldInfoMatchOwner ───────────────────────────
-
-TEST_F(FieldInfoTest, AllFieldInfoMatchOwner_RejectsForeignField)
-{
-    std::vector<FieldInfo> fields{ FieldInfo::Make<&Player::m_Health>() };
-    EXPECT_TRUE( AllFieldInfoMatchOwner<Player>( fields ) );
-    fields.push_back( FieldInfo::Make<&Enemy::m_Health>() );
-    EXPECT_FALSE( AllFieldInfoMatchOwner<Player>( fields ) );
-}
-
 } // namespace

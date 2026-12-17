@@ -13,7 +13,6 @@ namespace
 
 using namespace asge::game::quest;
 using asge::errors::QuestError;
-using asge::reflection::FieldInfo;
 
 // Stand-in for a runtime handle, like an ecs EntityId
 struct Handle
@@ -33,6 +32,27 @@ struct AreaEntered
     std::string m_Area;
 };
 
+struct BossKilled : EnemyKilled
+{
+    int m_Phase{};
+};
+
+struct Clash
+{
+    int m_Value{};
+    int value{};
+};
+
+}
+
+ASGE_REFLECT( EnemyKilled, &T::m_Kind, &T::m_Level, &T::m_Entity );
+ASGE_REFLECT( AreaEntered, &T::m_Area );
+ASGE_REFLECT_DERIVED( BossKilled, EnemyKilled, &T::m_Phase );
+ASGE_REFLECT( Clash, &T::m_Value, &T::value );
+
+namespace
+{
+
 // Refers to a temporary for the duration of one call
 template<typename T>
 auto Ref( T const& inEvent ) { return asge::reflection::MakeRef( inEvent ); }
@@ -45,10 +65,7 @@ protected:
 
     void RegisterEnemyKilled()
     {
-        ASSERT_TRUE( m_Registry.Register<EnemyKilled>( "EnemyKilled", {
-            FieldInfo::Make<&EnemyKilled::m_Kind>( "kind" ),
-            FieldInfo::Make<&EnemyKilled::m_Level>( "level" ),
-        } ) );
+        ASSERT_TRUE( m_Registry.Register<EnemyKilled>( "EnemyKilled" ) );
     }
 
     static ObjectiveDef Objective( std::string const& inType, ObjectiveDef::Filters inFilters = {} )
@@ -102,25 +119,40 @@ TEST_F(QuestEventRegistryTest, BoolFilterTypeAcceptsOnlyTrueAndFalse)
 
 // ─── Register ─────────────────────────────────────────────────────────────────
 
-TEST_F(QuestEventRegistryTest, Register_FieldWithoutFilterTypeFails)
+TEST_F(QuestEventRegistryTest, Register_LeavesOutFieldWithoutFilterType)
 {
-    auto result = m_Registry.Register<EnemyKilled>("EnemyKilled", {
-        FieldInfo::Make<&EnemyKilled::m_Entity>("entity"),
-    });
-    ASSERT_FALSE(result);
-    EXPECT_EQ(result.Error().s_Code, make_error_code(QuestError::Registry_NoFilterType));
-    EXPECT_EQ(result.Error().s_Detail, "EnemyKilled.entity");
-    EXPECT_EQ(m_Registry.Fields("EnemyKilled"), nullptr);
+    RegisterEnemyKilled();
+    EXPECT_TRUE(m_Registry.HasEventField("EnemyKilled", "kind"));
+    EXPECT_FALSE(m_Registry.HasEventField("EnemyKilled", "entity"));
 }
 
-TEST_F(QuestEventRegistryTest, Register_SucceedsOnceTheFieldTypeHasAFilterType)
+TEST_F(QuestEventRegistryTest, Register_IncludesFieldOnceItsTypeHasAFilterType)
 {
     m_Registry.RegisterFilterType<Handle>(
         [](Handle const& inValue, asge::str::StringView inFilter) { return std::to_string(inValue.m_Id) == inFilter; });
 
-    EXPECT_TRUE(m_Registry.Register<EnemyKilled>("EnemyKilled", {
-        FieldInfo::Make<&EnemyKilled::m_Entity>("entity"),
-    }));
+    RegisterEnemyKilled();
+    EXPECT_TRUE(m_Registry.HasEventField("EnemyKilled", "entity"));
+}
+
+TEST_F(QuestEventRegistryTest, Register_InheritedFieldIsFilterable)
+{
+    ASSERT_TRUE(m_Registry.Register<BossKilled>("BossKilled"));
+
+    BossKilled boss;
+    boss.m_Kind  = "alpha";
+    boss.m_Phase = 2;
+    EXPECT_TRUE(m_Registry.Matches(Objective("BossKilled", { { "kind", "alpha" }, { "phase", "2" } }),
+        "BossKilled", Ref(boss)));
+}
+
+TEST_F(QuestEventRegistryTest, Register_TwoFieldsWithOneQuestNameFails)
+{
+    auto result = m_Registry.Register<Clash>("Clash");
+    ASSERT_FALSE(result);
+    EXPECT_EQ(result.Error().s_Code, make_error_code(QuestError::Registry_DuplicateFieldName));
+    EXPECT_EQ(result.Error().s_Detail, "Clash.value");
+    EXPECT_FALSE(m_Registry.HasEvent("Clash"));
 }
 
 // ─── Matches ──────────────────────────────────────────────────────────────────
@@ -198,7 +230,7 @@ TEST_F(QuestEventRegistryTest, Matches_EventFieldsWithoutAFilterAreIgnored)
 TEST_F(QuestEventRegistryTest, Matches_OtherEventNameFails)
 {
     RegisterEnemyKilled();
-    ASSERT_TRUE(m_Registry.Register<AreaEntered>("AreaEntered", { FieldInfo::Make<&AreaEntered::m_Area>("area") }));
+    ASSERT_TRUE(m_Registry.Register<AreaEntered>("AreaEntered"));
     EXPECT_FALSE(m_Registry.Matches(Objective("EnemyKilled"), "AreaEntered", Ref(AreaEntered{ "den" })));
 }
 
@@ -219,11 +251,9 @@ TEST_F(QuestEventRegistryTest, Matches_CustomFilterTypeUsesCapturedGameState)
             auto it = names.find(inValue.m_Id);
             return it != names.end() && it->second == inFilter;
         });
-    ASSERT_TRUE(m_Registry.Register<EnemyKilled>("EnemyKilled", {
-        FieldInfo::Make<&EnemyKilled::m_Entity>("target"),
-    }));
+    ASSERT_TRUE(m_Registry.Register<EnemyKilled>("EnemyKilled"));
 
-    auto const objective = Objective("EnemyKilled", { { "target", "hunter" } });
+    auto const objective = Objective("EnemyKilled", { { "entity", "hunter" } });
     EXPECT_TRUE(m_Registry.Matches(objective, "EnemyKilled", Ref(EnemyKilled{ "", 0, Handle{ 7 } })));
     EXPECT_FALSE(m_Registry.Matches(objective, "EnemyKilled", Ref(EnemyKilled{ "", 0, Handle{ 8 } })));
 

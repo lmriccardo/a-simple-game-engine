@@ -4,11 +4,10 @@
 #include <memory>
 #include <unordered_map>
 #include <vector>
-#include <initializer_list>
 
 #include <ASGE/Core/Events/EventBus.hpp>
 #include <ASGE/Core/Filesystem/FileData.hpp>
-#include <ASGE/Core/Meta/Reflection/FieldInfo.hpp>
+#include <ASGE/Core/Meta/Reflection/Reflect.hpp>
 
 #include "QuestData.hpp"
 #include "QuestErrors.hpp"
@@ -18,8 +17,6 @@
 namespace asge::game::quest
 {
 
-class QuestManager;
-
 /**
  * @brief Holds the events, filter types, actions and hooks quests can use.
  *
@@ -27,8 +24,6 @@ class QuestManager;
  */
 class QuestEventRegistry : public QuestVocabulary
 {
-    friend class QuestManager;
-    
 public:
     /**
      * @brief How quest filters compare against fields of one C++ type.
@@ -40,13 +35,17 @@ public:
     };
 
 private:
-    using EntryFields = std::vector<reflection::FieldInfo>;
+    /** @brief One quest-visible field of an event. */
+    struct EventField
+    {
+        str::String          m_Name; // Name quest files use
+        reflection::FieldRef m_Ref;  // The reflected field
+    };
+
+    using EntryFields = std::vector<EventField>;
     using EventSignal = events::Signal<str::String const&, reflection::ConstObjectRef>;
     using ActionCallback = std::function<void( QuestContext const& )>;
     using ConditionCallback = std::function<bool( QuestContext const&, GameConditionDef::ConditionArgs const& )>;
-    using OnEnterSignal = events::Signal<QuestContext const&>;
-    using OnEnterConnection = events::Connection<QuestContext const&>;
-
     asge::events::EventBus&                         m_EventBus;    // The event bus on which registers quest events
     std::unordered_map<str::String, EntryFields>    m_Entries;     // Event name -> its quest-visible fields
     std::unordered_map<rtti::TypeId, FilterType>    m_FilterTypes; // Field type -> how filters match it
@@ -55,12 +54,6 @@ private:
     std::vector<ConditionCallback>                  m_Conditions;     // Condition id -> callback
     str::StringMapLookup<std::size_t>               m_ConditionNames; // Condition names -> condition id
     std::shared_ptr<void>                           m_Alive;       // Lifetime token for the bus subscriptions
-
-    OnEnterSignal m_OnQuestEntered;          // A quest started
-    OnEnterSignal m_OnQuestStageEntered;     // A quest entered a stage
-    OnEnterSignal m_OnQuestStageCompleted;   // A stage was completed
-    OnEnterSignal m_OnQuestCompleted;        // A quest completed
-    OnEnterSignal m_OnQuestFailed;           // A quest failed
 
 public:
     EventSignal OnEvent; // Fired for every emitted registered event
@@ -127,41 +120,6 @@ public:
     }
 
     /**
-     * @brief Calls inCallback when a quest starts.
-     *
-     * Dropped once inToken dies, or through the returned connection.
-     */
-    OnEnterConnection ConnectOnQuestEntered( ActionCallback inCallback, std::shared_ptr<void> inToken = nullptr );
-
-    /**
-     * @brief Calls inCallback when a quest enters a stage.
-     *
-     * Dropped once inToken dies, or through the returned connection.
-     */
-    OnEnterConnection ConnectOnQuestStageEntered( ActionCallback inCallback, std::shared_ptr<void> inToken = nullptr );
-
-    /**
-     * @brief Calls inCallback when a stage's required objectives are done.
-     *
-     * Dropped once inToken dies, or through the returned connection.
-     */
-    OnEnterConnection ConnectOnQuestStageCompleted( ActionCallback inCallback, std::shared_ptr<void> inToken = nullptr );
-
-    /**
-     * @brief Calls inCallback when a quest completes.
-     *
-     * Dropped once inToken dies, or through the returned connection.
-     */
-    OnEnterConnection ConnectOnQuestCompleted( ActionCallback inCallback, std::shared_ptr<void> inToken = nullptr );
-
-    /**
-     * @brief Calls inCallback when a quest fails.
-     *
-     * Dropped once inToken dies, or through the returned connection.
-     */
-    OnEnterConnection ConnectOnQuestFailed( ActionCallback inCallback, std::shared_ptr<void> inToken = nullptr );
-
-    /**
      * @brief Makes inCallback available to quest files as <Action name>.
      *
      * Register before loading the quests that use it. A name that is
@@ -226,55 +184,33 @@ public:
         reflection::ConstObjectRef inEvent ) const;
 
     /**
-     * @brief Registers event type T with the fields quests may filter on.
+     * @brief Registers event type T; quests may filter on its reflected fields.
      *
-     * Registers nothing on failure. The returned connection is only needed to
-     * unregister early.
+     * A field is named without "m_" and with a lowercase first letter (m_Target -> target).
+     * Fields with no filter type are left out. Registers nothing on failure.
      */
-    template<typename T>
-    Result<events::Connection<T const&>> Register( str::String const& inEventName, 
-        std::initializer_list<reflection::FieldInfo> inEntries )
+    template<reflection::HasReflector T>
+    Result<events::Connection<T const&>> Register( str::String const& inEventName )
     {
         using RetType = Result<events::Connection<T const&>>;
-        using errors::QuestError;
 
-        auto fail = []( QuestError inError, str::String inDetail ) {
-            return RetType::Err( make_error_code( inError ), std::move( inDetail ) );
-        };
+        auto name = AddEvent( inEventName, reflection::FieldRefsOf<T>() );
+        if ( !name ) return RetType::Err( name.Error() );
 
-        if ( m_Entries.contains( inEventName ) )
-            return fail( QuestError::Registry_EventAlreadyExists, inEventName );
-
-        if ( !reflection::AllFieldInfoMatchOwner<T>( inEntries ) )
-            return fail( QuestError::Registry_FieldOwnerMismatch, inEventName );
-
-        for ( auto it = inEntries.begin(); it != inEntries.end(); ++it )
-        {
-            for ( auto other = std::next( it ); other != inEntries.end(); ++other )
-            {
-                if ( it->Name() == other->Name() ) return fail( 
-                    QuestError::Registry_DuplicateFieldName, 
-                    inEventName + "." + it->Name() 
-                );
-            }
-        }
-
-        for ( reflection::FieldInfo const& field : inEntries )
-        {
-            if ( !FindFilterType( field.Type() ) ) return fail(
-                QuestError::Registry_NoFilterType,
-                inEventName + "." + field.Name()
-            );
-        }
-
-        auto [ entry, _ ] = m_Entries.emplace( inEventName, inEntries );
-        auto conn = m_EventBus.Subscribe<T>(
-            [this, name = &entry->first]( T const& inEvent ) { OnEvent.Emit( *name, reflection::MakeRef( inEvent ) ); },
+        return RetType::Ok( m_EventBus.Subscribe<T>(
+            [this, name = name.Value()]( T const& inEvent ) { OnEvent.Emit( *name, reflection::MakeRef( inEvent ) ); },
             m_Alive
-        );
-
-        return RetType::Ok( conn );
+        ) );
     }
+
+private:
+    /**
+     * @brief Stores the filterable fields of an event; returns the stored event name.
+     *
+     * Fails, storing nothing, on a taken event name or two fields with one quest name.
+     */
+    Result<str::String const*> AddEvent(
+        str::String const& inEventName, std::vector<reflection::FieldRef> const& inFields );
 };
 
 }

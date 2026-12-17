@@ -1,6 +1,7 @@
 #include "QuestEventRegistry.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <charconv>
 #include <optional>
 
@@ -42,6 +43,18 @@ void RegisterNumber( asge::game::quest::QuestEventRegistry& ioRegistry )
     );
 }
 
+/**
+ * @brief The quest-file name of the member inMember: m_Target -> target.
+ */
+asge::str::String QuestFieldName( asge::str::StringView inMember )
+{
+    if ( inMember.starts_with( "m_" ) ) inMember.remove_prefix( 2 );
+
+    asge::str::String name( inMember );
+    if ( !name.empty() ) name[0] = static_cast<char>( std::tolower( static_cast<unsigned char>( name[0] ) ) );
+    return name;
+}
+
 }
 
 asge::game::quest::QuestEventRegistry::QuestEventRegistry(asge::events::EventBus &inBus)
@@ -64,6 +77,31 @@ asge::game::quest::QuestEventRegistry::QuestEventRegistry(asge::events::EventBus
     RegisterNumber<unsigned long long>( *this );
     RegisterNumber<float>( *this );
     RegisterNumber<double>( *this );
+}
+
+asge::Result<asge::str::String const*> asge::game::quest::QuestEventRegistry::AddEvent(
+    str::String const& inEventName, std::vector<reflection::FieldRef> const& inFields )
+{
+    using RetType = Result<str::String const*>;
+    using errors::QuestError;
+
+    if ( m_Entries.contains( inEventName ) ) return RetType::Err(
+        make_error_code( QuestError::Registry_EventAlreadyExists ), inEventName );
+
+    EntryFields fields;
+    for ( reflection::FieldRef const& ref : inFields )
+    {
+        if ( !FindFilterType( ref.m_Info->Type() ) ) continue;
+
+        str::String name = QuestFieldName( ref.m_Info->Name() );
+        if ( std::ranges::contains( fields, name, &EventField::m_Name ) ) return RetType::Err(
+            make_error_code( QuestError::Registry_DuplicateFieldName ), inEventName + "." + name );
+
+        fields.push_back( { std::move( name ), ref } );
+    }
+
+    auto [ entry, _ ] = m_Entries.emplace( inEventName, std::move( fields ) );
+    return RetType::Ok( &entry->first );
 }
 
 asge::game::quest::QuestEventRegistry::EntryFields const *
@@ -104,36 +142,6 @@ asge::game::quest::ActionId asge::game::quest::QuestEventRegistry::FindActionId(
     return it == m_ActionNames.end() ? k_InvalidIndex : it->second;
 }
 
-asge::game::quest::QuestEventRegistry::OnEnterConnection
-asge::game::quest::QuestEventRegistry::ConnectOnQuestEntered(ActionCallback inCallback, std::shared_ptr<void> inToken)
-{
-    return m_OnQuestEntered.Connect( std::move( inCallback ), std::move( inToken ) );
-}
-
-asge::game::quest::QuestEventRegistry::OnEnterConnection
-asge::game::quest::QuestEventRegistry::ConnectOnQuestStageEntered(ActionCallback inCallback, std::shared_ptr<void> inToken)
-{
-    return m_OnQuestStageEntered.Connect( std::move( inCallback ), std::move( inToken ) );
-}
-
-asge::game::quest::QuestEventRegistry::OnEnterConnection
-asge::game::quest::QuestEventRegistry::ConnectOnQuestStageCompleted(ActionCallback inCallback, std::shared_ptr<void> inToken)
-{
-    return m_OnQuestStageCompleted.Connect( std::move( inCallback ), std::move( inToken ) );
-}
-
-asge::game::quest::QuestEventRegistry::OnEnterConnection
-asge::game::quest::QuestEventRegistry::ConnectOnQuestCompleted(ActionCallback inCallback, std::shared_ptr<void> inToken)
-{
-    return m_OnQuestCompleted.Connect( std::move( inCallback ), std::move( inToken ) );
-}
-
-asge::game::quest::QuestEventRegistry::OnEnterConnection
-asge::game::quest::QuestEventRegistry::ConnectOnQuestFailed(ActionCallback inCallback, std::shared_ptr<void> inToken)
-{
-    return m_OnQuestFailed.Connect( std::move( inCallback ), std::move( inToken ) );
-}
-
 void asge::game::quest::QuestEventRegistry::RegisterCondition(str::String inName, ConditionCallback inCallback)
 {
     m_ConditionNames.emplace( std::move(inName), m_Conditions.size() );
@@ -162,7 +170,7 @@ bool asge::game::quest::QuestEventRegistry::HasEventField(
 {
     auto const* fields = Fields( inEventName );
     return fields && std::ranges::any_of( *fields,
-        [&]( reflection::FieldInfo const& f ) { return str::StringView( f.Name() ) == inField; } );
+        [&]( EventField const& f ) { return str::StringView( f.m_Name ) == inField; } );
 }
 
 bool asge::game::quest::QuestEventRegistry::IsValidFilter(
@@ -172,11 +180,11 @@ bool asge::game::quest::QuestEventRegistry::IsValidFilter(
     if ( !fields ) return false;
 
     auto field = std::ranges::find_if( *fields,
-        [&]( reflection::FieldInfo const& f ) { return str::StringView( f.Name() ) == inField; } );
+        [&]( EventField const& f ) { return str::StringView( f.m_Name ) == inField; } );
     if ( field == fields->end() ) return false;
 
     // Register guarantees every field type has a filter type
-    auto const& validate = FindFilterType( field->Type() )->m_Validate;
+    auto const& validate = FindFilterType( field->m_Ref.m_Info->Type() )->m_Validate;
     return !validate || validate( inValue );
 }
 
@@ -190,14 +198,14 @@ bool asge::game::quest::QuestEventRegistry::Matches(
 
     for ( auto const& [ name, filter ] : inObjective.m_Filters )
     {
-        auto field = std::ranges::find( *fields, name, &reflection::FieldInfo::Name );
+        auto field = std::ranges::find( *fields, name, &EventField::m_Name );
         if ( field == fields->end() ) return false;
 
-        auto value = field->Address( inEvent );
+        auto value = field->m_Ref.Address( inEvent );
         if ( !value ) return false; // inEvent is not the registered event type
 
         // Register guarantees every field type has a filter type
-        if ( !FindFilterType( field->Type() )->m_Match( value.Value(), filter ) )
+        if ( !FindFilterType( field->m_Ref.m_Info->Type() )->m_Match( value.Value(), filter ) )
         {
             return false;
         }
@@ -231,7 +239,7 @@ asge::BoolResult asge::game::quest::QuestEventRegistry::ExportVocabulary( filesy
     for ( auto const& name : sorted( m_Entries ) )
     {
         XMLNode& event = add( root, name, "Event" );
-        for ( auto const& field : m_Entries.at( name ) ) add( event, field.Name(), "Field" );
+        for ( auto const& field : m_Entries.at( name ) ) add( event, field.m_Name, "Field" );
     }
     for ( auto const& name : sorted( m_ActionNames ) ) add( root, name, "Action" );
     for ( auto const& name : sorted( m_ConditionNames ) ) add( root, name, "Condition" );

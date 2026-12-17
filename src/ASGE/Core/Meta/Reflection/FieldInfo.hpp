@@ -1,7 +1,6 @@
 #pragma once
 
 #include <memory>
-#include <span>
 #include <type_traits>
 
 #include <ASGE/Core/Meta/RTTI/RTTI.hpp>
@@ -43,13 +42,9 @@ template<typename T>
     return BasicObjectRef<VoidT>{ std::addressof( inObj ), rtti::TypeIdOf<T>() };
 }
 
-struct FieldRef;
-
 /** @brief Type-erased descriptor of one data member of a class. */
 class FieldInfo
 {
-    friend struct FieldRef;
-
     str::String  m_Name;          // Field name
     rtti::TypeId m_Owner;         // Declaring class
     rtti::TypeId m_Type;          // Field type, cv stripped
@@ -124,27 +119,28 @@ struct FieldRef
     explicit operator bool() const noexcept { return m_Info != nullptr; }
 
     /**
+     * @brief Untyped address of the field inside inRef.
+     *
+     * Fails with EmptyField, NullObject or WrongObjectType.
+     */
+    [[nodiscard]] Result<void const*> Address( ConstObjectRef inRef ) const;
+
+    /**
      * @brief Pointer to the field of inRef.
      *
-     * Fails with EmptyField, NullObject, WrongObjectType or WrongFieldType.
+     * Fails as Address() does, or with WrongFieldType.
      */
     template<typename T>
     [[nodiscard]] Result<T*> Get( ObjectRef inRef ) const
     {
         using Ret = Result<T*>;
-        using errors::ReflectionError;
 
-        if ( !m_Info ) return Ret::Err( make_error_code( ReflectionError::EmptyField ) );
+        auto address = Address( inRef );
+        if ( !address ) return Ret::Err( address.Error() );
+        if ( rtti::TypeIdOf<T>() != m_Info->Type() ) return Ret::Err(
+            make_error_code( errors::ReflectionError::WrongFieldType ), m_Info->Name() );
 
-        auto fail = [this]( ReflectionError inError ) {
-            return Ret::Err( make_error_code( inError ), m_Info->Name() );
-        };
-        if ( !inRef.m_Ptr ) return fail( ReflectionError::NullObject );
-        if ( inRef.m_Type != m_ObjType ) return fail( ReflectionError::WrongObjectType );
-        if ( rtti::TypeIdOf<T>() != m_Info->m_Type ) return fail( ReflectionError::WrongFieldType );
-
-        void* object = m_Upcast ? m_Upcast( inRef.m_Ptr ) : inRef.m_Ptr;
-        return Ret::Ok( static_cast<T*>( m_Info->m_Get( object ) ) );
+        return Ret::Ok( static_cast<T*>( const_cast<void*>( address.Value() ) ) );
     }
 
     /** @brief Read-only access to the field of inRef. */
@@ -166,16 +162,5 @@ struct FieldRef
         return BoolResult::Ok();
     }
 };
-
-/** @brief True if every field in inFields is declared by ClassT itself. */
-template<typename ClassT>
-[[nodiscard]] bool AllFieldInfoMatchOwner( std::span<FieldInfo const> inFields ) noexcept
-{
-    for ( auto const& field : inFields )
-    {
-        if ( field.Owner() != rtti::TypeIdOf<ClassT>() ) return false;
-    }
-    return true;
-}
 
 } // namespace asge::reflection

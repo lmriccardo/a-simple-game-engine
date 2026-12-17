@@ -186,8 +186,8 @@ void asge::game::quest::QuestManager::EnterStage(
         }
     }
 
-    m_Registry.m_OnQuestStageEntered.Emit( context );
-    if ( inStage.m_Final ) m_Registry.m_OnQuestCompleted.Emit( context );
+    m_OnQuestStageEntered.Emit( context );
+    if ( inStage.m_Final ) m_OnQuestCompleted.Emit( context );
 }
 
 bool asge::game::quest::QuestManager::Holds(
@@ -309,7 +309,7 @@ void asge::game::quest::QuestManager::HandleQuestEvent(
         QuestInstance const& instance = m_Instancies[index];
         StageDef const& stage = instance.m_Quest->m_Stages[ instance.m_Stage ];
 
-        m_Registry.m_OnQuestFailed.Emit( { instance, stage, m_QuestSet.m_Flags } );
+        m_OnQuestFailed.Emit( { instance, stage, m_QuestSet.m_Flags } );
     }
 
     for ( auto const& [ index, from, to ] : advanced )
@@ -317,7 +317,7 @@ void asge::game::quest::QuestManager::HandleQuestEvent(
         QuestInstance const& instance = m_Instancies[index];
         auto const& stages = instance.m_Quest->m_Stages;
 
-        m_Registry.m_OnQuestStageCompleted.Emit( { instance, stages[from], m_QuestSet.m_Flags } );
+        m_OnQuestStageCompleted.Emit( { instance, stages[from], m_QuestSet.m_Flags } );
         EnterStage( instance, stages[to] );
     }
 }
@@ -398,7 +398,7 @@ asge::BoolResult asge::game::quest::QuestManager::Start(str::StringView inQuestI
         if ( rival.m_State == QuestState::Available ) rival.m_State = QuestState::Locked;
     }
 
-    m_Registry.m_OnQuestEntered.Emit( { instance, stage, m_QuestSet.m_Flags } );
+    m_OnQuestEntered.Emit( { instance, stage, m_QuestSet.m_Flags } );
     EnterStage( instance, stage );
 
     return BoolResult::Ok();
@@ -456,4 +456,34 @@ asge::BoolResult asge::game::quest::QuestManager::LoadProgress( formats::xml::XM
     std::ranges::move( instances, m_Instancies.begin() );
 
     return BoolResult::Ok();
+}
+
+asge::game::quest::QuestManager::HookConnection
+asge::game::quest::QuestManager::ConnectOnQuestEntered(HookCallback inCallback, std::shared_ptr<void> inToken)
+{
+    return m_OnQuestEntered.Connect( std::move( inCallback ), std::move( inToken ) );
+}
+
+asge::game::quest::QuestManager::HookConnection
+asge::game::quest::QuestManager::ConnectOnQuestStageEntered(HookCallback inCallback, std::shared_ptr<void> inToken)
+{
+    return m_OnQuestStageEntered.Connect( std::move( inCallback ), std::move( inToken ) );
+}
+
+asge::game::quest::QuestManager::HookConnection
+asge::game::quest::QuestManager::ConnectOnQuestStageCompleted(HookCallback inCallback, std::shared_ptr<void> inToken)
+{
+    return m_OnQuestStageCompleted.Connect( std::move( inCallback ), std::move( inToken ) );
+}
+
+asge::game::quest::QuestManager::HookConnection
+asge::game::quest::QuestManager::ConnectOnQuestCompleted(HookCallback inCallback, std::shared_ptr<void> inToken)
+{
+    return m_OnQuestCompleted.Connect( std::move( inCallback ), std::move( inToken ) );
+}
+
+asge::game::quest::QuestManager::HookConnection
+asge::game::quest::QuestManager::ConnectOnQuestFailed(HookCallback inCallback, std::shared_ptr<void> inToken)
+{
+    return m_OnQuestFailed.Connect( std::move( inCallback ), std::move( inToken ) );
 }

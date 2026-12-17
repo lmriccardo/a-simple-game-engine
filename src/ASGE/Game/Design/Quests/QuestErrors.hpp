@@ -10,9 +10,7 @@ enum class QuestError
     // QUEST EVENT REGISTRY ERRORS
     // -----------------------------------
     Registry_EventAlreadyExists, // Event name is already registered
-    Registry_FieldOwnerMismatch, // A field does not belong to the event type
     Registry_DuplicateFieldName, // Two fields of one event share a name
-    Registry_NoFilterType,       // A field type has no registered filter type
 
     // -----------------------------------
     // QUEST LOADER ERRORS
@@ -54,9 +52,7 @@ enum class QuestError
 
 BEGIN_ASGE_TOSTRING(QuestError)
     ASGE_TOSTRING_CASE(Registry_EventAlreadyExists,         "quest event is already registered")
-    ASGE_TOSTRING_CASE(Registry_FieldOwnerMismatch,         "quest event field does not belong to the event type")
     ASGE_TOSTRING_CASE(Registry_DuplicateFieldName,         "quest event has two fields with the same name")
-    ASGE_TOSTRING_CASE(Registry_NoFilterType,               "quest event field type has no registered filter type")
 
     ASGE_TOSTRING_CASE(Loader_InvalidXmlNodeName,           "invalid XML node name")
     ASGE_TOSTRING_CASE(Loader_RequiredAttributeNotFound,    "required attribute not found")

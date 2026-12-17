@@ -12,13 +12,19 @@ namespace
 
 using namespace asge::game::quest;
 using asge::errors::QuestError;
-using asge::reflection::FieldInfo;
 
 struct EnemyKilled
 {
     std::string m_Target;
     int         m_Level{};
 };
+
+}
+
+ASGE_REFLECT( EnemyKilled, &T::m_Target, &T::m_Level );
+
+namespace
+{
 
 // A final stage every test can end on
 constexpr char const* k_EndStage = "<Stage id=\"end\" final=\"true\"/>\n";
@@ -57,10 +63,7 @@ protected:
         AddToSet("q");
         AddToSet("wolves");
 
-        ASSERT_TRUE( m_Registry.Register<EnemyKilled>( "EnemyKilled", {
-            FieldInfo::Make<&EnemyKilled::m_Target>( "target" ),
-            FieldInfo::Make<&EnemyKilled::m_Level>( "level" ),
-        } ) );
+        ASSERT_TRUE( m_Registry.Register<EnemyKilled>( "EnemyKilled" ) );
     }
 
     void TearDown() override

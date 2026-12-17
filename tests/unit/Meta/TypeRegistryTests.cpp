@@ -12,8 +12,13 @@ struct Mid : Root { float m_Speed { 2.f }; };
 struct Tag { bool m_On { true }; };
 struct Leaf : Mid, Tag { std::string m_Name { "leaf" }; };
 struct Empty {};
+struct Plain { int m_A{}; };
+struct Child : Plain { int m_B{}; };
 
 }
+
+ASGE_REFLECT( reflect_test::Plain, &T::m_A );
+ASGE_REFLECT_DERIVED( reflect_test::Child, reflect_test::Plain, &T::m_B );
 
 namespace asge::reflection
 {
@@ -78,6 +83,17 @@ TEST(TypeInfoTest, IsA_SelfAndAncestorsOnly)
     EXPECT_TRUE( info.IsA( TypeIdOf<Tag>() ) );
     EXPECT_FALSE( info.IsA( TypeIdOf<Empty>() ) );
     EXPECT_FALSE( MakeTypeInfo<Root>().IsA( TypeIdOf<Leaf>() ) );
+}
+
+// ─── ASGE_REFLECT ─────────────────────────────────────
+
+TEST(TypeInfoTest, ReflectMacro_ListsFieldsAndBase)
+{
+    auto const info = MakeTypeInfo<Child>();
+    ASSERT_EQ( info.FieldCount(), 2u );
+    EXPECT_TRUE( info.GetField( "m_A" ) );
+    EXPECT_TRUE( info.GetField( "m_B" ) );
+    EXPECT_TRUE( info.IsA( TypeIdOf<Plain>() ) );
 }
 
 // ─── FieldRef ─────────────────────────────────────────

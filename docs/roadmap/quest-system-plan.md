@@ -43,7 +43,7 @@ The sections after this one are the original design. Where they disagree with th
 |---|---|
 | Events from handlers go into a queue | No queue. `OnEnter` and lifecycle hooks run after every quest has seen the event, so a nested event cannot move a quest that has not handled the current one |
 | Actions are `SetFlag` | `SetFlag` and `<Action name>`, registered with `RegisterAction` |
-| Lifecycle notifications not described | `ConnectOnQuest{Entered, StageEntered, StageCompleted, Completed, Failed}` on the registry |
+| Lifecycle notifications not described | `ConnectOnQuest{Entered, StageEntered, StageCompleted, Completed, Failed}` on the manager |
 
 **Not implemented:** `<Reward>` and the `repeatable` attribute. `<Reward>` fails to load as an unknown element; `repeatable` is ignored. Use `<Action>` in the final stage's `OnEnter` for rewards.
 

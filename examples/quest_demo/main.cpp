@@ -9,11 +9,17 @@ struct ItemId       { std::uint32_t mValue = 0; bool operator==( ItemId const& )
 struct DialogueId   { std::uint32_t mValue = 0; bool operator==( DialogueId const& )   const = default; };
 
 // ---- game events: plain structs with real types ---------------------------
-struct EnemyKilled     { EntityTypeId mTarget; };
-struct AreaEntered     { AreaId       mTarget; };
-struct ItemPickedUp    { ItemId       mTarget; };
-struct DialogueFinished{ DialogueId   mTarget; };
-struct NpcDied         { EntityTypeId mTarget; };
+struct EnemyKilled     { EntityTypeId m_Target; };
+struct AreaEntered     { AreaId       m_Target; };
+struct ItemPickedUp    { ItemId       m_Target; };
+struct DialogueFinished{ DialogueId   m_Target; };
+struct NpcDied         { EntityTypeId m_Target; };
+
+ASGE_REFLECT( EnemyKilled,      &T::m_Target );
+ASGE_REFLECT( AreaEntered,      &T::m_Target );
+ASGE_REFLECT( ItemPickedUp,     &T::m_Target );
+ASGE_REFLECT( DialogueFinished, &T::m_Target );
+ASGE_REFLECT( NpcDied,          &T::m_Target );
 
 int main()
 {
@@ -42,12 +48,12 @@ int main()
     registry.RegisterNameFilter( items );
     registry.RegisterNameFilter( dialogues );
 
-    registry.Register<EnemyKilled>     ( "EnemyKilled",      {asge::reflection::FieldInfo::Make<&EnemyKilled::mTarget>("target")} );
-    registry.Register<AreaEntered>     ( "AreaEntered",      {asge::reflection::FieldInfo::Make<&AreaEntered::mTarget>("target")} );
-    registry.Register<ItemPickedUp>    ( "ItemPickedUp",     {asge::reflection::FieldInfo::Make<&ItemPickedUp::mTarget>("target")} );
-    registry.Register<DialogueFinished>( "DialogueFinished", {asge::reflection::FieldInfo::Make<&DialogueFinished::mTarget>("target")} );
+    registry.Register<EnemyKilled>     ( "EnemyKilled" );
+    registry.Register<AreaEntered>     ( "AreaEntered" );
+    registry.Register<ItemPickedUp>    ( "ItemPickedUp" );
+    registry.Register<DialogueFinished>( "DialogueFinished" );
 
-    registry.Register<NpcDied>         ( "NpcDied",          {asge::reflection::FieldInfo::Make<&NpcDied::mTarget>("target")} );
+    registry.Register<NpcDied>         ( "NpcDied" );
 
     registry.RegisterAction( "give_reward", []( QuestContext const& ) { LOG_INFO( "Reward given" ); } );
 
@@ -58,16 +64,16 @@ int main()
             return !inArgs.empty() && playerLevel >= std::atoi( inArgs.front().second.c_str() );
         } );
 
-    registry.ConnectOnQuestStageEntered( []( QuestContext const& inCtx ) {
+    quests.ConnectOnQuestStageEntered( []( QuestContext const& inCtx ) {
         LOG_INFO( "[{}] new stage '{}': {}", inCtx.QuestId(), inCtx.StageName(), inCtx.m_StageDef.m_Description );
     } );
-    registry.ConnectOnQuestStageCompleted( []( QuestContext const& inCtx ) {
+    quests.ConnectOnQuestStageCompleted( []( QuestContext const& inCtx ) {
         LOG_INFO( "[{}] stage '{}' completed", inCtx.QuestId(), inCtx.StageName() );
     } );
-    registry.ConnectOnQuestCompleted( []( QuestContext const& inCtx ) {
+    quests.ConnectOnQuestCompleted( []( QuestContext const& inCtx ) {
         LOG_INFO( "[{}] quest completed", inCtx.QuestId() );
     } );
-    registry.ConnectOnQuestFailed( []( QuestContext const& inCtx ) {
+    quests.ConnectOnQuestFailed( []( QuestContext const& inCtx ) {
         LOG_INFO( "[{}] quest failed", inCtx.QuestId() );
     } );
 

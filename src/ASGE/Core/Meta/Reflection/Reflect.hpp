@@ -4,6 +4,7 @@
 #include <span>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 #include "FieldInfo.hpp"
 
@@ -105,6 +106,21 @@ std::span<InheritedField const> InheritedFieldsOf()
     return InheritedFieldsOfImpl<T>( std::type_identity<typename AncestorsOf<T>::type>{} );
 }
 
+/** @brief Every field accessible through a T: its own first, then inherited ones. */
+template<typename T>
+std::vector<FieldRef> FieldRefsOf()
+{
+    std::vector<FieldRef> refs;
+    if constexpr ( HasReflectorFields<T> )
+    {
+        for ( FieldInfo const& info : FieldInfoOf<T>() )
+            refs.push_back( { &info, rtti::TypeIdOf<T>(), nullptr } );
+    }
+    for ( InheritedField const& field : InheritedFieldsOf<T>() )
+        refs.push_back( { field.m_Info, rtti::TypeIdOf<T>(), field.m_Upcast } );
+    return refs;
+}
+
 /** @brief The ids of the ancestor types As. */
 template<typename... As>
 std::span<rtti::TypeId const> AncestorIdsImpl( std::type_identity<std::tuple<As...>> )
@@ -121,3 +137,40 @@ std::span<rtti::TypeId const> AncestorIdsOf()
 }
 
 } // namespace asge::reflection
+
+#define ASGE_REFLECT_CONCAT_IMPL( a, b ) a##b
+#define ASGE_REFLECT_CONCAT( a, b ) ASGE_REFLECT_CONCAT_IMPL( a, b )
+
+// The global alias keeps Type's names from being looked up inside asge::reflection
+#define ASGE_REFLECT_IMPL( Alias, Type, ... )                           \
+    using Alias = Type;                                                 \
+    template<> struct asge::reflection::Reflect<Alias>                  \
+    {                                                                   \
+        using has_reflect = void;                                       \
+        using T = Alias;                                                \
+        static constexpr auto k_Fields = std::make_tuple( __VA_ARGS__ );\
+    }
+
+#define ASGE_REFLECT_DERIVED_IMPL( Alias, BaseAlias, Type, Base, ... )  \
+    using Alias = Type;                                                 \
+    using BaseAlias = Base;                                             \
+    template<> struct asge::reflection::Reflect<Alias>                  \
+    {                                                                   \
+        using has_reflect = void;                                       \
+        using Parents = BaseAlias;                                      \
+        using T = Alias;                                                \
+        static constexpr auto k_Fields = std::make_tuple( __VA_ARGS__ );\
+    }
+
+/**
+ * @brief Reflects Type with the given member pointers, where T names Type.
+ *
+ * Use at global scope: ASGE_REFLECT( game::EnemyKilled, &T::m_Target );
+ */
+#define ASGE_REFLECT( Type, ... ) \
+    ASGE_REFLECT_IMPL( ASGE_REFLECT_CONCAT( AsgeReflected, __COUNTER__ ), Type, __VA_ARGS__ )
+
+/** @brief ASGE_REFLECT for a type with one reflected public base. */
+#define ASGE_REFLECT_DERIVED( Type, Base, ... )                          \
+    ASGE_REFLECT_DERIVED_IMPL( ASGE_REFLECT_CONCAT( AsgeReflected, __COUNTER__ ), \
+        ASGE_REFLECT_CONCAT( AsgeReflectedBase, __COUNTER__ ), Type, Base, __VA_ARGS__ )

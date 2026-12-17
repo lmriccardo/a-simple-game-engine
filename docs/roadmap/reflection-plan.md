@@ -7,7 +7,7 @@ Follows `docs/theory/Dynamic loading of game modules (DLL plugins).md`. ECS and 
 - Add an `ASGE_REFLECT( Type, fields... )` macro, and a variant that names parents.
 - Game events stay plain structs: no base class or marker. The module registers them, and each is offered as an event.
 - `Register<T>( "EnemyKilled" )` takes its fields from reflection. The editor uses the unqualified type name, so keep them equal.
-- Field names drop the `m_` prefix, so existing quest files (`target`) keep loading.
+- Field names drop the `m_` prefix and lowercase the first letter, so existing quest files (`target`) keep loading.
 - Fields with no filter type are skipped instead of failing registration.
 - Include inherited fields. Move the demo, the tests and the generated `RegisterQuests` over.
 
