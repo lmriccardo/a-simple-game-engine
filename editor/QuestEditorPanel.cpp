@@ -1,5 +1,6 @@
 #include "QuestEditorPanel.hpp"
 
+#include <format>
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -32,12 +33,9 @@ struct PanelState
     std::vector<fs::path>    m_QuestPaths;   // Where each quest is saved
     std::vector<AnimLayout>  m_Layouts;      // Stage box positions of each quest
     std::vector<std::string> m_Problems;     // Loader verdict per quest; empty = valid
-    fs::path                 m_VocabPath;
-    VocabularyDoc            m_Vocab;        // What is edited against: the file plus the module's events
-    VocabularyDoc              m_FileVocab;    // As read from the vocabulary file
-    std::vector<VocabEventDoc> m_ModuleEvents; // Read from the game module
-    fs::path                   m_ModulePath;   // Module last read
-    fs::file_time_type         m_ModuleTime;   // Its write time then
+    QuestTypesDoc            m_Types;        // Read from the game module
+    fs::path                 m_ModulePath;   // Module last read
+    fs::file_time_type       m_ModuleTime;   // Its write time then
     int                      m_SelQuest = -1;
     int                      m_SelStage = -1;
     ImVec2                   m_Pan{ 20.0f, 20.0f };
@@ -46,7 +44,6 @@ struct PanelState
     bool                     m_Dirty    = true;  // Doc changed since the last validation
     bool                     m_Modified = false;
     FileDialogResult         m_OpenDialog;
-    FileDialogResult         m_VocabDialog;
     FileDialogResult         m_NewDialog;
 };
 
@@ -128,7 +125,7 @@ void AttrCombo( char const* inLabel, QuestAttrs& ioAttrs, std::string const& inN
     if ( NameCombo( inLabel, text, inNames, inAllowNone ) ) SetAttrValue( ioAttrs, inName, text );
 }
 
-// ─── Names from the set and the vocabulary ──────────────────────────────────
+// ─── Names from the set and the module ──────────────────────────────────────
 
 std::vector<std::string> QuestNames()
 {
@@ -137,17 +134,10 @@ std::vector<std::string> QuestNames()
     return names;
 }
 
-std::vector<std::string> EventNames()
+std::vector<std::string> TypeNames( std::vector<QuestTypeDoc> const& inTypes )
 {
     std::vector<std::string> names;
-    for ( auto const& e : g.m_Vocab.m_Events ) names.push_back( e.m_Name );
-    return names;
-}
-
-std::vector<std::string> ConditionNames()
-{
-    std::vector<std::string> names;
-    for ( auto const& c : g.m_Vocab.m_Conditions ) names.push_back( c.m_Name );
+    for ( auto const& t : inTypes ) names.push_back( t.m_Name );
     return names;
 }
 
@@ -158,32 +148,37 @@ std::vector<std::string> StageNames( QuestDoc const& inQuest )
     return names;
 }
 
-VocabEventDoc const* FindEventDoc( std::string const& inName ) noexcept
+QuestTypeDoc const* FindTypeDoc( std::vector<QuestTypeDoc> const& inTypes, std::string const& inName ) noexcept
 {
-    auto it = std::ranges::find( g.m_Vocab.m_Events, inName, &VocabEventDoc::m_Name );
-    return it == g.m_Vocab.m_Events.end() ? nullptr : &*it;
+    auto it = std::ranges::find( inTypes, inName, &QuestTypeDoc::m_Name );
+    return it == inTypes.end() ? nullptr : &*it;
+}
+
+/** @brief A text box per argument of the action or condition named by the "name" attribute. */
+void DrawArgs( std::vector<QuestTypeDoc> const& inTypes, QuestAttrs& ioAttrs )
+{
+    auto const* name = FindAttr( ioAttrs, "name" );
+    auto const* type = name ? FindTypeDoc( inTypes, *name ) : nullptr;
+    if ( !type ) return;
+    for ( auto const& field : type->m_Fields ) AttrText( field.c_str(), ioAttrs, field );
 }
 
 // ─── Event filters ──────────────────────────────────────────────────────────
 
-/** @brief One editor per vocabulary field of inEvent, then any filter the vocabulary does not know. */
+/** @brief One editor per field of inEvent, then any filter the event does not have. */
 void DrawFilters( std::string const& inEvent, QuestAttrs& ioFilters )
 {
-    auto const* event = FindEventDoc( inEvent );
+    auto const* event = FindTypeDoc( g.m_Types.m_Events, inEvent );
     if ( event )
     {
-        for ( auto const& field : event->m_Fields )
-        {
-            if ( field.m_Values.empty() ) AttrText( field.m_Name.c_str(), ioFilters, field.m_Name );
-            else AttrCombo( field.m_Name.c_str(), ioFilters, field.m_Name, field.m_Values, true );
-        }
+        for ( auto const& field : event->m_Fields ) AttrText( field.c_str(), ioFilters, field );
     }
 
     int remove = -1;
     for ( int i = 0; i < static_cast<int>( ioFilters.size() ); ++i )
     {
         auto& [ name, value ] = ioFilters[i];
-        if ( event && std::ranges::contains( event->m_Fields, name, &VocabFieldDoc::m_Name ) ) continue;
+        if ( event && std::ranges::contains( event->m_Fields, name ) ) continue;
 
         ImGui::PushID( i );
         EditText( name.c_str(), value );
@@ -221,14 +216,8 @@ void DrawCond( QuestCondDoc& ioCond )
     }
     else if ( kind == "Condition" )
     {
-        AttrCombo( "Condition", ioCond.m_Attrs, "name", ConditionNames() );
-        auto* name = FindAttr( ioCond.m_Attrs, "name" );
-        auto it = name ? std::ranges::find( g.m_Vocab.m_Conditions, *name, &VocabConditionDoc::m_Name )
-                       : g.m_Vocab.m_Conditions.end();
-        if ( it != g.m_Vocab.m_Conditions.end() )
-        {
-            for ( auto const& arg : it->m_Args ) AttrText( arg.c_str(), ioCond.m_Attrs, arg );
-        }
+        AttrCombo( "Condition", ioCond.m_Attrs, "name", TypeNames( g.m_Types.m_Conditions ) );
+        DrawArgs( g.m_Types.m_Conditions, ioCond.m_Attrs );
     }
     else if ( kind == "Not" || kind == "AllOf" || kind == "AnyOf" )
     {
@@ -283,7 +272,7 @@ void DrawObjectives( QuestStageDoc& ioStage )
         ImGui::SameLine();
         ImGui::BeginGroup();
         EditText( "Id", objective.m_Id );
-        NameCombo( "Event", objective.m_Type, EventNames(), false );
+        NameCombo( "Event", objective.m_Type, TypeNames( g.m_Types.m_Events ), false );
         int count = static_cast<int>( objective.m_Count );
         if ( ImGui::InputInt( "Count", &count ) ) { objective.m_Count = static_cast<std::uint32_t>( std::max( count, 0 ) ); Touch(); }
         Check( "Optional", objective.m_Optional );
@@ -315,7 +304,11 @@ void DrawOnEnter( QuestStageDoc& ioStage )
             ImGui::SameLine();
             if ( Check( "to true", on ) ) SetAttrValue( step.m_Attrs, "value", on ? "" : "false" );
         }
-        else if ( step.m_Kind == "Action" ) AttrCombo( "Action", step.m_Attrs, "name", g.m_Vocab.m_Actions );
+        else if ( step.m_Kind == "Action" )
+        {
+            AttrCombo( "Action", step.m_Attrs, "name", TypeNames( g.m_Types.m_Actions ) );
+            DrawArgs( g.m_Types.m_Actions, step.m_Attrs );
+        }
         else ImGui::TextDisabled( "%s (unknown step)", step.m_Kind.c_str() );
         ImGui::EndGroup();
         ImGui::PopID();
@@ -413,7 +406,7 @@ void DrawQuestInspector( QuestDoc& ioQuest, QuestRefDoc& ioRef )
         if ( RemoveButton() ) remove = i;
         ImGui::SameLine();
         ImGui::BeginGroup();
-        NameCombo( "Event", event.m_Type, EventNames(), false );
+        NameCombo( "Event", event.m_Type, TypeNames( g.m_Types.m_Events ), false );
         DrawFilters( event.m_Type, event.m_Filters );
         ImGui::EndGroup();
         ImGui::PopID();
@@ -431,7 +424,7 @@ void ValidateAll()
     g.m_Problems.assign( g.m_Quests.size(), std::string{} );
     for ( std::size_t i = 0; i < g.m_Quests.size(); ++i )
     {
-        auto const result = ValidateQuest( g.m_Set, g.m_Vocab, g.m_Quests[i] );
+        auto const result = ValidateQuest( g.m_Set, g.m_Types, g.m_Quests[i] );
         if ( !result.IsOk() ) g.m_Problems[i] = result.Error().String();
     }
 }
@@ -457,22 +450,6 @@ fs::path ResolveQuestPath( asge::filesystem::VirtualFileSystem const& inVfs, std
     return {};
 }
 
-/** @brief Rebuilds the vocabulary from the file and the module, and revalidates. */
-void ApplyVocabulary()
-{
-    g.m_Vocab = WithModuleEvents( g.m_FileVocab, g.m_ModuleEvents );
-    g.m_Dirty = true;
-}
-
-void LoadVocabulary( fs::path const& inPath )
-{
-    auto vocab = ReadVocabulary( inPath );
-    if ( !vocab.IsOk() ) { g.m_Status = "Vocabulary failed: " + vocab.Error().String(); return; }
-    g.m_FileVocab = std::move( vocab.Value() );
-    g.m_VocabPath = inPath;
-    ApplyVocabulary();
-}
-
 void OpenSet( fs::path const& inPath, asge::filesystem::VirtualFileSystem const& inVfs )
 {
     auto set = ReadQuestSet( inPath );
@@ -483,9 +460,6 @@ void OpenSet( fs::path const& inPath, asge::filesystem::VirtualFileSystem const&
     g.m_Quests.clear();
     g.m_QuestPaths.clear();
     g.m_Layouts.clear();
-    g.m_FileVocab = {};
-    g.m_VocabPath.clear();
-    ApplyVocabulary();
     g.m_SelQuest = g.m_SelStage = -1;
     g.m_Status = "Opened " + inPath.filename().string();
 
@@ -501,8 +475,7 @@ void OpenSet( fs::path const& inPath, asge::filesystem::VirtualFileSystem const&
     }
     if ( !missing.empty() ) g.m_Status += ". Could not read:" + missing;
 
-    if ( auto const vocab = inPath.parent_path() / "questvocabulary.xml"; fs::exists( vocab ) ) LoadVocabulary( vocab );
-    else g.m_Status += ". No questvocabulary.xml next to it: pick one with Vocabulary...";
+    if ( g.m_ModulePath.empty() ) g.m_Status += ". No game module: compile the C++ project to list events";
 
     g.m_Modified = false;
     g.m_Dirty = true;
@@ -867,11 +840,6 @@ void AskNewQuestSet( SDL_Window* inWindow ) noexcept
     SDL_ShowSaveFileDialog( OnFileDialogResult, &g.m_NewDialog, inWindow, kXmlFilters, 1, nullptr );
 }
 
-void AskOpenQuestVocabulary( SDL_Window* inWindow ) noexcept
-{
-    SDL_ShowOpenFileDialog( OnFileDialogResult, &g.m_VocabDialog, inWindow, kXmlFilters, 1, nullptr, false );
-}
-
 void RefreshQuestModule( std::filesystem::path const& inModule ) noexcept
 {
     std::error_code ec;
@@ -880,18 +848,19 @@ void RefreshQuestModule( std::filesystem::path const& inModule ) noexcept
 
     g.m_ModulePath = inModule;
     g.m_ModuleTime = time;
-    g.m_ModuleEvents.clear();
+    g.m_Types = {};
 
     if ( !inModule.empty() )
     {
-        if ( auto events = ReadModuleEvents( inModule ) )
+        if ( auto types = ReadModuleTypes( inModule ) )
         {
-            g.m_ModuleEvents = std::move( events.Value() );
-            g.m_Status = "Events from the game module: " + std::to_string( g.m_ModuleEvents.size() );
+            g.m_Types = std::move( types.Value() );
+            g.m_Status = std::format( "Game module: {} events, {} actions, {} conditions",
+                g.m_Types.m_Events.size(), g.m_Types.m_Actions.size(), g.m_Types.m_Conditions.size() );
         }
-        else g.m_Status = "Game module failed: " + events.Error().String();
+        else g.m_Status = "Game module failed: " + types.Error().String();
     }
-    ApplyVocabulary();
+    g.m_Dirty = true;
 }
 
 bool HasQuestSet() noexcept { return !g.m_SetPath.empty(); }
@@ -914,18 +883,11 @@ void DrawQuestEditorPanel(
         fs::path path = chosen;
         if ( path.extension() != ".xml" ) path += ".xml";
 
-        // An empty set, and a starter vocabulary next to it unless one is already there
         auto written = BuildQuestSetXml( QuestSetDoc{} ).SaveToFile( path );
-        if ( written.IsOk() )
-        {
-            if ( auto const vocabulary = path.parent_path() / "questvocabulary.xml"; !fs::exists( vocabulary ) )
-                written = BuildVocabularyXml( StarterVocabulary() ).SaveToFile( vocabulary );
-        }
 
         if ( written.IsOk() ) { OpenSet( path, inVfs ); ioOpen = true; }
         else g.m_Status = "Create failed: " + written.Error().String();
     }
-    if ( DrainFileDialogResult( g.m_VocabDialog, chosen ) && !chosen.empty() ) LoadVocabulary( chosen );
 
     if ( !ioOpen ) return;
 
@@ -939,8 +901,6 @@ void DrawQuestEditorPanel(
     ImGui::SameLine();
     ImGui::BeginDisabled( g.m_SetPath.empty() );
     if ( ImGui::Button( "Save All" ) ) SaveAll();
-    ImGui::SameLine();
-    if ( ImGui::Button( "Vocabulary..." ) ) AskOpenQuestVocabulary( inWindow );
     ImGui::EndDisabled();
 
     ImGui::PushStyleColor( ImGuiCol_Text, ImGui::GetStyleColorVec4( ImGuiCol_TextDisabled ) );

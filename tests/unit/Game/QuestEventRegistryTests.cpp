@@ -1,6 +1,5 @@
 #include <ASGE/Game/Design/Quests/QuestEventRegistry.hpp>
 
-#include <ASGE/Core/Formats/XML/XML.hpp>
 
 #include <gtest/gtest.h>
 
@@ -37,6 +36,13 @@ struct BossKilled : EnemyKilled
     int m_Phase{};
 };
 
+struct SpawnWave : asge::game::quest::Action
+{
+    int         m_Count{};
+    std::string m_Kind;
+    bool        m_Boss{};
+};
+
 struct Clash
 {
     int m_Value{};
@@ -45,6 +51,7 @@ struct Clash
 
 }
 
+ASGE_REFLECT_DERIVED(SpawnWave, asge::game::quest::Action, &T::m_Count, &T::m_Kind, &T::m_Boss);
 ASGE_REFLECT( EnemyKilled, &T::m_Kind, &T::m_Level, &T::m_Entity );
 ASGE_REFLECT( AreaEntered, &T::m_Area );
 ASGE_REFLECT_DERIVED( BossKilled, EnemyKilled, &T::m_Phase );
@@ -157,28 +164,26 @@ TEST_F(QuestEventRegistryTest, Register_TwoFieldsWithOneQuestNameFails)
 
 // ─── Matches ──────────────────────────────────────────────────────────────────
 
-TEST_F(QuestEventRegistryTest, ExportVocabulary_ListsWhatWasRegistered)
+TEST_F(QuestEventRegistryTest, Actions_AreNamedByTypeAndCheckTheirArguments)
 {
-    RegisterEnemyKilled();
-    m_Registry.RegisterAction( "give_reward", []( QuestContext const& ) {} );
-    m_Registry.RegisterCondition( "MinLevel", []( QuestContext const&, auto const& ) { return true; } );
+    SpawnWave seen;
+    ASSERT_TRUE( m_Registry.RegisterAction<SpawnWave>(
+        [&seen]( SpawnWave const& inArgs, QuestContext const& ) { seen = inArgs; } ) );
 
-    auto const path = std::filesystem::temp_directory_path() / "asge_quest_vocabulary_export.xml";
-    ASSERT_TRUE( m_Registry.ExportVocabulary( path ) );
+    auto const id = m_Registry.FindActionId( "SpawnWave" );
+    ASSERT_NE( id, k_InvalidIndex );
+    EXPECT_TRUE( m_Registry.IsValidActionArg( id, "count", "3" ) );
+    EXPECT_FALSE( m_Registry.IsValidActionArg( id, "count", "many" ) );
+    EXPECT_FALSE( m_Registry.IsValidActionArg( id, "size", "3" ) );
 
-    auto parsed = asge::formats::xml::Parse( path );
-    ASSERT_TRUE( parsed );
-    std::filesystem::remove( path );
-
-    std::vector<std::string> names;
-    for ( auto const& child : parsed.Value() )
-        names.push_back( std::string( child.Name() ) + ":" + std::string( child.Find( "name" )->Value() ) );
-    EXPECT_EQ( names, ( std::vector<std::string>{ "Event:EnemyKilled", "Action:give_reward", "Condition:MinLevel" } ) );
-
-    auto const& event = *parsed.Value().begin();
-    std::vector<std::string> fields;
-    for ( auto const& field : event ) fields.push_back( std::string( field.Find( "name" )->Value() ) );
-    EXPECT_EQ( fields, ( std::vector<std::string>{ "kind", "level" } ) );
+    QuestInstance const instance;
+    StageDef const stage;
+    FlagStore flags;
+    ( *m_Registry.FindAction( id ) )( { instance, stage, flags },
+        { { "count", "3" }, { "kind", "wolf" }, { "boss", "true" } } );
+    EXPECT_EQ( seen.m_Count, 3 );
+    EXPECT_EQ( seen.m_Kind, "wolf" );
+    EXPECT_TRUE( seen.m_Boss );
 }
 
 TEST_F(QuestEventRegistryTest, Matches_ObjectiveWithoutFiltersMatchesEveryEventOfItsType)

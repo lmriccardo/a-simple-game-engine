@@ -16,7 +16,7 @@
     <Description>The hunter thanks you.</Description>
     <OnEnter>
       <!-- Actions must be registered before the quest set is loaded -->
-      <Action name="give_reward" />
+      <Action name="GiveReward" />
     </OnEnter>
   </Stage>
 

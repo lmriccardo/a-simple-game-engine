@@ -403,7 +403,7 @@ public:
 )";
 }
 
-/** @brief states/RegisterQuests.hpp: declares the user-owned function that registers the game's quest vocabulary. */
+/** @brief states/RegisterQuests.hpp: declares the user-owned function that registers the game's quest types. */
 std::string RegisterQuestsHeader()
 {
     return R"(#pragma once
@@ -420,12 +420,19 @@ std::string GameEventsHeader()
 {
     return R"(#pragma once
 
-#include <ASGE/Core/Meta/Reflection/Reflect.hpp>
+#include <string>
 
-// Your quest events: plain structs, each described once. For example:
+#include <ASGE/Core/Meta/Reflection/Reflect.hpp>
+#include <ASGE/Game/Design/Quests/QuestTypes.hpp>
+
+// Your quest types: structs, each described once. A plain struct is an event;
+// derive from quest::Action or quest::Condition for the other two. For example:
 //
-// struct EnemyKilled { std::string m_Target; };
-// ASGE_REFLECT( EnemyKilled, &T::m_Target ); // quests filter it as target="..."
+// struct EnemyKilled { std::string m_Target; };                      // filtered as target="..."
+// struct MinLevel : asge::game::quest::Condition { int m_Value{}; }; // <Condition name="MinLevel" value="3"/>
+//
+// ASGE_REFLECT( EnemyKilled, &T::m_Target );
+// ASGE_REFLECT_DERIVED( MinLevel, asge::game::quest::Condition, &T::m_Value );
 )";
 }
 
@@ -436,7 +443,7 @@ std::string ModuleSource()
 
 #include "GameEvents.hpp"
 
-// The editor loads this to offer your events in the Quest editor. Register types only.
+// The editor loads this to offer your types in the Quest editor. Register quest types only.
 ASGE_MODULE( registry )
 {
     // return static_cast<bool>( registry.Register<EnemyKilled>() );
@@ -456,12 +463,11 @@ std::string RegisterQuestsSource()
 void RegisterQuests( [[maybe_unused]] asge::game::quest::QuestManager& inQuests )
 {
     // auto& registry = inQuests.Registry();
-    // Events are declared in events/GameEvents.hpp; register each under its type name.
+    // Types are declared in events/GameEvents.hpp. Register each event under its type name,
+    // and give actions and conditions their behaviour.
     // registry.Register<EnemyKilled>( "EnemyKilled" );
-    // registry.RegisterAction( "give_reward", []( asge::game::quest::QuestContext const& ) {} );
-
-    // Tells the Quest editor your actions and conditions: run once, keep the file next to the quest set.
-    // registry.ExportVocabulary( "questvocabulary.xml" );
+    // registry.RegisterCondition<MinLevel>(
+    //     []( MinLevel const& args, asge::game::quest::QuestContext const& ) { return args.m_Value <= 1; } );
 }
 )";
 }

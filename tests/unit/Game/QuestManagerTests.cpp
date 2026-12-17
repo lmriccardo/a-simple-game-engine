@@ -26,6 +26,12 @@ struct AreaEntered
     std::string m_Area;
 };
 
+struct Note : Action {};
+struct MinLevel : Condition
+{
+    int m_Value{};
+};
+
 // Stand-in for a runtime handle, like an ecs EntityId
 struct Handle
 {
@@ -39,6 +45,8 @@ struct NpcTalkedTo
 
 }
 
+ASGE_REFLECT_DERIVED(Note, asge::game::quest::Action);
+ASGE_REFLECT_DERIVED(MinLevel, asge::game::quest::Condition, &T::m_Value);
 ASGE_REFLECT( EnemyKilled, &T::m_Kind, &T::m_Level );
 ASGE_REFLECT( AreaEntered, &T::m_Area );
 ASGE_REFLECT( NpcTalkedTo, &T::m_Npc );
@@ -427,17 +435,17 @@ constexpr char const* k_HookQuest =
     "<Quest id=\"hooks\" title=\"Hooks\">\n"
     "  <Stage id=\"go\" initial=\"true\" next=\"end\">\n"
     "    <Objective id=\"arrive\" type=\"AreaEntered\" area=\"village\"/>\n"
-    "    <OnEnter>\n<SetFlag name=\"started\" value=\"true\"/>\n<Action name=\"note\"/>\n</OnEnter>\n"
+    "    <OnEnter>\n<SetFlag name=\"started\" value=\"true\"/>\n<Action name=\"Note\"/>\n</OnEnter>\n"
     "  </Stage>\n"
     "  <Stage id=\"end\" final=\"true\">\n"
-    "    <OnEnter>\n<SetFlag name=\"finished\" value=\"true\"/>\n<Action name=\"note\"/>\n</OnEnter>\n"
+    "    <OnEnter>\n<SetFlag name=\"finished\" value=\"true\"/>\n<Action name=\"Note\"/>\n</OnEnter>\n"
     "  </Stage>\n"
     "</Quest>\n";
 
 TEST_F(QuestManagerTest, OnEnter_RunsOnStartAndOnEveryStageEntered)
 {
     std::vector<std::string> entered;
-    m_Manager.Registry().RegisterAction("note", [&entered](QuestContext const& inCtx) {
+    m_Manager.Registry().RegisterAction<Note>([&entered](Note const&, QuestContext const& inCtx) {
         entered.emplace_back(inCtx.StageName());
     });
     WriteFile("hooks.quest", k_HookQuest);
@@ -466,7 +474,7 @@ TEST_F(QuestManagerTest, Hooks_ReportEveryLifecycleStepInOrder)
     m_Manager.ConnectOnQuestStageEntered(record("enter"));
     m_Manager.ConnectOnQuestStageCompleted(record("done"));
     m_Manager.ConnectOnQuestCompleted(record("completed"));
-    registry.RegisterAction("note", [](QuestContext const&) {});
+    registry.RegisterAction<Note>([](Note const&, QuestContext const&) {});
 
     WriteFile("hooks.quest", k_HookQuest);
     WriteFile("set.xml", k_HookSet);
@@ -481,7 +489,7 @@ TEST_F(QuestManagerTest, Hooks_ReportEveryLifecycleStepInOrder)
 TEST_F(QuestManagerTest, SaveLoad_RestoresFlagsWithoutRunningOnEnter)
 {
     int calls = 0;
-    m_Manager.Registry().RegisterAction("note", [&calls](QuestContext const&) { ++calls; });
+    m_Manager.Registry().RegisterAction<Note>([&calls](Note const&, QuestContext const&) { ++calls; });
     WriteFile("hooks.quest", k_HookQuest);
     WriteFile("set.xml", k_HookSet);
     ASSERT_TRUE(m_Manager.LoadQuestSet("quests/set.xml"));
@@ -535,9 +543,9 @@ constexpr char const* k_BranchQuest =
 TEST_F(QuestManagerTest, Transitions_FirstThatHoldsWinsElseNext)
 {
     int level = 1;
-    m_Manager.Registry().RegisterCondition("MinLevel",
-        [&level](QuestContext const&, GameConditionDef::ConditionArgs const& inArgs) {
-            return level >= std::stoi(inArgs.at(0).second);
+    m_Manager.Registry().RegisterCondition<MinLevel>(
+        [&level](MinLevel const& inArgs, QuestContext const&) {
+            return level >= inArgs.m_Value;
         });
     WriteFile("branch.quest", k_BranchQuest);
     WriteFile("set.xml", k_BranchSet);

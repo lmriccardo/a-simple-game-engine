@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <unordered_map>
 #include <type_traits>
 #include <ASGE/Core/Strings.hpp>
@@ -59,6 +60,16 @@ public:
      */
     bool Contains( str::StringView inName ) const 
     { return m_Ids.find( inName ) != m_Ids.end(); }
+
+    /**
+     * @brief The id named inName; nullopt if unknown.
+     */
+    std::optional<Id> Find( str::StringView inName ) const
+    {
+        auto it = m_Ids.find( inName );
+        if ( it == m_Ids.end() ) return std::nullopt;
+        return Id{ it->second };
+    }
 
     /**
      * @brief The name of inId; empty if unknown.

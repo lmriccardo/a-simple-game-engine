@@ -13,22 +13,15 @@ namespace
 
 using namespace asge::game::quest;
 
-constexpr char const* kVocabularyXml = R"(<QuestVocabulary>
-  <Event name="AreaEntered">
-    <Field name="target" values="wolf_den,forest"/>
-  </Event>
-  <Event name="DialogueFinished">
-    <Field name="target"/>
-  </Event>
-  <Event name="NpcDied">
-    <Field name="target" values="hunter"/>
-  </Event>
-  <Action name="give_reward"/>
-  <Condition name="MinLevel">
-    <Arg name="value"/>
-  </Condition>
-</QuestVocabulary>
-)";
+QuestTypesDoc Types()
+{
+    return {
+        .m_Events     = { { "AreaEntered", { "target" } }, { "DialogueFinished", { "target" } },
+                          { "NpcDied", { "target" } } },
+        .m_Actions    = { { "give_reward", {} } },
+        .m_Conditions = { { "MinLevel", { "value" } } },
+    };
+}
 
 constexpr char const* kQuestXml = R"(<Quest id="the_hunters_trust" title="The Hunter's Trust">
   <Prerequisites>
@@ -100,12 +93,11 @@ protected:
 
 TEST_F( QuestDocTest, Readers_RejectAFileOfAnotherKind )
 {
-    auto const vocabulary = Write( "vocabulary.xml", kVocabularyXml );
+    auto const types = Write( "other.xml", "<Other/>" );
     auto const set = Write( "set.xml", kQuestSetXml );
 
-    EXPECT_FALSE( ReadQuestSet( vocabulary ) );
+    EXPECT_FALSE( ReadQuestSet( types ) );
     EXPECT_FALSE( ReadQuest( set ) );
-    EXPECT_FALSE( ReadVocabulary( set ) );
     EXPECT_TRUE( ReadQuestSet( set ) );
 }
 
@@ -135,9 +127,8 @@ TEST_F( QuestDocTest, ReadQuest_KeepsEveryElement )
 
 TEST_F( QuestDocTest, WriteQuest_ReadsBackAndLoadsInTheEngine )
 {
-    auto const vocabularyDoc = ReadVocabulary( Write( "vocabulary.xml", kVocabularyXml ) );
-    ASSERT_TRUE( vocabularyDoc );
-    DocVocabulary vocabulary( vocabularyDoc.Value() );
+    QuestTypesDoc const types = Types();
+    DocCatalog catalog( types );
 
     auto first = ReadQuest( Write( "q.xml", kQuestXml ) );
     ASSERT_TRUE( first );
@@ -149,7 +140,7 @@ TEST_F( QuestDocTest, WriteQuest_ReadsBackAndLoadsInTheEngine )
     ASSERT_TRUE( second );
     EXPECT_EQ( BuildQuestXml( first.Value() ).ToString().Value(), BuildQuestXml( second.Value() ).ToString().Value() );
 
-    // The engine accepts the rewritten file, checked against the vocabulary file alone
+    // The engine accepts the rewritten file, checked against the types alone
     QuestSet set;
     for ( auto const* flag : { "spared_pup", "hunter_trusts_you" } ) set.m_Flags.Declare( flag );
     for ( auto const* name : { "wolves_of_the_forest", "the_hunters_trust", "the_poachers_deal" } )
@@ -160,7 +151,7 @@ TEST_F( QuestDocTest, WriteQuest_ReadsBackAndLoadsInTheEngine )
 
     asge::filesystem::VirtualFileSystem vfs;
     QuestDef loaded;
-    auto result = QuestLoader( rewritten, QuestLoaderContext{ vocabulary, vfs }, set, loaded );
+    auto result = QuestLoader( rewritten, QuestLoaderContext{ catalog, vfs }, set, loaded );
     EXPECT_TRUE( result ) << result.Error().s_Detail;
 }
 
@@ -181,117 +172,83 @@ TEST_F( QuestDocTest, WriteQuestSet_ReadsBack )
     EXPECT_EQ( second.Value().m_Quests[0].m_Name, "wolves_of_the_forest" );
 }
 
-TEST_F( QuestDocTest, Vocabulary_AnswersFromTheFile )
+TEST_F( QuestDocTest, Catalog_AnswersFromTheTypes )
 {
-    auto doc = ReadVocabulary( Write( "vocabulary.xml", kVocabularyXml ) );
-    ASSERT_TRUE( doc );
-    DocVocabulary vocabulary( doc.Value() );
+    QuestTypesDoc const types = Types();
+    DocCatalog catalog( types );
 
-    EXPECT_TRUE( vocabulary.HasEvent( "NpcDied" ) );
-    EXPECT_FALSE( vocabulary.HasEvent( "BossKilled" ) );
-    EXPECT_TRUE( vocabulary.HasEventField( "NpcDied", "target" ) );
-    EXPECT_FALSE( vocabulary.HasEventField( "NpcDied", "level" ) );
-    EXPECT_TRUE( vocabulary.IsValidFilter( "AreaEntered", "target", "wolf_den" ) );
-    EXPECT_FALSE( vocabulary.IsValidFilter( "AreaEntered", "target", "moon" ) );
-    EXPECT_TRUE( vocabulary.IsValidFilter( "DialogueFinished", "target", "anything" ) ); // No values: free text
-    EXPECT_NE( vocabulary.FindActionId( "give_reward" ), k_InvalidIndex );
-    EXPECT_EQ( vocabulary.FindActionId( "nope" ), k_InvalidIndex );
-    EXPECT_NE( vocabulary.FindConditionId( "MinLevel" ), k_InvalidIndex );
-}
-
-TEST_F( QuestDocTest, StarterVocabulary_WritesAndReadsBack )
-{
-    auto const path = m_Dir / "starter.xml";
-    ASSERT_TRUE( BuildVocabularyXml( StarterVocabulary() ).SaveToFile( path ) );
-
-    auto read = ReadVocabulary( path );
-    ASSERT_TRUE( read );
-    DocVocabulary vocabulary( read.Value() );
-    EXPECT_TRUE( vocabulary.IsValidFilter( "EnemyKilled", "target", "wolf" ) );
-    EXPECT_FALSE( vocabulary.IsValidFilter( "EnemyKilled", "target", "dragon" ) );
-    EXPECT_NE( vocabulary.FindActionId( "give_reward" ), asge::game::quest::k_InvalidIndex );
-    EXPECT_NE( vocabulary.FindConditionId( "MinLevel" ), asge::game::quest::k_InvalidIndex );
+    EXPECT_TRUE( catalog.HasEvent( "NpcDied" ) );
+    EXPECT_FALSE( catalog.HasEvent( "BossKilled" ) );
+    EXPECT_TRUE( catalog.HasEventField( "NpcDied", "target" ) );
+    EXPECT_FALSE( catalog.HasEventField( "NpcDied", "level" ) );
+    EXPECT_EQ( catalog.FindActionId( "nope" ), k_InvalidIndex );
+    EXPECT_TRUE( catalog.IsValidConditionArg( catalog.FindConditionId( "MinLevel" ), "value", "3" ) );
+    EXPECT_FALSE( catalog.IsValidConditionArg( catalog.FindConditionId( "MinLevel" ), "level", "3" ) );
+    EXPECT_FALSE( catalog.IsValidActionArg( catalog.FindActionId( "give_reward" ), "amount", "3" ) );
 }
 
 TEST_F( QuestDocTest, ValidateQuest_ReportsWhatTheLoaderRejects )
 {
-    auto vocabularyFile = ReadVocabulary( Write( "vocabulary.xml", kVocabularyXml ) );
-    auto setFile = ReadQuestSet( Write( "set.xml", kQuestSetXml ) );
+        auto setFile = ReadQuestSet( Write( "set.xml", kQuestSetXml ) );
     auto questFile = ReadQuest( Write( "q.xml", kQuestXml ) );
-    ASSERT_TRUE( vocabularyFile && setFile && questFile );
+    ASSERT_TRUE( setFile && questFile );
 
-    VocabularyDoc const vocabulary = vocabularyFile.Value();
+    QuestTypesDoc const types = Types();
     QuestSetDoc set = setFile.Value();
     QuestDoc quest = questFile.Value();
 
     // The demo quest excludes a quest this small set does not list
-    EXPECT_FALSE( ValidateQuest( set, vocabulary, quest ) );
+    EXPECT_FALSE( ValidateQuest( set, types, quest ) );
 
     set.m_Quests.push_back( { .m_Name = "the_poachers_deal", .m_Path = "assets/quest_3.xml" } );
-    auto ok = ValidateQuest( set, vocabulary, quest );
+    auto ok = ValidateQuest( set, types, quest );
     EXPECT_TRUE( ok ) << ok.Error().s_Detail;
 
     quest.m_Stages[0].m_Objectives[0].m_Type = "BossKilled";
-    EXPECT_FALSE( ValidateQuest( set, vocabulary, quest ) );
+    EXPECT_FALSE( ValidateQuest( set, types, quest ) );
 }
 
 TEST_F( QuestDocTest, ValidateQuest_AcceptsAnEventWithoutFields )
 {
-    auto vocabularyFile = ReadVocabulary( Write( "vocabulary.xml", kVocabularyXml ) );
-    auto setFile = ReadQuestSet( Write( "set.xml", kQuestSetXml ) );
+        auto setFile = ReadQuestSet( Write( "set.xml", kQuestSetXml ) );
     auto questFile = ReadQuest( Write( "q.xml", kQuestXml ) );
-    ASSERT_TRUE( vocabularyFile && setFile && questFile );
+    ASSERT_TRUE( setFile && questFile );
 
-    VocabularyDoc vocabulary = vocabularyFile.Value();
+    QuestTypesDoc types = Types();
     QuestSetDoc set = setFile.Value();
     QuestDoc quest = questFile.Value();
     set.m_Quests.push_back( { .m_Name = "the_poachers_deal", .m_Path = "assets/quest_3.xml" } );
 
-    vocabulary.m_Events.push_back( { .m_Name = "BossKilled" } );
+    types.m_Events.push_back( { .m_Name = "BossKilled" } );
     quest.m_Stages[0].m_Objectives[0].m_Type = "BossKilled";
     quest.m_Stages[0].m_Objectives[0].m_Filters.clear();
 
-    auto result = ValidateQuest( set, vocabulary, quest );
+    auto result = ValidateQuest( set, types, quest );
     EXPECT_TRUE( result ) << result.Error().s_Detail;
 }
 
-// ─── Module events ────────────────────────────────────
+// ─── Module types ─────────────────────────────────────
 
-TEST_F( QuestDocTest, ReadModuleEvents_NamesEventsAndFieldsAsQuestFilesDo )
+TEST_F( QuestDocTest, ReadModuleTypes_SortsByBaseAndNamesAsQuestFilesDo )
 {
-    auto events = ReadModuleEvents( ASGE_MODULE_GOOD );
-    ASSERT_TRUE( events ) << events.Error().s_Detail;
-    ASSERT_EQ( events.Value().size(), 2u );
+    auto types = ReadModuleTypes( ASGE_MODULE_QUEST );
+    ASSERT_TRUE( types ) << types.Error().s_Detail;
 
-    auto const& boss = events.Value()[1];
-    EXPECT_EQ( boss.m_Name, "BossQuest" );
-    ASSERT_EQ( boss.m_Fields.size(), 3u );
-    EXPECT_EQ( boss.m_Fields[0].m_Name, "rage" );
-    EXPECT_EQ( boss.m_Fields[1].m_Name, "reward" );
+    ASSERT_EQ( types.Value().m_Events.size(), 1u );
+    EXPECT_EQ( types.Value().m_Events[0].m_Name, "Quest" );
+    EXPECT_EQ( types.Value().m_Events[0].m_Fields, ( std::vector<std::string>{ "reward", "title" } ) );
+    ASSERT_EQ( types.Value().m_Actions.size(), 1u );
+    EXPECT_EQ( types.Value().m_Actions[0].m_Name, "Reward" );
+    EXPECT_EQ( types.Value().m_Actions[0].m_Fields, std::vector<std::string>{ "amount" } );
+    ASSERT_EQ( types.Value().m_Conditions.size(), 1u );
+    EXPECT_TRUE( types.Value().m_Conditions[0].m_Fields.empty() );
 }
 
-TEST_F( QuestDocTest, ReadModuleEvents_MissingModuleFails )
+TEST_F( QuestDocTest, ReadModuleTypes_MissingModuleFails )
 {
-    auto events = ReadModuleEvents( m_Dir / "none.dll" );
-    ASSERT_FALSE( events );
-    EXPECT_EQ( events.Error().s_Code, make_error_code( asge::errors::ModuleError::CopyFailed ) );
-}
-
-TEST_F( QuestDocTest, WithModuleEvents_ReplacesEventsAndKeepsAllowedValues )
-{
-    VocabularyDoc file = StarterVocabulary();
-    auto merged = WithModuleEvents( file,
-        { { .m_Name = "EnemyKilled", .m_Fields = { { .m_Name = "target" }, { .m_Name = "level" } } } } );
-
-    ASSERT_EQ( merged.m_Events.size(), 1u );
-    EXPECT_EQ( merged.m_Events[0].m_Fields[0].m_Values, file.m_Events[0].m_Fields[0].m_Values );
-    EXPECT_TRUE( merged.m_Events[0].m_Fields[1].m_Values.empty() );
-    EXPECT_EQ( merged.m_Actions, file.m_Actions );
-}
-
-TEST_F( QuestDocTest, WithModuleEvents_NoModuleEventsKeepsTheFile )
-{
-    EXPECT_EQ( WithModuleEvents( StarterVocabulary(), {} ).m_Events.size(), 1u );
+    auto types = ReadModuleTypes( m_Dir / "none.dll" );
+    ASSERT_FALSE( types );
+    EXPECT_EQ( types.Error().s_Code, make_error_code( asge::errors::ModuleError::CopyFailed ) );
 }
 
 }

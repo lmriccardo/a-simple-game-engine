@@ -186,7 +186,7 @@ asge::BoolResult LoadQuestAttributes(
 asge::BoolResult LoadFilters(
     asge::formats::xml::XMLNode const& inNode, asge::game::quest::ObjectiveDef& ioObjective,
     std::span<asge::str::StringView const> inReserved,
-    asge::game::quest::QuestVocabulary const& inRegistry
+    asge::game::quest::QuestCatalog const& inRegistry
 ) {
     if ( !inRegistry.HasEvent( ioObjective.m_Type ) )
         return Fail( Loader_UnknownEvent, ioObjective.m_Id + ": " + ioObjective.m_Type );
@@ -215,7 +215,7 @@ asge::BoolResult LoadFilters(
  */
 asge::BoolResult LoadObjective(
     asge::formats::xml::XMLNode const& inNode, asge::game::quest::ObjectiveDef& outObjective,
-    asge::game::quest::QuestVocabulary const& inRegistry
+    asge::game::quest::QuestCatalog const& inRegistry
 ) {
     using namespace asge::game::quest;
 
@@ -246,7 +246,7 @@ using asge::str::StringView;
 struct StageScope
 {
     QuestSet const&             m_Set;        // Flags and quest names
-    QuestVocabulary const&      m_Registry;   // Events, actions and conditions
+    QuestCatalog const&      m_Registry;   // Events, actions and conditions
     std::vector<String> const&  m_StageNames; // Stage ids of the quest, by index
 };
 
@@ -379,8 +379,10 @@ asge::BoolResult LoadGameCondition( XMLNode const& inNode, ConditionDef& outCond
     // Every other attribute is an argument of the callback
     for ( auto const& [ key, attr ] : inNode.Attributes() )
     {
-        if ( StringView( key ) != k_AttributeName )
-            condition.m_Args.emplace_back( key, String( attr.Value() ) );
+        if ( StringView( key ) == k_AttributeName ) continue;
+        if ( !inScope.m_Registry.IsValidConditionArg( condition.m_Condition, key, attr.Value() ) )
+            return Fail( Loader_InvalidArgument, String( name.Value() ) + "." + String( key ) );
+        condition.m_Args.emplace_back( key, String( attr.Value() ) );
     }
 
     outCondition.m_Condition = std::move( condition );
@@ -433,10 +435,18 @@ asge::BoolResult LoadAction( XMLNode const& inNode, StageDef& ioStage, StageScop
     auto const name = Require( inNode, k_AttributeName );
     if ( !name ) return Fail( name.Error() );
 
-    Action const action{ .m_Action = inScope.m_Registry.FindActionId( name.Value() ) };
+    ActionStep action{ .m_Action = inScope.m_Registry.FindActionId( name.Value() ) };
     if ( action.m_Action == k_InvalidIndex ) return Fail( Loader_InvalidActionName, String( name.Value() ) );
 
-    ioStage.m_OnEnter.emplace_back( action );
+    for ( auto const& [ key, attr ] : inNode.Attributes() )
+    {
+        if ( StringView( key ) == k_AttributeName ) continue;
+        if ( !inScope.m_Registry.IsValidActionArg( action.m_Action, key, attr.Value() ) )
+            return Fail( Loader_InvalidArgument, String( name.Value() ) + "." + String( key ) );
+        action.m_Args.emplace_back( key, String( attr.Value() ) );
+    }
+
+    ioStage.m_OnEnter.emplace_back( std::move( action ) );
     return asge::BoolResult::Ok();
 }
 

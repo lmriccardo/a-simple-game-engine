@@ -28,7 +28,7 @@ if(WIN32)
 endif()
 
 # Modules the ModuleLoader tests load, one per behaviour
-foreach(kind GOOD EXTRA FAILING WRONG_ABI NO_ENTRY)
+foreach(kind GOOD QUEST EXTRA FAILING WRONG_ABI NO_ENTRY)
     set(module ASGE_TestModule_${kind})
     add_library(${module} MODULE TestModule.cpp)
     target_link_libraries(${module} PRIVATE ASGE)

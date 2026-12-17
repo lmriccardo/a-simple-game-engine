@@ -1,6 +1,5 @@
 #include <ASGE/ASGE.hpp>
 
-#include <cstdlib>
 
 // ---- ids: small strong types, one per kind of thing -----------------------
 struct EntityTypeId { std::uint32_t mValue = 0; bool operator==( EntityTypeId const& ) const = default; };
@@ -14,6 +13,13 @@ struct AreaEntered     { AreaId       m_Target; };
 struct ItemPickedUp    { ItemId       m_Target; };
 struct DialogueFinished{ DialogueId   m_Target; };
 struct NpcDied         { EntityTypeId m_Target; };
+
+// ---- actions and conditions: their fields are the XML attributes ------------
+struct GiveReward : asge::game::quest::Action    {};
+struct MinLevel   : asge::game::quest::Condition { int m_Value{}; };
+
+ASGE_REFLECT_DERIVED( GiveReward, asge::game::quest::Action );
+ASGE_REFLECT_DERIVED( MinLevel,   asge::game::quest::Condition, &T::m_Value );
 
 ASGE_REFLECT( EnemyKilled,      &T::m_Target );
 ASGE_REFLECT( AreaEntered,      &T::m_Target );
@@ -55,14 +61,12 @@ int main()
 
     registry.Register<NpcDied>         ( "NpcDied" );
 
-    registry.RegisterAction( "give_reward", []( QuestContext const& ) { LOG_INFO( "Reward given" ); } );
+    registry.RegisterAction<GiveReward>( []( GiveReward const&, QuestContext const& ) { LOG_INFO( "Reward given" ); } );
 
-    // Conditions answer questions about game state. atoi, not stoi: they must not throw
+    // Conditions answer questions about game state
     int playerLevel = 3;
-    registry.RegisterCondition( "MinLevel",
-        [&playerLevel]( QuestContext const&, GameConditionDef::ConditionArgs const& inArgs ) {
-            return !inArgs.empty() && playerLevel >= std::atoi( inArgs.front().second.c_str() );
-        } );
+    registry.RegisterCondition<MinLevel>(
+        [&playerLevel]( MinLevel const& inArgs, QuestContext const& ) { return playerLevel >= inArgs.m_Value; } );
 
     quests.ConnectOnQuestStageEntered( []( QuestContext const& inCtx ) {
         LOG_INFO( "[{}] new stage '{}': {}", inCtx.QuestId(), inCtx.StageName(), inCtx.m_StageDef.m_Description );

@@ -180,9 +180,10 @@ void asge::game::quest::QuestManager::EnterStage(
         {
             m_QuestSet.m_Flags.Set( change->m_Id, change->m_Value );
         }
-        else if ( auto const* callback = m_Registry.FindAction( std::get<Action>( step ).m_Action ) )
+        else if ( auto const& action = std::get<ActionStep>( step );
+                  auto const* callback = m_Registry.FindAction( action.m_Action ) )
         {
-            (*callback)( context );
+            (*callback)( context, action.m_Args );
         }
     }
 

@@ -1848,11 +1848,10 @@ int main(int, char**)
                     if (ImGui::MenuItem("New Quest Set...")) AskNewQuestSet(window);
                     if (ImGui::MenuItem("Open Quest Set...")) AskOpenQuestSet(window);
                     if (ImGui::MenuItem("Save All", nullptr, false, HasQuestSet())) SaveAllQuests();
-                    if (ImGui::MenuItem("Load Vocabulary...", nullptr, false, HasQuestSet())) AskOpenQuestVocabulary(window);
                     ImGui::Separator();
                     if (ImGui::MenuItem("Quest Editor", nullptr, showQuestEditor, HasQuestSet())) showQuestEditor = !showQuestEditor;
 
-                    // The game loads this set at startup; the generated C++ project registers its vocabulary first
+                    // The game loads this set at startup; the generated C++ project registers its quest types first
                     auto const virtualSet = HasQuestSet() ? vfs.ToVirtualPath(QuestSetPath()) : asge::Result<std::string>::Err(std::make_error_code(std::errc::no_such_file_or_directory));
                     bool const isProjectSet = currentProject && virtualSet && currentProject->m_QuestSet == virtualSet.Value();
                     if (ImGui::MenuItem("Use as Project Quest Set", nullptr, isProjectSet, currentProject && virtualSet))

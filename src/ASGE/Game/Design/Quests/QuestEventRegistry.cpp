@@ -5,8 +5,6 @@
 #include <charconv>
 #include <optional>
 
-#include <ASGE/Core/Formats/XML/XML.hpp>
-
 namespace
 {
 
@@ -39,10 +37,22 @@ void RegisterNumber( asge::game::quest::QuestEventRegistry& ioRegistry )
             auto const parsed = ParseNumber<T>( inFilter );
             return parsed && *parsed == inValue;
         },
-        []( asge::str::StringView inFilter ) { return ParseNumber<T>( inFilter ).has_value(); }
+        []( asge::str::StringView inFilter ) { return ParseNumber<T>( inFilter ).has_value(); },
+        []( void* outValue, asge::str::StringView inText ) {
+            auto const parsed = ParseNumber<T>( inText );
+            if ( parsed ) *static_cast<T*>( outValue ) = *parsed;
+            return parsed.has_value();
+        }
     );
 }
 
+}
+
+asge::str::String asge::game::quest::QuestTypeName( str::StringView inTypeName )
+{
+    if ( auto const scope = inTypeName.rfind( "::" ); scope != str::StringView::npos )
+        inTypeName.remove_prefix( scope + 2 );
+    return str::String( inTypeName );
 }
 
 asge::str::String asge::game::quest::QuestFieldName( str::StringView inMember )
@@ -58,11 +68,17 @@ asge::game::quest::QuestEventRegistry::QuestEventRegistry(asge::events::EventBus
 : m_EventBus( inBus ), m_Alive( std::make_shared<char>() )
 {
     RegisterFilterType<str::String>(
-        []( str::String const& inValue, str::StringView inFilter ) { return inValue == inFilter; } );
+        []( str::String const& inValue, str::StringView inFilter ) { return inValue == inFilter; },
+        {},
+        []( void* outValue, str::StringView inText ) { *static_cast<str::String*>( outValue ) = inText; return true; } );
 
     RegisterFilterType<bool>(
         []( bool const& inValue, str::StringView inFilter ) { return inFilter == ( inValue ? "true" : "false" ); },
-        []( str::StringView inFilter ) { return inFilter == "true" || inFilter == "false"; } );
+        []( str::StringView inFilter ) { return inFilter == "true" || inFilter == "false"; },
+        []( void* outValue, str::StringView inText ) {
+            *static_cast<bool*>( outValue ) = inText == "true";
+            return inText == "true" || inText == "false";
+        } );
 
     RegisterNumber<short>( *this );
     RegisterNumber<unsigned short>( *this );
@@ -115,12 +131,6 @@ asge::game::quest::QuestEventRegistry::FindFilterType(rtti::TypeId inType) const
     return it == m_FilterTypes.end() ? nullptr : &it->second;
 }
 
-void asge::game::quest::QuestEventRegistry::RegisterAction(str::String inName, ActionCallback inCallback)
-{
-    m_ActionNames.emplace( std::move(inName), m_Actions.size() );
-    m_Actions.emplace_back( std::move( inCallback ) );
-}
-
 asge::game::quest::QuestEventRegistry::ActionCallback const *
 asge::game::quest::QuestEventRegistry::FindAction(str::StringView inName) const noexcept
 {
@@ -130,7 +140,7 @@ asge::game::quest::QuestEventRegistry::FindAction(str::StringView inName) const 
 asge::game::quest::QuestEventRegistry::ActionCallback const *
 asge::game::quest::QuestEventRegistry::FindAction(ActionId inId) const noexcept
 {
-    return inId < m_Actions.size() ? &m_Actions[inId] : nullptr;
+    return inId < m_Actions.size() ? &m_Actions[inId].m_Callback : nullptr;
 }
 
 asge::game::quest::ActionId asge::game::quest::QuestEventRegistry::FindActionId(str::StringView inName) const noexcept
@@ -139,16 +149,10 @@ asge::game::quest::ActionId asge::game::quest::QuestEventRegistry::FindActionId(
     return it == m_ActionNames.end() ? k_InvalidIndex : it->second;
 }
 
-void asge::game::quest::QuestEventRegistry::RegisterCondition(str::String inName, ConditionCallback inCallback)
-{
-    m_ConditionNames.emplace( std::move(inName), m_Conditions.size() );
-    m_Conditions.emplace_back( std::move( inCallback ) );
-}
-
 asge::game::quest::QuestEventRegistry::ConditionCallback const *
 asge::game::quest::QuestEventRegistry::FindCondition(std::size_t inId) const noexcept
 {
-    return inId < m_Conditions.size() ? &m_Conditions[inId] : nullptr;
+    return inId < m_Conditions.size() ? &m_Conditions[inId].m_Callback : nullptr;
 }
 
 std::size_t asge::game::quest::QuestEventRegistry::FindConditionId(str::StringView inName) const noexcept
@@ -174,15 +178,66 @@ bool asge::game::quest::QuestEventRegistry::IsValidFilter(
     str::String const &inEventName, str::StringView inField, str::StringView inValue) const
 {
     auto const* fields = Fields( inEventName );
-    if ( !fields ) return false;
+    return fields && IsValidValue( *fields, inField, inValue );
+}
 
-    auto field = std::ranges::find_if( *fields,
-        [&]( EventField const& f ) { return str::StringView( f.m_Name ) == inField; } );
-    if ( field == fields->end() ) return false;
+bool asge::game::quest::QuestEventRegistry::IsValidActionArg(
+    std::size_t inId, str::StringView inName, str::StringView inValue ) const
+{
+    return inId < m_Actions.size() && IsValidValue( m_Actions[inId].m_Fields, inName, inValue );
+}
 
-    // Register guarantees every field type has a filter type
+bool asge::game::quest::QuestEventRegistry::IsValidConditionArg(
+    std::size_t inId, str::StringView inName, str::StringView inValue ) const
+{
+    return inId < m_Conditions.size() && IsValidValue( m_Conditions[inId].m_Fields, inName, inValue );
+}
+
+bool asge::game::quest::QuestEventRegistry::IsValidValue(
+    EntryFields const& inFields, str::StringView inName, str::StringView inValue ) const
+{
+    auto field = std::ranges::find_if( inFields,
+        [&]( EventField const& f ) { return str::StringView( f.m_Name ) == inName; } );
+    if ( field == inFields.end() ) return false;
+
+    // Every stored field has a filter type
     auto const& validate = FindFilterType( field->m_Ref.m_Info->Type() )->m_Validate;
     return !validate || validate( inValue );
+}
+
+asge::Result<asge::game::quest::QuestEventRegistry::EntryFields>
+asge::game::quest::QuestEventRegistry::ArgFields(
+    str::String const& inTypeName, std::vector<reflection::FieldRef> const& inFields ) const
+{
+    using RetType = Result<EntryFields>;
+
+    EntryFields fields;
+    for ( reflection::FieldRef const& ref : inFields )
+    {
+        auto const* type = FindFilterType( ref.m_Info->Type() );
+        if ( !type || !type->m_Parse ) continue;
+
+        str::String name = QuestFieldName( ref.m_Info->Name() );
+        if ( std::ranges::contains( fields, name, &EventField::m_Name ) ) return RetType::Err(
+            make_error_code( errors::QuestError::Registry_DuplicateFieldName ), inTypeName + "." + name );
+
+        fields.push_back( { std::move( name ), ref } );
+    }
+    return RetType::Ok( std::move( fields ) );
+}
+
+void asge::game::quest::QuestEventRegistry::Fill(
+    EntryFields const& inFields, reflection::ObjectRef inObject, QuestArgs const& inArgs ) const
+{
+    for ( auto const& [ name, value ] : inArgs )
+    {
+        auto field = std::ranges::find( inFields, name, &EventField::m_Name );
+        if ( field == inFields.end() ) continue;
+
+        auto address = field->m_Ref.Address( inObject );
+        if ( address )
+            FindFilterType( field->m_Ref.m_Info->Type() )->m_Parse( const_cast<void*>( address.Value() ), value );
+    }
 }
 
 bool asge::game::quest::QuestEventRegistry::Matches(
@@ -209,37 +264,4 @@ bool asge::game::quest::QuestEventRegistry::Matches(
     }
 
     return true;
-}
-
-asge::BoolResult asge::game::quest::QuestEventRegistry::ExportVocabulary( filesystem::Path const& inPath ) const
-{
-    using formats::xml::XMLNode;
-
-    auto const add = []( XMLNode& inParent, str::StringView inName, str::StringView inTag ) -> XMLNode&
-    {
-        XMLNode& node = inParent.AddChild();
-        node.SetName( inTag );
-        if ( auto r = node.AddAttribute( "name", inName ); !r ) r.LogError();
-        return node;
-    };
-
-    auto const sorted = []( auto const& inMap )
-    {
-        std::vector<str::String> names;
-        for ( auto const& entry : inMap ) names.push_back( entry.first );
-        std::ranges::sort( names );
-        return names;
-    };
-
-    XMLNode root( "QuestVocabulary" );
-
-    for ( auto const& name : sorted( m_Entries ) )
-    {
-        XMLNode& event = add( root, name, "Event" );
-        for ( auto const& field : m_Entries.at( name ) ) add( event, field.m_Name, "Field" );
-    }
-    for ( auto const& name : sorted( m_ActionNames ) ) add( root, name, "Action" );
-    for ( auto const& name : sorted( m_ConditionNames ) ) add( root, name, "Condition" );
-
-    return root.SaveToFile( inPath );
 }

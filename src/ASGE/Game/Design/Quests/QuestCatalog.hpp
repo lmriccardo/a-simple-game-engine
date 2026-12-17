@@ -7,6 +7,9 @@
 namespace asge::game::quest
 {
 
+/** @brief The quest-file name of a type: game::EnemyKilled -> EnemyKilled. */
+[[nodiscard]] str::String QuestTypeName( str::StringView inTypeName );
+
 /** @brief The quest-file name of the member inMember: m_Target -> target. */
 [[nodiscard]] str::String QuestFieldName( str::StringView inMember );
 
@@ -15,10 +18,10 @@ namespace asge::game::quest
  *
  * Implemented by the game's registry and by tools that only know their names.
  */
-class QuestVocabulary
+class QuestCatalog
 {
 public:
-    virtual ~QuestVocabulary() = default;
+    virtual ~QuestCatalog() = default;
 
     /** @brief True if an event is registered as inEventName. */
     virtual bool HasEvent( str::String const& inEventName ) const noexcept = 0;
@@ -35,6 +38,12 @@ public:
 
     /** @brief Id of the condition named inName; k_InvalidIndex if unknown. */
     virtual std::size_t FindConditionId( str::StringView inName ) const noexcept = 0;
+
+    /** @brief True if action inId takes an argument inName with the value inValue. */
+    virtual bool IsValidActionArg( std::size_t inId, str::StringView inName, str::StringView inValue ) const = 0;
+
+    /** @brief True if condition inId takes an argument inName with the value inValue. */
+    virtual bool IsValidConditionArg( std::size_t inId, str::StringView inName, str::StringView inValue ) const = 0;
 };
 
 }

@@ -9,7 +9,7 @@
 
 #include <ASGE/Core/Errors.hpp>
 #include <ASGE/Core/Formats/XML/XML.hpp>
-#include <ASGE/Game/Design/Quests/QuestVocabulary.hpp>
+#include <ASGE/Game/Design/Quests/QuestCatalog.hpp>
 
 /** @brief Attribute (name, value) pairs of an element that the editor does not interpret. */
 using QuestAttrs = std::vector<std::pair<std::string, std::string>>;
@@ -96,60 +96,39 @@ struct QuestSetDoc
     std::vector<QuestRefDoc> m_Quests; // Quests in document order
 };
 
-/** @brief One field of a vocabulary event. */
-struct VocabFieldDoc
+/** @brief An event, action or condition type of the game module. */
+struct QuestTypeDoc
 {
-    std::string              m_Name;   // Field name
-    std::vector<std::string> m_Values; // Allowed values; empty = free text
+    std::string              m_Name;   // Type name, without namespaces
+    std::vector<std::string> m_Fields; // Event filters, or action/condition arguments
 };
 
-/** @brief One event of the vocabulary. */
-struct VocabEventDoc
+/** @brief The quest types the game module registers. */
+struct QuestTypesDoc
 {
-    std::string                m_Name;   // Event name
-    std::vector<VocabFieldDoc> m_Fields; // Fields quests can filter on
-};
-
-/** @brief One condition of the vocabulary. */
-struct VocabConditionDoc
-{
-    std::string              m_Name; // Condition name
-    std::vector<std::string> m_Args; // Argument names
-};
-
-/** @brief What the game registered, as the editor knows it. */
-struct VocabularyDoc
-{
-    std::vector<VocabEventDoc>     m_Events;     // Quest-visible events
-    std::vector<std::string>       m_Actions;    // Action names
-    std::vector<VocabConditionDoc> m_Conditions; // Condition names
+    std::vector<QuestTypeDoc> m_Events;     // Every other type
+    std::vector<QuestTypeDoc> m_Actions;    // Derived from quest::Action
+    std::vector<QuestTypeDoc> m_Conditions; // Derived from quest::Condition
 };
 
 /**
- * @brief Loads the game module at inPath, lists its types as events and unloads it.
+ * @brief Loads the game module at inPath, lists its quest types and unloads it.
  *
- * An event is named after its type, without namespaces. Fails if the module cannot be loaded.
+ * Fails if the module cannot be loaded.
  */
-[[nodiscard]] asge::Result<std::vector<VocabEventDoc>> ReadModuleEvents( std::filesystem::path const& inPath );
+[[nodiscard]] asge::Result<QuestTypesDoc> ReadModuleTypes( std::filesystem::path const& inPath );
 
 /**
- * @brief inFile with its events replaced by inEvents, keeping the allowed values of matching fields.
+ * @brief Answers the loader's questions from the module's types; values are not checked.
  *
- * With no inEvents, inFile is returned unchanged.
+ * Action and condition ids are positions in the lists. inTypes must outlive it.
  */
-[[nodiscard]] VocabularyDoc WithModuleEvents( VocabularyDoc inFile, std::vector<VocabEventDoc> inEvents );
-
-/**
- * @brief Answers the loader's questions from a vocabulary file.
- *
- * Action and condition ids are positions in the vocabulary. inDoc must outlive it.
- */
-class DocVocabulary : public asge::game::quest::QuestVocabulary
+class DocCatalog : public asge::game::quest::QuestCatalog
 {
-    VocabularyDoc const& m_Doc; // The vocabulary answered from
+    QuestTypesDoc const& m_Types; // The types answered from
 
 public:
-    explicit DocVocabulary( VocabularyDoc const& inDoc ) noexcept : m_Doc( inDoc ) {}
+    explicit DocCatalog( QuestTypesDoc const& inTypes ) noexcept : m_Types( inTypes ) {}
 
     bool HasEvent( std::string const& inEventName ) const noexcept override;
     bool HasEventField( std::string const& inEventName, std::string_view inField ) const noexcept override;
@@ -157,14 +136,9 @@ public:
                         std::string_view inValue ) const override;
     std::size_t FindActionId( std::string_view inName ) const noexcept override;
     std::size_t FindConditionId( std::string_view inName ) const noexcept override;
+    bool IsValidActionArg( std::size_t inId, std::string_view inName, std::string_view inValue ) const override;
+    bool IsValidConditionArg( std::size_t inId, std::string_view inName, std::string_view inValue ) const override;
 };
-
-/**
- * @brief Reads a vocabulary XML file into the editor's model.
- *
- * Fails only if the file cannot be read or parsed. Unknown elements are skipped.
- */
-[[nodiscard]] asge::Result<VocabularyDoc> ReadVocabulary( std::filesystem::path const& inPath );
 
 /**
  * @brief Reads a quest set XML file into the editor's model.
@@ -178,12 +152,6 @@ public:
  */
 [[nodiscard]] asge::Result<QuestDoc> ReadQuest( std::filesystem::path const& inPath );
 
-/** @brief Builds the XML tree of a vocabulary file. */
-[[nodiscard]] asge::formats::xml::XMLNode BuildVocabularyXml( VocabularyDoc const& inDoc );
-
-/** @brief A vocabulary with one example event, action and condition, to copy from. */
-[[nodiscard]] VocabularyDoc StarterVocabulary();
-
 /** @brief Builds the XML tree of a quest set; empty values are left out so the engine reports them. */
 [[nodiscard]] asge::formats::xml::XMLNode BuildQuestSetXml( QuestSetDoc const& inDoc );
 
@@ -194,7 +162,7 @@ public:
  * @brief Checks a quest with the engine's loader.
  *
  * Names and flags come from inSet and events, actions and conditions from
- * inVocabulary. The loader stops at the first error, so there is one per quest.
+ * inTypes. The loader stops at the first error, so there is one per quest.
  */
 [[nodiscard]] asge::BoolResult ValidateQuest(
-    QuestSetDoc const& inSet, VocabularyDoc const& inVocabulary, QuestDoc const& inQuest );
+    QuestSetDoc const& inSet, QuestTypesDoc const& inTypes, QuestDoc const& inQuest );

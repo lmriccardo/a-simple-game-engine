@@ -10,6 +10,7 @@
 #include <ASGE/Game/Design/Quests/QuestData.hpp>
 #include <ASGE/Game/Design/Quests/QuestErrors.hpp>
 #include <ASGE/Game/Design/Quests/QuestLoader.hpp>
+#include <ASGE/Game/Design/Quests/QuestTypes.hpp>
 
 namespace
 {
@@ -170,102 +171,59 @@ void WriteStage( XMLNode& ioParent, QuestStageDoc const& inStage )
     }
 }
 
-bool Contains( std::vector<std::string> const& inList, std::string_view inValue )
+QuestTypeDoc const* FindType( std::vector<QuestTypeDoc> const& inTypes, std::string_view inName ) noexcept
 {
-    return std::ranges::find( inList, inValue ) != inList.end();
+    auto it = std::ranges::find( inTypes, inName, &QuestTypeDoc::m_Name );
+    return it == inTypes.end() ? nullptr : &*it;
 }
 
-VocabEventDoc const* FindEvent( VocabularyDoc const& inDoc, std::string_view inName ) noexcept
+std::size_t IdOf( std::vector<QuestTypeDoc> const& inTypes, std::string_view inName ) noexcept
 {
-    auto it = std::ranges::find( inDoc.m_Events, inName, &VocabEventDoc::m_Name );
-    return it == inDoc.m_Events.end() ? nullptr : &*it;
+    auto const* type = FindType( inTypes, inName );
+    return type ? static_cast<std::size_t>( type - inTypes.data() ) : asge::game::quest::k_InvalidIndex;
 }
 
-VocabFieldDoc const* FindField( VocabEventDoc const& inEvent, std::string_view inName ) noexcept
+bool HasField( std::vector<QuestTypeDoc> const& inTypes, std::size_t inId, std::string_view inName ) noexcept
 {
-    auto it = std::ranges::find( inEvent.m_Fields, inName, &VocabFieldDoc::m_Name );
-    return it == inEvent.m_Fields.end() ? nullptr : &*it;
+    return inId < inTypes.size() && std::ranges::contains( inTypes[inId].m_Fields, inName );
 }
 
 }
 
-bool DocVocabulary::HasEvent( std::string const& inEventName ) const noexcept
+bool DocCatalog::HasEvent( std::string const& inEventName ) const noexcept
 {
-    return FindEvent( m_Doc, inEventName ) != nullptr;
+    return FindType( m_Types.m_Events, inEventName ) != nullptr;
 }
 
-bool DocVocabulary::HasEventField( std::string const& inEventName, std::string_view inField ) const noexcept
+bool DocCatalog::HasEventField( std::string const& inEventName, std::string_view inField ) const noexcept
 {
-    auto const* event = FindEvent( m_Doc, inEventName );
-    return event && FindField( *event, inField );
+    return HasField( m_Types.m_Events, IdOf( m_Types.m_Events, inEventName ), inField );
 }
 
-bool DocVocabulary::IsValidFilter( std::string const& inEventName, std::string_view inField,
-                                   std::string_view inValue ) const
+bool DocCatalog::IsValidFilter( std::string const& inEventName, std::string_view inField,
+                                std::string_view ) const
 {
-    auto const* event = FindEvent( m_Doc, inEventName );
-    auto const* field = event ? FindField( *event, inField ) : nullptr;
-    return field && ( field->m_Values.empty() || Contains( field->m_Values, inValue ) );
+    return HasEventField( inEventName, inField );
 }
 
-std::size_t DocVocabulary::FindActionId( std::string_view inName ) const noexcept
+std::size_t DocCatalog::FindActionId( std::string_view inName ) const noexcept
 {
-    auto it = std::ranges::find( m_Doc.m_Actions, inName );
-    return it == m_Doc.m_Actions.end() ? asge::game::quest::k_InvalidIndex
-                                       : static_cast<std::size_t>( it - m_Doc.m_Actions.begin() );
+    return IdOf( m_Types.m_Actions, inName );
 }
 
-std::size_t DocVocabulary::FindConditionId( std::string_view inName ) const noexcept
+std::size_t DocCatalog::FindConditionId( std::string_view inName ) const noexcept
 {
-    auto it = std::ranges::find( m_Doc.m_Conditions, inName, &VocabConditionDoc::m_Name );
-    return it == m_Doc.m_Conditions.end() ? asge::game::quest::k_InvalidIndex
-                                          : static_cast<std::size_t>( it - m_Doc.m_Conditions.begin() );
+    return IdOf( m_Types.m_Conditions, inName );
 }
 
-asge::Result<VocabularyDoc> ReadVocabulary( std::filesystem::path const& inPath )
+bool DocCatalog::IsValidActionArg( std::size_t inId, std::string_view inName, std::string_view ) const
 {
-    auto parsed = asge::formats::xml::Parse( inPath );
-    if ( !parsed ) return asge::Result<VocabularyDoc>::Err( parsed.Error() );
-    if ( !HasRoot( parsed.Value(), "QuestVocabulary" ) )
-        return asge::Result<VocabularyDoc>::Err(
-            make_error_code( asge::errors::QuestError::Loader_InvalidXmlNodeName ), parsed.Value().Name() );
+    return HasField( m_Types.m_Actions, inId, inName );
+}
 
-    VocabularyDoc doc;
-    for ( auto const& child : parsed.Value() )
-    {
-        std::string_view const name = child.Name();
-        if ( name == "Event" )
-        {
-            VocabEventDoc event{ .m_Name = AttrOf( child, "name" ) };
-            for ( auto const& fieldNode : child )
-            {
-                if ( fieldNode.Name() != "Field" ) continue;
-
-                VocabFieldDoc field{ .m_Name = AttrOf( fieldNode, "name" ) };
-                for ( auto value : std::views::split( AttrOf( fieldNode, "values" ), ',' ) )
-                {
-                    if ( value.empty() ) continue;
-                    field.m_Values.emplace_back( value.begin(), value.end() );
-                }
-                event.m_Fields.push_back( std::move( field ) );
-            }
-            doc.m_Events.push_back( std::move( event ) );
-        }
-        else if ( name == "Action" )
-        {
-            doc.m_Actions.push_back( AttrOf( child, "name" ) );
-        }
-        else if ( name == "Condition" )
-        {
-            VocabConditionDoc condition{ .m_Name = AttrOf( child, "name" ) };
-            for ( auto const& arg : child )
-            {
-                if ( arg.Name() == "Arg" ) condition.m_Args.push_back( AttrOf( arg, "name" ) );
-            }
-            doc.m_Conditions.push_back( std::move( condition ) );
-        }
-    }
-    return asge::Result<VocabularyDoc>::Ok( std::move( doc ) );
+bool DocCatalog::IsValidConditionArg( std::size_t inId, std::string_view inName, std::string_view ) const
+{
+    return HasField( m_Types.m_Conditions, inId, inName );
 }
 
 asge::Result<QuestSetDoc> ReadQuestSet( std::filesystem::path const& inPath )
@@ -316,9 +274,10 @@ asge::Result<QuestDoc> ReadQuest( std::filesystem::path const& inPath )
     return asge::Result<QuestDoc>::Ok( std::move( doc ) );
 }
 
-asge::Result<std::vector<VocabEventDoc>> ReadModuleEvents( std::filesystem::path const& inPath )
+asge::Result<QuestTypesDoc> ReadModuleTypes( std::filesystem::path const& inPath )
 {
-    using Ret = asge::Result<std::vector<VocabEventDoc>>;
+    using Ret = asge::Result<QuestTypesDoc>;
+    using namespace asge::game::quest;
 
     asge::reflection::TypeRegistry types;
     asge::reflection::ModuleLoader loader( types );
@@ -326,79 +285,20 @@ asge::Result<std::vector<VocabEventDoc>> ReadModuleEvents( std::filesystem::path
     if ( !added ) return Ret::Err( added.Error() );
 
     // Everything is copied out: the module is unloaded when this returns
-    std::vector<VocabEventDoc> events;
+    QuestTypesDoc doc;
     for ( auto const id : added.Value() )
     {
         auto const* type = types.Find( id );
-        std::string_view name = type->m_Name;
-        if ( auto const scope = name.rfind( "::" ); scope != std::string_view::npos ) name.remove_prefix( scope + 2 );
-
-        VocabEventDoc event{ .m_Name = std::string( name ) };
+        QuestTypeDoc out{ .m_Name = QuestTypeName( type->m_Name ) };
         for ( std::size_t i = 0; i < type->FieldCount(); ++i )
-        {
-            auto const field = type->FieldAt( i );
-            event.m_Fields.push_back( { .m_Name = asge::game::quest::QuestFieldName( field.m_Info->Name() ) } );
-        }
-        events.push_back( std::move( event ) );
+            out.m_Fields.push_back( QuestFieldName( type->FieldAt( i ).m_Info->Name() ) );
+
+        auto& list = type->IsA( asge::rtti::TypeIdOf<Action>() )    ? doc.m_Actions
+                   : type->IsA( asge::rtti::TypeIdOf<Condition>() ) ? doc.m_Conditions
+                                                                    : doc.m_Events;
+        list.push_back( std::move( out ) );
     }
-    return Ret::Ok( std::move( events ) );
-}
-
-VocabularyDoc WithModuleEvents( VocabularyDoc inFile, std::vector<VocabEventDoc> inEvents )
-{
-    if ( inEvents.empty() ) return inFile;
-
-    for ( auto& event : inEvents )
-    {
-        auto const* known = FindEvent( inFile, event.m_Name );
-        if ( !known ) continue;
-
-        for ( auto& field : event.m_Fields )
-        {
-            if ( auto const* old = FindField( *known, field.m_Name ) ) field.m_Values = old->m_Values;
-        }
-    }
-    inFile.m_Events = std::move( inEvents );
-    return inFile;
-}
-
-XMLNode BuildVocabularyXml( VocabularyDoc const& inDoc )
-{
-    XMLNode root( "QuestVocabulary" );
-
-    for ( auto const& event : inDoc.m_Events )
-    {
-        XMLNode& eventNode = AddNode( root, "Event" );
-        SetAttr( eventNode, "name", event.m_Name );
-        for ( auto const& field : event.m_Fields )
-        {
-            XMLNode& fieldNode = AddNode( eventNode, "Field" );
-            SetAttr( fieldNode, "name", field.m_Name );
-
-            std::string values;
-            for ( auto const& value : field.m_Values ) values += ( values.empty() ? "" : "," ) + value;
-            SetAttr( fieldNode, "values", values );
-        }
-    }
-
-    for ( auto const& action : inDoc.m_Actions ) SetAttr( AddNode( root, "Action" ), "name", action );
-
-    for ( auto const& condition : inDoc.m_Conditions )
-    {
-        XMLNode& conditionNode = AddNode( root, "Condition" );
-        SetAttr( conditionNode, "name", condition.m_Name );
-        for ( auto const& arg : condition.m_Args ) SetAttr( AddNode( conditionNode, "Arg" ), "name", arg );
-    }
-    return root;
-}
-
-VocabularyDoc StarterVocabulary()
-{
-    return {
-        .m_Events     = { { .m_Name = "EnemyKilled", .m_Fields = { { .m_Name = "target", .m_Values = { "wolf", "bear" } } } } },
-        .m_Actions    = { "give_reward" },
-        .m_Conditions = { { .m_Name = "MinLevel", .m_Args = { "value" } } },
-    };
+    return Ret::Ok( std::move( doc ) );
 }
 
 XMLNode BuildQuestSetXml( QuestSetDoc const& inDoc )
@@ -450,7 +350,7 @@ XMLNode BuildQuestXml( QuestDoc const& inDoc )
 }
 
 asge::BoolResult ValidateQuest(
-    QuestSetDoc const& inSet, VocabularyDoc const& inVocabulary, QuestDoc const& inQuest )
+    QuestSetDoc const& inSet, QuestTypesDoc const& inTypes, QuestDoc const& inQuest )
 {
     using namespace asge::game::quest;
 
@@ -467,10 +367,10 @@ asge::BoolResult ValidateQuest(
         set.m_Quests.emplace_back();
     }
 
-    DocVocabulary const vocabulary( inVocabulary );
+    DocCatalog const catalog( inTypes );
     asge::filesystem::VirtualFileSystem const vfs;
     QuestDef loaded;
-    auto result = QuestLoader( tmp, QuestLoaderContext{ vocabulary, vfs }, set, loaded );
+    auto result = QuestLoader( tmp, QuestLoaderContext{ catalog, vfs }, set, loaded );
 
     std::error_code ec;
     std::filesystem::remove( tmp, ec );

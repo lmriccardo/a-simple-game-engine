@@ -2,22 +2,33 @@
 #include <string>
 
 #include <ASGE/Core/Meta/Reflection/Module.hpp>
+#include <ASGE/Game/Design/Quests/QuestTypes.hpp>
 
 namespace module_test
 {
 struct Quest     { int m_Reward{}; std::string m_Title{ "untitled" }; };
 struct BossQuest : Quest { float m_Rage{}; };
 struct Extra     { bool m_On{ true }; };
+struct Reward : asge::game::quest::Action    { int m_Amount{}; };
+struct Ready  : asge::game::quest::Condition {};
 }
 
 ASGE_REFLECT( module_test::Quest, &T::m_Reward, &T::m_Title );
 ASGE_REFLECT_DERIVED( module_test::BossQuest, module_test::Quest, &T::m_Rage );
 ASGE_REFLECT( module_test::Extra, &T::m_On );
+ASGE_REFLECT_DERIVED( module_test::Reward, asge::game::quest::Action, &T::m_Amount );
+ASGE_REFLECT_DERIVED( module_test::Ready, asge::game::quest::Condition );
 
 #if defined( ASGE_TEST_GOOD )
 ASGE_MODULE( registry )
 {
     return registry.Register<module_test::Quest>() && registry.Register<module_test::BossQuest>();
+}
+#elif defined( ASGE_TEST_QUEST )
+ASGE_MODULE( registry )
+{
+    return registry.Register<module_test::Quest>() && registry.Register<module_test::Reward>()
+        && registry.Register<module_test::Ready>();
 }
 #elif defined( ASGE_TEST_EXTRA )
 ASGE_MODULE( registry )

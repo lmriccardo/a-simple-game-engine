@@ -463,8 +463,8 @@ TEST_F(QuestLoaderTest, Load_NextLoopReturnsStageCycle)
         "</Stage>\n" + std::string(k_EndStage)), QuestError::Loader_StageCycle);
 }
 
-// A vocabulary that only knows names, like a tool without the game's C++ types
-class NamesOnlyVocabulary : public QuestVocabulary
+// A catalog that only knows names, like a tool without the game's C++ types
+class NamesOnlyCatalog : public QuestCatalog
 {
 public:
     bool HasEvent( std::string const& inEvent ) const noexcept override { return inEvent == "EnemyKilled"; }
@@ -478,11 +478,13 @@ public:
     }
     std::size_t FindActionId( std::string_view ) const noexcept override { return k_InvalidIndex; }
     std::size_t FindConditionId( std::string_view ) const noexcept override { return k_InvalidIndex; }
+    bool IsValidActionArg( std::size_t, std::string_view, std::string_view ) const override { return false; }
+    bool IsValidConditionArg( std::size_t, std::string_view, std::string_view ) const override { return false; }
 };
 
-TEST_F(QuestLoaderTest, Load_ValidatesAgainstAnyVocabulary)
+TEST_F(QuestLoaderTest, Load_ValidatesAgainstAnyCatalog)
 {
-    NamesOnlyVocabulary vocabulary;
+    NamesOnlyCatalog catalog;
     auto const load = [&]( std::string const& inObjective )
     {
         {
@@ -491,7 +493,7 @@ TEST_F(QuestLoaderTest, Load_ValidatesAgainstAnyVocabulary)
                  << inObjective << "\n</Stage>\n" << k_EndStage << "</Quest>\n";
         }
         QuestDef quest;
-        return QuestLoader(m_XmlPath, QuestLoaderContext{ vocabulary, m_Vfs }, m_Set, quest);
+        return QuestLoader(m_XmlPath, QuestLoaderContext{ catalog, m_Vfs }, m_Set, quest);
     };
 
     EXPECT_TRUE( load("<Objective id=\"o\" type=\"EnemyKilled\" target=\"wolf\"/>") );

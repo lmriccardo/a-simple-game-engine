@@ -12,17 +12,27 @@
 #include "QuestData.hpp"
 #include "QuestErrors.hpp"
 #include "NameTable.hpp"
-#include "QuestVocabulary.hpp"
+#include "QuestCatalog.hpp"
+#include "QuestTypes.hpp"
 
 namespace asge::game::quest
 {
+
+template<typename T, typename Tuple> inline constexpr bool k_InTuple = false;
+template<typename T, typename... Ts>
+inline constexpr bool k_InTuple<T, std::tuple<Ts...>> = ( std::is_same_v<T, Ts> || ... );
+
+/** @brief A struct reflected with ASGE_REFLECT_DERIVED over Base, so the editor can tell what it is. */
+template<typename T, typename Base>
+concept ReflectedAs = reflection::HasReflector<T> && std::derived_from<T, Base>
+    && k_InTuple<Base, typename reflection::AncestorsOf<T>::type>;
 
 /**
  * @brief Holds the events, filter types, actions and hooks quests can use.
  *
  * Must not outlive the bus.
  */
-class QuestEventRegistry : public QuestVocabulary
+class QuestEventRegistry : public QuestCatalog
 {
 public:
     /**
@@ -32,6 +42,7 @@ public:
     {
         std::function<bool( void const*, str::StringView )> m_Match;    // (field value, filter text) -> matches
         std::function<bool( str::StringView )>              m_Validate; // Filter text is usable; empty: any text
+        std::function<bool( void*, str::StringView )>       m_Parse;    // Writes the text into a field; empty: no arguments
     };
 
 private:
@@ -44,14 +55,22 @@ private:
 
     using EntryFields = std::vector<EventField>;
     using EventSignal = events::Signal<str::String const&, reflection::ConstObjectRef>;
-    using ActionCallback = std::function<void( QuestContext const& )>;
-    using ConditionCallback = std::function<bool( QuestContext const&, GameConditionDef::ConditionArgs const& )>;
+    using ActionCallback = std::function<void( QuestContext const&, QuestArgs const& )>;
+    using ConditionCallback = std::function<bool( QuestContext const&, QuestArgs const& )>;
+
+    /** @brief A registered action or condition. */
+    template<typename Callback>
+    struct Command
+    {
+        EntryFields m_Fields;   // Its arguments
+        Callback    m_Callback; // Game behaviour
+    };
     asge::events::EventBus&                         m_EventBus;    // The event bus on which registers quest events
     std::unordered_map<str::String, EntryFields>    m_Entries;     // Event name -> its quest-visible fields
     std::unordered_map<rtti::TypeId, FilterType>    m_FilterTypes; // Field type -> how filters match it
-    std::vector<ActionCallback>                     m_Actions;     // Action name -> callback
+    std::vector<Command<ActionCallback>>            m_Actions;     // Action id -> action
     str::StringMapLookup<std::size_t>               m_ActionNames; // Action names -> action id
-    std::vector<ConditionCallback>                  m_Conditions;     // Condition id -> callback
+    std::vector<Command<ConditionCallback>>         m_Conditions;     // Condition id -> condition
     str::StringMapLookup<std::size_t>               m_ConditionNames; // Condition names -> condition id
     std::shared_ptr<void>                           m_Alive;       // Lifetime token for the bus subscriptions
 
@@ -88,18 +107,21 @@ public:
     /**
      * @brief Makes fields of type T filterable.
      *
-     * inValidate, if given, rejects filter text at load time. Register before
-     * the events that use T.
+     * inValidate, if given, rejects filter text at load time. Without inParse
+     * a T cannot be an action or condition argument. Register before the types
+     * that use T.
      */
     template<typename T, typename Match>
     void RegisterFilterType( 
-        Match&& inMatch, std::function<bool( str::StringView )> inValidate = {} 
+        Match&& inMatch, std::function<bool( str::StringView )> inValidate = {},
+        std::function<bool( void*, str::StringView )> inParse = {}
     ) {
         m_FilterTypes[ rtti::TypeIdOf<T>() ] = FilterType{
             [ match = std::forward<Match>( inMatch ) ]( void const* inValue, str::StringView inFilter ) {
                 return match( *static_cast<T const*>( inValue ), inFilter );
             },
-            std::move( inValidate )
+            std::move( inValidate ),
+            std::move( inParse )
         };
     }
 
@@ -115,17 +137,40 @@ public:
             [ &inTable ]( Id const& inValue, str::StringView inFilter ) 
             { return inTable.NameOf( inValue ) == inFilter; },
             [ &inTable ]( str::StringView inFilter )
-            { return inTable.Contains( inFilter ); }
+            { return inTable.Contains( inFilter ); },
+            [ &inTable ]( void* outValue, str::StringView inText )
+            {
+                auto const id = inTable.Find( inText );
+                if ( id ) *static_cast<Id*>( outValue ) = *id;
+                return id.has_value();
+            }
         );
     }
 
     /**
-     * @brief Makes inCallback available to quest files as <Action name>.
+     * @brief Makes action type T available to quest files as <Action name="T">.
      *
-     * Register before loading the quests that use it. A name that is
-     * already registered keeps its first callback.
+     * Its reflected fields are the attributes. A type that is already registered
+     * keeps its first callback. Register before loading the quests that use it.
      */
-    void RegisterAction( str::String inName, ActionCallback inCallback );
+    template<ReflectedAs<Action> T>
+    BoolResult RegisterAction( std::function<void( T const&, QuestContext const& )> inCallback )
+    {
+        auto const name = QuestTypeName( rtti::TypeName<T>() );
+        auto fields = ArgFields( name, reflection::FieldRefsOf<T>() );
+        if ( !fields ) return BoolResult::Err( fields.Error() );
+
+        auto const callback = [ this, fields = fields.Value(), call = std::move( inCallback ) ](
+            QuestContext const& inContext, QuestArgs const& inArgs )
+        {
+            T args{};
+            Fill( fields, reflection::MakeRef( args ), inArgs );
+            call( args, inContext );
+        };
+        if ( m_ActionNames.emplace( name, m_Actions.size() ).second )
+            m_Actions.push_back( { std::move( fields.Value() ), callback } );
+        return BoolResult::Ok();
+    }
 
     /**
      * @brief The callback of the action named inName; nullptr if unknown.
@@ -143,12 +188,28 @@ public:
     ActionId FindActionId( str::StringView inName ) const noexcept override;
 
     /**
-     * @brief Makes inCallback available to quest files as <Condition name>.
+     * @brief Makes condition type T available to quest files as <Condition name="T">.
      *
-     * It should only query state. A name that is already registered keeps
-     * its first callback.
+     * As RegisterAction; the check should only query state.
      */
-    void RegisterCondition( str::String inName, ConditionCallback inCallback );
+    template<ReflectedAs<Condition> T>
+    BoolResult RegisterCondition( std::function<bool( T const&, QuestContext const& )> inCheck )
+    {
+        auto const name = QuestTypeName( rtti::TypeName<T>() );
+        auto fields = ArgFields( name, reflection::FieldRefsOf<T>() );
+        if ( !fields ) return BoolResult::Err( fields.Error() );
+
+        auto const callback = [ this, fields = fields.Value(), check = std::move( inCheck ) ](
+            QuestContext const& inContext, QuestArgs const& inArgs )
+        {
+            T args{};
+            Fill( fields, reflection::MakeRef( args ), inArgs );
+            return check( args, inContext );
+        };
+        if ( m_ConditionNames.emplace( name, m_Conditions.size() ).second )
+            m_Conditions.push_back( { std::move( fields.Value() ), callback } );
+        return BoolResult::Ok();
+    }
 
     /**
      * @brief The callback of condition inId; nullptr for an unknown id.
@@ -170,12 +231,11 @@ public:
     bool IsValidFilter(
         str::String const& inEventName, str::StringView inField, str::StringView inValue ) const override;
 
-    /**
-     * @brief Writes the names of the events, fields, actions and conditions to a vocabulary file for the editor.
-     *
-     * Value lists and condition arguments are not known here, so they are left out.
-     */
-    BoolResult ExportVocabulary( filesystem::Path const& inPath ) const;
+    /** @brief True if action inId takes an argument inName with the value inValue. */
+    bool IsValidActionArg( std::size_t inId, str::StringView inName, str::StringView inValue ) const override;
+
+    /** @brief True if condition inId takes an argument inName with the value inValue. */
+    bool IsValidConditionArg( std::size_t inId, str::StringView inName, str::StringView inValue ) const override;
 
     /**
      * @brief True if inEvent, emitted as inEventName, satisfies inObjective.
@@ -211,6 +271,20 @@ private:
      */
     Result<str::String const*> AddEvent(
         str::String const& inEventName, std::vector<reflection::FieldRef> const& inFields );
+
+    /**
+     * @brief The fields of an action or condition that can be read from text.
+     *
+     * Fails on two fields with one quest name.
+     */
+    Result<EntryFields> ArgFields(
+        str::String const& inTypeName, std::vector<reflection::FieldRef> const& inFields ) const;
+
+    /** @brief True if inValue is usable for the field inName of inFields. */
+    bool IsValidValue( EntryFields const& inFields, str::StringView inName, str::StringView inValue ) const;
+
+    /** @brief Writes each argument into its field of inObject. */
+    void Fill( EntryFields const& inFields, reflection::ObjectRef inObject, QuestArgs const& inArgs ) const;
 };
 
 }

@@ -110,15 +110,22 @@ struct FlagChange
     bool        m_Value  { true };          // The value put into the flag
 };
 
+/** @brief (name, value) attributes of an <Action> or <Condition>. */
+using QuestArgs = std::vector<std::pair<str::String, str::String>>;
+
 /**
  * @brief An <Action> step of a stage's OnEnter: a registered action.
  */
-struct Action { ActionId m_Action { k_InvalidIndex }; }; // Id in the registry
+struct ActionStep
+{
+    ActionId  m_Action { k_InvalidIndex }; // Id in the registry
+    QuestArgs m_Args;                      // Its arguments
+};
 
 /**
  * @brief One OnEnter step.
  */
-using ActionDef = std::variant<FlagChange, Action>;
+using ActionDef = std::variant<FlagChange, ActionStep>;
 
 /**
  * @brief A condition on the state of a quest in the set.
@@ -143,9 +150,8 @@ struct FlagSetDef
  */
 struct GameConditionDef
 {
-    using ConditionArgs = std::vector<std::pair<str::String, str::String>>;
     std::size_t     m_Condition { k_InvalidIndex }; // Id in the registry
-    ConditionArgs   m_Args;                         // Its (name, value) attributes
+    QuestArgs       m_Args;                         // Its arguments
 };
 
 struct ConditionDef;

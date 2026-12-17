@@ -9,21 +9,13 @@ struct SDL_Window;
 /** @brief Asks for a quest set file in a native dialog; DrawQuestEditorPanel opens it when chosen. */
 void AskOpenQuestSet( SDL_Window* inWindow ) noexcept;
 
-/**
- * @brief Asks where to create a new quest set; DrawQuestEditorPanel then writes and opens it.
- *
- * An empty set is written, plus a starter `questvocabulary.xml` next to it
- * if there is none yet.
- */
+/** @brief Asks where to create a new quest set; DrawQuestEditorPanel then writes an empty one and opens it. */
 void AskNewQuestSet( SDL_Window* inWindow ) noexcept;
 
-/** @brief Asks for a vocabulary file in a native dialog; the editor loads it when chosen. */
-void AskOpenQuestVocabulary( SDL_Window* inWindow ) noexcept;
-
 /**
- * @brief Takes the event list from the game module at inModule, rereading it when the file changes.
+ * @brief Takes the quest types from the game module at inModule, rereading it when the file changes.
  *
- * An empty path goes back to the vocabulary file's events.
+ * An empty path clears them.
  */
 void RefreshQuestModule( std::filesystem::path const& inModule ) noexcept;
 
@@ -41,8 +33,8 @@ void SaveAllQuests() noexcept;
  *
  * One window edits a whole quest set: the quest list and flags on the left,
  * the stages of the selected quest in the middle, and the selected quest or
- * stage on the right. Names are picked from the vocabulary file (a
- * `questvocabulary.xml` next to the set, or one chosen by hand) and the
+ * stage on the right. Events, actions and conditions are picked from the
+ * types of the game module and the
  * Problems list is the engine loader's verdict on each quest. Save All always
  * writes, so a quest with problems can be saved and fixed later. Call it every
  * frame: it also picks up the result of AskOpenQuestSet, and sets ioOpen then.
