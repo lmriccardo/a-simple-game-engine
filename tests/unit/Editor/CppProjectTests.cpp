@@ -124,6 +124,7 @@ TEST_F(CppProjectTest, Create_WithoutAQuestSet_WritesNoQuestCode)
     ASSERT_TRUE(CreateCppProject(Input({ "Main" }), "C:/dev/asge").IsOk());
 
     EXPECT_FALSE(fs::exists(Code() / "states" / "RegisterQuests.cpp"));
+    EXPECT_FALSE(fs::exists(Code() / "events"));
     EXPECT_EQ(ReadAll(Code() / "Game.cpp").find("RegisterQuests"), std::string::npos);
     EXPECT_EQ(ReadAll(Code() / "Game.hpp").find("QuestManager"), std::string::npos);
     EXPECT_EQ(ReadAll(Code() / "Game.cpp").find("&m_Quests"), std::string::npos);
@@ -147,6 +148,31 @@ TEST_F(CppProjectTest, Create_WithAQuestSet_RegistersBeforeLoadingIt)
     EXPECT_LT(project, registered);
     EXPECT_LT(registered, loaded);
     EXPECT_TRUE(fs::exists(Code() / "states" / "RegisterQuests.cpp"));
+}
+
+TEST_F(CppProjectTest, Create_WithAQuestSet_WritesTheEventsModule)
+{
+    auto input = Input({ "Main" });
+    input.m_QuestSet = "assets/questset.xml";
+    ASSERT_TRUE(CreateCppProject(input, "C:/dev/asge").IsOk());
+
+    EXPECT_TRUE(fs::exists(Code() / "events" / "GameEvents.hpp"));
+    EXPECT_NE(ReadAll(Code() / "events" / "Module.cpp").find("ASGE_MODULE( registry )"), std::string::npos);
+    EXPECT_NE(ReadAll(Code() / "project_files.cmake").find("add_library(game_events MODULE events/Module.cpp)"),
+              std::string::npos);
+}
+
+TEST_F(CppProjectTest, Update_NeverOverwritesTheEventsModule)
+{
+    auto input = Input({ "Main" });
+    input.m_QuestSet = "assets/questset.xml";
+    ASSERT_TRUE(CreateCppProject(input, "C:/dev/asge").IsOk());
+
+    auto const file = Code() / "events" / "Module.cpp";
+    { std::ofstream out(file, std::ios::trunc); out << "mine"; }
+    ASSERT_TRUE(UpdateCppProject(input).IsOk());
+
+    EXPECT_EQ(ReadAll(file), "mine");
 }
 
 TEST_F(CppProjectTest, Update_NeverOverwritesRegisterQuests)

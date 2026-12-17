@@ -20,6 +20,13 @@ void AskNewQuestSet( SDL_Window* inWindow ) noexcept;
 /** @brief Asks for a vocabulary file in a native dialog; the editor loads it when chosen. */
 void AskOpenQuestVocabulary( SDL_Window* inWindow ) noexcept;
 
+/**
+ * @brief Takes the event list from the game module at inModule, rereading it when the file changes.
+ *
+ * An empty path goes back to the vocabulary file's events.
+ */
+void RefreshQuestModule( std::filesystem::path const& inModule ) noexcept;
+
 /** @brief True once a quest set is open. */
 [[nodiscard]] bool HasQuestSet() noexcept;
 

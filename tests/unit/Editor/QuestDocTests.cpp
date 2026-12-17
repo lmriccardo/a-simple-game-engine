@@ -1,5 +1,6 @@
 #include "QuestDoc.hpp"
 
+#include <ASGE/Core/Meta/Reflection/ReflectionErrors.hpp>
 #include <ASGE/Game/Design/Quests/QuestLoader.hpp>
 
 #include <gtest/gtest.h>
@@ -252,6 +253,45 @@ TEST_F( QuestDocTest, ValidateQuest_AcceptsAnEventWithoutFields )
 
     auto result = ValidateQuest( set, vocabulary, quest );
     EXPECT_TRUE( result ) << result.Error().s_Detail;
+}
+
+// ─── Module events ────────────────────────────────────
+
+TEST_F( QuestDocTest, ReadModuleEvents_NamesEventsAndFieldsAsQuestFilesDo )
+{
+    auto events = ReadModuleEvents( ASGE_MODULE_GOOD );
+    ASSERT_TRUE( events ) << events.Error().s_Detail;
+    ASSERT_EQ( events.Value().size(), 2u );
+
+    auto const& boss = events.Value()[1];
+    EXPECT_EQ( boss.m_Name, "BossQuest" );
+    ASSERT_EQ( boss.m_Fields.size(), 3u );
+    EXPECT_EQ( boss.m_Fields[0].m_Name, "rage" );
+    EXPECT_EQ( boss.m_Fields[1].m_Name, "reward" );
+}
+
+TEST_F( QuestDocTest, ReadModuleEvents_MissingModuleFails )
+{
+    auto events = ReadModuleEvents( m_Dir / "none.dll" );
+    ASSERT_FALSE( events );
+    EXPECT_EQ( events.Error().s_Code, make_error_code( asge::errors::ModuleError::CopyFailed ) );
+}
+
+TEST_F( QuestDocTest, WithModuleEvents_ReplacesEventsAndKeepsAllowedValues )
+{
+    VocabularyDoc file = StarterVocabulary();
+    auto merged = WithModuleEvents( file,
+        { { .m_Name = "EnemyKilled", .m_Fields = { { .m_Name = "target" }, { .m_Name = "level" } } } } );
+
+    ASSERT_EQ( merged.m_Events.size(), 1u );
+    EXPECT_EQ( merged.m_Events[0].m_Fields[0].m_Values, file.m_Events[0].m_Fields[0].m_Values );
+    EXPECT_TRUE( merged.m_Events[0].m_Fields[1].m_Values.empty() );
+    EXPECT_EQ( merged.m_Actions, file.m_Actions );
+}
+
+TEST_F( QuestDocTest, WithModuleEvents_NoModuleEventsKeepsTheFile )
+{
+    EXPECT_EQ( WithModuleEvents( StarterVocabulary(), {} ).m_Events.size(), 1u );
 }
 
 }

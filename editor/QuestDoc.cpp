@@ -1,4 +1,5 @@
 #include "QuestDoc.hpp"
+#include <ASGE/Core/Meta/Reflection/ModuleLoader.hpp>
 
 #include <algorithm>
 #include <atomic>
@@ -313,6 +314,52 @@ asge::Result<QuestDoc> ReadQuest( std::filesystem::path const& inPath )
         }
     }
     return asge::Result<QuestDoc>::Ok( std::move( doc ) );
+}
+
+asge::Result<std::vector<VocabEventDoc>> ReadModuleEvents( std::filesystem::path const& inPath )
+{
+    using Ret = asge::Result<std::vector<VocabEventDoc>>;
+
+    asge::reflection::TypeRegistry types;
+    asge::reflection::ModuleLoader loader( types );
+    auto added = loader.Load( inPath );
+    if ( !added ) return Ret::Err( added.Error() );
+
+    // Everything is copied out: the module is unloaded when this returns
+    std::vector<VocabEventDoc> events;
+    for ( auto const id : added.Value() )
+    {
+        auto const* type = types.Find( id );
+        std::string_view name = type->m_Name;
+        if ( auto const scope = name.rfind( "::" ); scope != std::string_view::npos ) name.remove_prefix( scope + 2 );
+
+        VocabEventDoc event{ .m_Name = std::string( name ) };
+        for ( std::size_t i = 0; i < type->FieldCount(); ++i )
+        {
+            auto const field = type->FieldAt( i );
+            event.m_Fields.push_back( { .m_Name = asge::game::quest::QuestFieldName( field.m_Info->Name() ) } );
+        }
+        events.push_back( std::move( event ) );
+    }
+    return Ret::Ok( std::move( events ) );
+}
+
+VocabularyDoc WithModuleEvents( VocabularyDoc inFile, std::vector<VocabEventDoc> inEvents )
+{
+    if ( inEvents.empty() ) return inFile;
+
+    for ( auto& event : inEvents )
+    {
+        auto const* known = FindEvent( inFile, event.m_Name );
+        if ( !known ) continue;
+
+        for ( auto& field : event.m_Fields )
+        {
+            if ( auto const* old = FindField( *known, field.m_Name ) ) field.m_Values = old->m_Values;
+        }
+    }
+    inFile.m_Events = std::move( inEvents );
+    return inFile;
 }
 
 XMLNode BuildVocabularyXml( VocabularyDoc const& inDoc )

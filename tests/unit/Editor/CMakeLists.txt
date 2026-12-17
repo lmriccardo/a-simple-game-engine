@@ -41,5 +41,9 @@ if(WIN32)
     )
 endif()
 
+# ReadModuleEvents loads the module the Meta tests build
+add_dependencies(ASGE_EditorTests ASGE_TestModule_GOOD)
+target_compile_definitions(ASGE_EditorTests PRIVATE ASGE_MODULE_GOOD="$<TARGET_FILE:ASGE_TestModule_GOOD>")
+
 include(GoogleTest)
 gtest_discover_tests(ASGE_EditorTests)

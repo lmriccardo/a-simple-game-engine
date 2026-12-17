@@ -126,6 +126,20 @@ struct VocabularyDoc
 };
 
 /**
+ * @brief Loads the game module at inPath, lists its types as events and unloads it.
+ *
+ * An event is named after its type, without namespaces. Fails if the module cannot be loaded.
+ */
+[[nodiscard]] asge::Result<std::vector<VocabEventDoc>> ReadModuleEvents( std::filesystem::path const& inPath );
+
+/**
+ * @brief inFile with its events replaced by inEvents, keeping the allowed values of matching fields.
+ *
+ * With no inEvents, inFile is returned unchanged.
+ */
+[[nodiscard]] VocabularyDoc WithModuleEvents( VocabularyDoc inFile, std::vector<VocabEventDoc> inEvents );
+
+/**
  * @brief Answers the loader's questions from a vocabulary file.
  *
  * Action and condition ids are positions in the vocabulary. inDoc must outlive it.

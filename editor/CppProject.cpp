@@ -119,6 +119,14 @@ set(ASGE_PROJECT_DIR "@DIR@")
 # project be copied next to the executable with its relative paths still valid.
 set(ASGE_PROJECT_PORTABLE @PORTABLE@)
 set(ASGE_PROJECT_COPY_ITEMS@ITEMS@)
+
+# The module the editor loads to learn the quest events. ASGE is linked by name: it is added later.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/events/Module.cpp")
+    add_library(game_events MODULE events/Module.cpp)
+    target_link_libraries(game_events PRIVATE ASGE)
+    set_target_properties(game_events PROPERTIES
+        PREFIX "" LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/module")
+endif()
 )", {
         { "FILE", Escape( inInput.m_ProjectFile.generic_string() ) },
         { "DIR", Escape( projectDir.generic_string() ) },
@@ -407,19 +415,52 @@ void RegisterQuests( asge::game::quest::QuestManager& inQuests );
 )";
 }
 
+/** @brief events/GameEvents.hpp: the user-owned event types, shared by the game and the module. */
+std::string GameEventsHeader()
+{
+    return R"(#pragma once
+
+#include <ASGE/Core/Meta/Reflection/Reflect.hpp>
+
+// Your quest events: plain structs, each described once. For example:
+//
+// struct EnemyKilled { std::string m_Target; };
+// ASGE_REFLECT( EnemyKilled, &T::m_Target ); // quests filter it as target="..."
+)";
+}
+
+/** @brief events/Module.cpp: the user-owned module that tells the editor which events exist. */
+std::string ModuleSource()
+{
+    return R"(#include <ASGE/Core/Meta/Reflection/Module.hpp>
+
+#include "GameEvents.hpp"
+
+// The editor loads this to offer your events in the Quest editor. Register types only.
+ASGE_MODULE( registry )
+{
+    // return static_cast<bool>( registry.Register<EnemyKilled>() );
+    (void)registry;
+    return true;
+}
+)";
+}
+
 /** @brief states/RegisterQuests.cpp: the user-owned body of RegisterQuests. */
 std::string RegisterQuestsSource()
 {
     return R"(#include "RegisterQuests.hpp"
 
+#include "../events/GameEvents.hpp"
+
 void RegisterQuests( [[maybe_unused]] asge::game::quest::QuestManager& inQuests )
 {
     // auto& registry = inQuests.Registry();
-    // With ASGE_REFLECT( MyEvent, &T::m_Target ); at file scope, quests filter it as target="...".
-    // registry.Register<MyEvent>( "MyEvent" );
+    // Events are declared in events/GameEvents.hpp; register each under its type name.
+    // registry.Register<EnemyKilled>( "EnemyKilled" );
     // registry.RegisterAction( "give_reward", []( asge::game::quest::QuestContext const& ) {} );
 
-    // Writes the file the Quest editor reads: run once, then keep it next to the quest set.
+    // Tells the Quest editor your actions and conditions: run once, keep the file next to the quest set.
     // registry.ExportVocabulary( "questvocabulary.xml" );
 }
 )";
@@ -774,6 +815,8 @@ asge::BoolResult WriteGenerated( CppProjectInput const& inInput )
     {
         if ( auto result = WriteFile( dir / "states" / "RegisterQuests.hpp", RegisterQuestsHeader(), false ); !result ) return result;
         if ( auto result = WriteFile( dir / "states" / "RegisterQuests.cpp", RegisterQuestsSource(), false ); !result ) return result;
+        if ( auto result = WriteFile( dir / "events" / "GameEvents.hpp", GameEventsHeader(), false ); !result ) return result;
+        if ( auto result = WriteFile( dir / "events" / "Module.cpp", ModuleSource(), false ); !result ) return result;
     }
 
     for ( std::size_t i = 0; i < names.size(); ++i )

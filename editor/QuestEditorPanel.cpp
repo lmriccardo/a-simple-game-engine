@@ -33,7 +33,11 @@ struct PanelState
     std::vector<AnimLayout>  m_Layouts;      // Stage box positions of each quest
     std::vector<std::string> m_Problems;     // Loader verdict per quest; empty = valid
     fs::path                 m_VocabPath;
-    VocabularyDoc            m_Vocab;
+    VocabularyDoc            m_Vocab;        // What is edited against: the file plus the module's events
+    VocabularyDoc              m_FileVocab;    // As read from the vocabulary file
+    std::vector<VocabEventDoc> m_ModuleEvents; // Read from the game module
+    fs::path                   m_ModulePath;   // Module last read
+    fs::file_time_type         m_ModuleTime;   // Its write time then
     int                      m_SelQuest = -1;
     int                      m_SelStage = -1;
     ImVec2                   m_Pan{ 20.0f, 20.0f };
@@ -453,13 +457,20 @@ fs::path ResolveQuestPath( asge::filesystem::VirtualFileSystem const& inVfs, std
     return {};
 }
 
+/** @brief Rebuilds the vocabulary from the file and the module, and revalidates. */
+void ApplyVocabulary()
+{
+    g.m_Vocab = WithModuleEvents( g.m_FileVocab, g.m_ModuleEvents );
+    g.m_Dirty = true;
+}
+
 void LoadVocabulary( fs::path const& inPath )
 {
     auto vocab = ReadVocabulary( inPath );
     if ( !vocab.IsOk() ) { g.m_Status = "Vocabulary failed: " + vocab.Error().String(); return; }
-    g.m_Vocab = std::move( vocab.Value() );
+    g.m_FileVocab = std::move( vocab.Value() );
     g.m_VocabPath = inPath;
-    g.m_Dirty = true;
+    ApplyVocabulary();
 }
 
 void OpenSet( fs::path const& inPath, asge::filesystem::VirtualFileSystem const& inVfs )
@@ -472,8 +483,9 @@ void OpenSet( fs::path const& inPath, asge::filesystem::VirtualFileSystem const&
     g.m_Quests.clear();
     g.m_QuestPaths.clear();
     g.m_Layouts.clear();
-    g.m_Vocab = {};
+    g.m_FileVocab = {};
     g.m_VocabPath.clear();
+    ApplyVocabulary();
     g.m_SelQuest = g.m_SelStage = -1;
     g.m_Status = "Opened " + inPath.filename().string();
 
@@ -858,6 +870,28 @@ void AskNewQuestSet( SDL_Window* inWindow ) noexcept
 void AskOpenQuestVocabulary( SDL_Window* inWindow ) noexcept
 {
     SDL_ShowOpenFileDialog( OnFileDialogResult, &g.m_VocabDialog, inWindow, kXmlFilters, 1, nullptr, false );
+}
+
+void RefreshQuestModule( std::filesystem::path const& inModule ) noexcept
+{
+    std::error_code ec;
+    auto const time = inModule.empty() ? fs::file_time_type{} : fs::last_write_time( inModule, ec );
+    if ( inModule == g.m_ModulePath && time == g.m_ModuleTime ) return;
+
+    g.m_ModulePath = inModule;
+    g.m_ModuleTime = time;
+    g.m_ModuleEvents.clear();
+
+    if ( !inModule.empty() )
+    {
+        if ( auto events = ReadModuleEvents( inModule ) )
+        {
+            g.m_ModuleEvents = std::move( events.Value() );
+            g.m_Status = "Events from the game module: " + std::to_string( g.m_ModuleEvents.size() );
+        }
+        else g.m_Status = "Game module failed: " + events.Error().String();
+    }
+    ApplyVocabulary();
 }
 
 bool HasQuestSet() noexcept { return !g.m_SetPath.empty(); }

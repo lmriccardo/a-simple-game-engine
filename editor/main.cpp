@@ -3319,6 +3319,9 @@ int main(int, char**)
             if (animPreview) BeginAnimPreview(sceneManager.GetRegistry());
             else EndAnimPreview(sceneManager.GetRegistry());
         }
+        // Not while building: the module may be half written
+        if (showQuestEditor && cppBuild.GetState() != CppBuild::State::Building)
+            RefreshQuestModule(currentProject ? FindCppModule(currentProject->m_FilePath).value_or(std::filesystem::path{}) : std::filesystem::path{});
         DrawQuestEditorPanel(showQuestEditor, window, vfs);
         if (showClipSet) DrawAnimClipSetPanel(showClipSet, window, vfs, assets, sceneManager.GetRegistry());
 
