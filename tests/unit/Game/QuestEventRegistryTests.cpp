@@ -197,6 +197,16 @@ TEST_F(QuestEventRegistryTest, Actions_AreNamedByTypeAndCheckTheirArguments)
     EXPECT_TRUE( seen.m_Boss );
 }
 
+TEST_F(QuestEventRegistryTest, Actions_RegisteringANameTwiceFails)
+{
+    auto const noop = []( SpawnWave const&, QuestContext const& ) {};
+    ASSERT_TRUE( m_Registry.RegisterAction<SpawnWave>( noop ) );
+
+    auto result = m_Registry.RegisterAction<SpawnWave>( noop );
+    ASSERT_FALSE( result );
+    EXPECT_EQ( result.Error().s_Code, make_error_code( QuestError::Registry_CommandAlreadyExists ) );
+}
+
 TEST_F(QuestEventRegistryTest, Matches_ObjectiveWithoutFiltersMatchesEveryEventOfItsType)
 {
     RegisterEnemyKilled();

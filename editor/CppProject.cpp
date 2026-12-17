@@ -469,8 +469,9 @@ void RegisterQuests( asge::game::quest::QuestManager& inQuests )
     if ( auto result = registry.RegisterAll<QuestEvents>(); !result ) result.LogError();
 
     // Give each action and condition of QuestCommands its behaviour:
-    // registry.RegisterCondition<MinLevel>(
+    // auto added = registry.RegisterCondition<MinLevel>(
     //     []( MinLevel const& args, asge::game::quest::QuestContext const& ) { return args.m_Value <= 1; } );
+    // if ( !added ) added.LogError();
 }
 )";
 }

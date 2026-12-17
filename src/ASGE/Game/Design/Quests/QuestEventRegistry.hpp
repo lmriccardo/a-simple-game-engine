@@ -150,11 +150,11 @@ public:
     /**
      * @brief Makes action type T available to quest files as <Action name="T">.
      *
-     * Its reflected fields are the attributes. A type that is already registered
-     * keeps its first callback. Register before loading the quests that use it.
+     * Its reflected fields are the attributes. Fails on an already registered
+     * name, keeping the first. Register before loading the quests that use it.
      */
     template<ReflectedAs<Action> T>
-    BoolResult RegisterAction( std::function<void( T const&, QuestContext const& )> inCallback )
+    [[nodiscard]] BoolResult RegisterAction( std::function<void( T const&, QuestContext const& )> inCallback )
     {
         auto const name = QuestTypeName( rtti::TypeName<T>() );
         auto fields = ArgFields( name, reflection::FieldRefsOf<T>() );
@@ -167,8 +167,9 @@ public:
             Fill( fields, reflection::MakeRef( args ), inArgs );
             call( args, inContext );
         };
-        if ( m_ActionNames.emplace( name, m_Actions.size() ).second )
-            m_Actions.push_back( { std::move( fields.Value() ), callback } );
+        if ( !m_ActionNames.emplace( name, m_Actions.size() ).second ) return BoolResult::Err(
+            make_error_code( errors::QuestError::Registry_CommandAlreadyExists ), name );
+        m_Actions.push_back( { std::move( fields.Value() ), callback } );
         return BoolResult::Ok();
     }
 
@@ -193,7 +194,7 @@ public:
      * As RegisterAction; the check should only query state.
      */
     template<ReflectedAs<Condition> T>
-    BoolResult RegisterCondition( std::function<bool( T const&, QuestContext const& )> inCheck )
+    [[nodiscard]] BoolResult RegisterCondition( std::function<bool( T const&, QuestContext const& )> inCheck )
     {
         auto const name = QuestTypeName( rtti::TypeName<T>() );
         auto fields = ArgFields( name, reflection::FieldRefsOf<T>() );
@@ -206,8 +207,9 @@ public:
             Fill( fields, reflection::MakeRef( args ), inArgs );
             return check( args, inContext );
         };
-        if ( m_ConditionNames.emplace( name, m_Conditions.size() ).second )
-            m_Conditions.push_back( { std::move( fields.Value() ), callback } );
+        if ( !m_ConditionNames.emplace( name, m_Conditions.size() ).second ) return BoolResult::Err(
+            make_error_code( errors::QuestError::Registry_CommandAlreadyExists ), name );
+        m_Conditions.push_back( { std::move( fields.Value() ), callback } );
         return BoolResult::Ok();
     }
 
@@ -250,7 +252,7 @@ public:
      * Fields with no filter type are left out. Registers nothing on failure.
      */
     template<reflection::HasReflector T>
-    Result<events::Connection<T const&>> Register( str::String const& inEventName )
+    [[nodiscard]] Result<events::Connection<T const&>> Register( str::String const& inEventName )
     {
         using RetType = Result<events::Connection<T const&>>;
 
@@ -269,7 +271,7 @@ public:
      * Stops at the first failure.
      */
     template<typename Tuple>
-    BoolResult RegisterAll()
+    [[nodiscard]] BoolResult RegisterAll()
     {
         return [this]<typename... Ts>( std::type_identity<std::tuple<Ts...>> )
         {

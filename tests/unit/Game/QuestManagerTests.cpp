@@ -445,9 +445,9 @@ constexpr char const* k_HookQuest =
 TEST_F(QuestManagerTest, OnEnter_RunsOnStartAndOnEveryStageEntered)
 {
     std::vector<std::string> entered;
-    m_Manager.Registry().RegisterAction<Note>([&entered](Note const&, QuestContext const& inCtx) {
+    ASSERT_TRUE( m_Manager.Registry().RegisterAction<Note>([&entered](Note const&, QuestContext const& inCtx) {
         entered.emplace_back(inCtx.StageName());
-    });
+    }) );
     WriteFile("hooks.quest", k_HookQuest);
     WriteFile("set.xml", k_HookSet);
     ASSERT_TRUE(m_Manager.LoadQuestSet("quests/set.xml"));
@@ -474,7 +474,7 @@ TEST_F(QuestManagerTest, Hooks_ReportEveryLifecycleStepInOrder)
     m_Manager.ConnectOnQuestStageEntered(record("enter"));
     m_Manager.ConnectOnQuestStageCompleted(record("done"));
     m_Manager.ConnectOnQuestCompleted(record("completed"));
-    registry.RegisterAction<Note>([](Note const&, QuestContext const&) {});
+    ASSERT_TRUE( registry.RegisterAction<Note>([](Note const&, QuestContext const&) {}) );
 
     WriteFile("hooks.quest", k_HookQuest);
     WriteFile("set.xml", k_HookSet);
@@ -489,7 +489,7 @@ TEST_F(QuestManagerTest, Hooks_ReportEveryLifecycleStepInOrder)
 TEST_F(QuestManagerTest, SaveLoad_RestoresFlagsWithoutRunningOnEnter)
 {
     int calls = 0;
-    m_Manager.Registry().RegisterAction<Note>([&calls](Note const&, QuestContext const&) { ++calls; });
+    ASSERT_TRUE( m_Manager.Registry().RegisterAction<Note>([&calls](Note const&, QuestContext const&) { ++calls; }) );
     WriteFile("hooks.quest", k_HookQuest);
     WriteFile("set.xml", k_HookSet);
     ASSERT_TRUE(m_Manager.LoadQuestSet("quests/set.xml"));
@@ -543,10 +543,10 @@ constexpr char const* k_BranchQuest =
 TEST_F(QuestManagerTest, Transitions_FirstThatHoldsWinsElseNext)
 {
     int level = 1;
-    m_Manager.Registry().RegisterCondition<MinLevel>(
+    ASSERT_TRUE( m_Manager.Registry().RegisterCondition<MinLevel>(
         [&level](MinLevel const& inArgs, QuestContext const&) {
             return level >= inArgs.m_Value;
-        });
+        }) );
     WriteFile("branch.quest", k_BranchQuest);
     WriteFile("set.xml", k_BranchSet);
 

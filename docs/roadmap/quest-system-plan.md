@@ -52,12 +52,11 @@ The sections after this one are the original design. Where they disagree with th
 ## Possible improvements
 In the order worth doing them:
 
-1. **Report registration mistakes.** A repeated action or condition type silently keeps the first. A failed `Register` is easy to ignore.
-2. **Check values in the editor.** It checks names and fields, but `level="abc"` is only caught when the game loads. It can also offer a field whose type the game cannot filter on.
-3. **Parse several XML elements on one line** (`Core/Formats/XML`). `<Not><Flag name="x"/></Not>` on one line fails to load today.
-4. **`<Reward>`**, if an `<Action>` with arguments turns out to be too limited.
-5. **Flag default values** in `<Flags>`. Loading a save resets every missing flag to `false`, so it must then use the declared default.
-6. **Matching performance**, only after profiling (see the section below).
+1. **Check values in the editor.** It checks names and fields, but `level="abc"` is only caught when the game loads. It can also offer a field whose type the game cannot filter on.
+2. **Parse several XML elements on one line** (`Core/Formats/XML`). `<Not><Flag name="x"/></Not>` on one line fails to load today.
+3. **`<Reward>`**, if an `<Action>` with arguments turns out to be too limited.
+4. **Flag default values** in `<Flags>`. Loading a save resets every missing flag to `false`, so it must then use the declared default.
+5. **Matching performance**, only after profiling (see the section below).
 
 ## What a quest is
 - A **quest** is one task the player can take on (e.g. "Wolves of the Forest"). It is not a level: a level can contain many quests, and a quest can span levels.

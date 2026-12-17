@@ -11,6 +11,7 @@ enum class QuestError
     // -----------------------------------
     Registry_EventAlreadyExists, // Event name is already registered
     Registry_DuplicateFieldName, // Two fields of one event share a name
+    Registry_CommandAlreadyExists,       // An action or condition name is already registered
 
     // -----------------------------------
     // QUEST LOADER ERRORS
@@ -54,6 +55,7 @@ enum class QuestError
 BEGIN_ASGE_TOSTRING(QuestError)
     ASGE_TOSTRING_CASE(Registry_EventAlreadyExists,         "quest event is already registered")
     ASGE_TOSTRING_CASE(Registry_DuplicateFieldName,         "quest event has two fields with the same name")
+    ASGE_TOSTRING_CASE(Registry_CommandAlreadyExists,       "quest action or condition is already registered")
 
     ASGE_TOSTRING_CASE(Loader_InvalidXmlNodeName,           "invalid XML node name")
     ASGE_TOSTRING_CASE(Loader_RequiredAttributeNotFound,    "required attribute not found")

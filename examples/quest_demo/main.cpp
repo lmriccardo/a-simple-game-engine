@@ -54,19 +54,21 @@ int main()
     registry.RegisterNameFilter( items );
     registry.RegisterNameFilter( dialogues );
 
-    registry.Register<EnemyKilled>     ( "EnemyKilled" );
-    registry.Register<AreaEntered>     ( "AreaEntered" );
-    registry.Register<ItemPickedUp>    ( "ItemPickedUp" );
-    registry.Register<DialogueFinished>( "DialogueFinished" );
+    auto const check = []( auto const& inResult ) { if ( !inResult ) inResult.LogError(); };
 
-    registry.Register<NpcDied>         ( "NpcDied" );
+    check( registry.Register<EnemyKilled>     ( "EnemyKilled" ) );
+    check( registry.Register<AreaEntered>     ( "AreaEntered" ) );
+    check( registry.Register<ItemPickedUp>    ( "ItemPickedUp" ) );
+    check( registry.Register<DialogueFinished>( "DialogueFinished" ) );
 
-    registry.RegisterAction<GiveReward>( []( GiveReward const&, QuestContext const& ) { LOG_INFO( "Reward given" ); } );
+    check( registry.Register<NpcDied>         ( "NpcDied" ) );
+
+    check( registry.RegisterAction<GiveReward>( []( GiveReward const&, QuestContext const& ) { LOG_INFO( "Reward given" ); } ) );
 
     // Conditions answer questions about game state
     int playerLevel = 3;
-    registry.RegisterCondition<MinLevel>(
-        [&playerLevel]( MinLevel const& inArgs, QuestContext const& ) { return playerLevel >= inArgs.m_Value; } );
+    check( registry.RegisterCondition<MinLevel>(
+        [&playerLevel]( MinLevel const& inArgs, QuestContext const& ) { return playerLevel >= inArgs.m_Value; } ) );
 
     quests.ConnectOnQuestStageEntered( []( QuestContext const& inCtx ) {
         LOG_INFO( "[{}] new stage '{}': {}", inCtx.QuestId(), inCtx.StageName(), inCtx.m_StageDef.m_Description );
