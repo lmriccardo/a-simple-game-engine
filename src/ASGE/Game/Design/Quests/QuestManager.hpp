@@ -63,12 +63,12 @@ class QuestManager
      *
      * True if any progressed.
      */
-    bool CountEvent( QuestInstance& ioInstance, str::String const& inEventName, reflect::ObjectRef inObjRef ) const;
+    bool CountEvent( QuestInstance& ioInstance, str::String const& inEventName, reflection::ConstObjectRef inObjRef ) const;
 
     /**
      * @brief True if the event matches any of the quest's FailIf events.
      */
-    bool IsFailedBy( QuestDef const& inQuest, str::String const& inEventName, reflect::ObjectRef inObjRef ) const;
+    bool IsFailedBy( QuestDef const& inQuest, str::String const& inEventName, reflection::ConstObjectRef inObjRef ) const;
 
     /**
      * @brief Moves the instance on from its completed stage and resets its progress.
@@ -81,7 +81,7 @@ class QuestManager
      * One event moves a quest forward at most one stage. A quest it fails
      * does not progress.
      */
-    void HandleQuestEvent( str::String const& inEventName, reflect::ObjectRef inObjRef );
+    void HandleQuestEvent( str::String const& inEventName, reflection::ConstObjectRef inObjRef );
 
 public:
     /**

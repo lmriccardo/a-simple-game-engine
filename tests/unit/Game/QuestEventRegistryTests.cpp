@@ -13,7 +13,7 @@ namespace
 
 using namespace asge::game::quest;
 using asge::errors::QuestError;
-using asge::reflect::FieldInfo;
+using asge::reflection::FieldInfo;
 
 // Stand-in for a runtime handle, like an ecs EntityId
 struct Handle
@@ -32,6 +32,10 @@ struct AreaEntered
 {
     std::string m_Area;
 };
+
+// Refers to a temporary for the duration of one call
+template<typename T>
+auto Ref( T const& inEvent ) { return asge::reflection::MakeRef( inEvent ); }
 
 class QuestEventRegistryTest : public ::testing::Test
 {
@@ -148,61 +152,61 @@ TEST_F(QuestEventRegistryTest, ExportVocabulary_ListsWhatWasRegistered)
 TEST_F(QuestEventRegistryTest, Matches_ObjectiveWithoutFiltersMatchesEveryEventOfItsType)
 {
     RegisterEnemyKilled();
-    EXPECT_TRUE(m_Registry.Matches(Objective("EnemyKilled"), "EnemyKilled", EnemyKilled{ "wolf", 1 }));
-    EXPECT_TRUE(m_Registry.Matches(Objective("EnemyKilled"), "EnemyKilled", EnemyKilled{ "bear", 9 }));
+    EXPECT_TRUE(m_Registry.Matches(Objective("EnemyKilled"), "EnemyKilled", Ref(EnemyKilled{ "wolf", 1 })));
+    EXPECT_TRUE(m_Registry.Matches(Objective("EnemyKilled"), "EnemyKilled", Ref(EnemyKilled{ "bear", 9 })));
 }
 
 TEST_F(QuestEventRegistryTest, Matches_EqualFilterValueMatches)
 {
     RegisterEnemyKilled();
     EXPECT_TRUE(m_Registry.Matches(Objective("EnemyKilled", { { "kind", "wolf" } }),
-        "EnemyKilled", EnemyKilled{ "wolf", 1 }));
+        "EnemyKilled", Ref(EnemyKilled{ "wolf", 1 })));
 }
 
 TEST_F(QuestEventRegistryTest, Matches_DifferentFilterValueFails)
 {
     RegisterEnemyKilled();
     EXPECT_FALSE(m_Registry.Matches(Objective("EnemyKilled", { { "kind", "wolf" } }),
-        "EnemyKilled", EnemyKilled{ "bear", 1 }));
+        "EnemyKilled", Ref(EnemyKilled{ "bear", 1 })));
 }
 
 TEST_F(QuestEventRegistryTest, Matches_NumberFilterIsComparedAsANumber)
 {
     RegisterEnemyKilled();
     auto const objective = Objective("EnemyKilled", { { "level", "3" } });
-    EXPECT_TRUE(m_Registry.Matches(objective, "EnemyKilled", EnemyKilled{ "wolf", 3 }));
-    EXPECT_FALSE(m_Registry.Matches(objective, "EnemyKilled", EnemyKilled{ "wolf", 4 }));
+    EXPECT_TRUE(m_Registry.Matches(objective, "EnemyKilled", Ref(EnemyKilled{ "wolf", 3 })));
+    EXPECT_FALSE(m_Registry.Matches(objective, "EnemyKilled", Ref(EnemyKilled{ "wolf", 4 })));
 }
 
 TEST_F(QuestEventRegistryTest, Matches_EveryFilterMustMatch)
 {
     RegisterEnemyKilled();
     auto const objective = Objective("EnemyKilled", { { "kind", "wolf" }, { "level", "3" } });
-    EXPECT_TRUE(m_Registry.Matches(objective, "EnemyKilled", EnemyKilled{ "wolf", 3 }));
-    EXPECT_FALSE(m_Registry.Matches(objective, "EnemyKilled", EnemyKilled{ "wolf", 4 }));
-    EXPECT_FALSE(m_Registry.Matches(objective, "EnemyKilled", EnemyKilled{ "bear", 3 }));
+    EXPECT_TRUE(m_Registry.Matches(objective, "EnemyKilled", Ref(EnemyKilled{ "wolf", 3 })));
+    EXPECT_FALSE(m_Registry.Matches(objective, "EnemyKilled", Ref(EnemyKilled{ "wolf", 4 })));
+    EXPECT_FALSE(m_Registry.Matches(objective, "EnemyKilled", Ref(EnemyKilled{ "bear", 3 })));
 }
 
 TEST_F(QuestEventRegistryTest, Matches_EventFieldsWithoutAFilterAreIgnored)
 {
     RegisterEnemyKilled();
     auto const objective = Objective("EnemyKilled", { { "kind", "wolf" } });
-    EXPECT_TRUE(m_Registry.Matches(objective, "EnemyKilled", EnemyKilled{ "wolf", 1 }));
-    EXPECT_TRUE(m_Registry.Matches(objective, "EnemyKilled", EnemyKilled{ "wolf", 99 }));
+    EXPECT_TRUE(m_Registry.Matches(objective, "EnemyKilled", Ref(EnemyKilled{ "wolf", 1 })));
+    EXPECT_TRUE(m_Registry.Matches(objective, "EnemyKilled", Ref(EnemyKilled{ "wolf", 99 })));
 }
 
 TEST_F(QuestEventRegistryTest, Matches_OtherEventNameFails)
 {
     RegisterEnemyKilled();
     ASSERT_TRUE(m_Registry.Register<AreaEntered>("AreaEntered", { FieldInfo::Make<&AreaEntered::m_Area>("area") }));
-    EXPECT_FALSE(m_Registry.Matches(Objective("EnemyKilled"), "AreaEntered", AreaEntered{ "den" }));
+    EXPECT_FALSE(m_Registry.Matches(Objective("EnemyKilled"), "AreaEntered", Ref(AreaEntered{ "den" })));
 }
 
 TEST_F(QuestEventRegistryTest, Matches_WrongEventTypeForTheNameFails)
 {
     RegisterEnemyKilled();
     EXPECT_FALSE(m_Registry.Matches(Objective("EnemyKilled", { { "kind", "wolf" } }),
-        "EnemyKilled", AreaEntered{ "wolf" }));
+        "EnemyKilled", Ref(AreaEntered{ "wolf" })));
 }
 
 TEST_F(QuestEventRegistryTest, Matches_CustomFilterTypeUsesCapturedGameState)
@@ -220,11 +224,11 @@ TEST_F(QuestEventRegistryTest, Matches_CustomFilterTypeUsesCapturedGameState)
     }));
 
     auto const objective = Objective("EnemyKilled", { { "target", "hunter" } });
-    EXPECT_TRUE(m_Registry.Matches(objective, "EnemyKilled", EnemyKilled{ "", 0, Handle{ 7 } }));
-    EXPECT_FALSE(m_Registry.Matches(objective, "EnemyKilled", EnemyKilled{ "", 0, Handle{ 8 } }));
+    EXPECT_TRUE(m_Registry.Matches(objective, "EnemyKilled", Ref(EnemyKilled{ "", 0, Handle{ 7 } })));
+    EXPECT_FALSE(m_Registry.Matches(objective, "EnemyKilled", Ref(EnemyKilled{ "", 0, Handle{ 8 } })));
 
     names[8] = "hunter"; // State read at match time, not at registration
-    EXPECT_TRUE(m_Registry.Matches(objective, "EnemyKilled", EnemyKilled{ "", 0, Handle{ 8 } }));
+    EXPECT_TRUE(m_Registry.Matches(objective, "EnemyKilled", Ref(EnemyKilled{ "", 0, Handle{ 8 } })));
 }
 
 }

@@ -40,8 +40,8 @@ public:
     };
 
 private:
-    using EntryFields = std::vector<reflect::FieldInfo>;
-    using EventSignal = events::Signal<str::String const&, reflect::ObjectRef>;
+    using EntryFields = std::vector<reflection::FieldInfo>;
+    using EventSignal = events::Signal<str::String const&, reflection::ConstObjectRef>;
     using ActionCallback = std::function<void( QuestContext const& )>;
     using ConditionCallback = std::function<bool( QuestContext const&, GameConditionDef::ConditionArgs const& )>;
     using OnEnterSignal = events::Signal<QuestContext const&>;
@@ -223,7 +223,7 @@ public:
      * @brief True if inEvent, emitted as inEventName, satisfies inObjective.
      */
     bool Matches( ObjectiveDef const& inObjective, str::String const& inEventName,
-        reflect::ObjectRef inEvent ) const;
+        reflection::ConstObjectRef inEvent ) const;
 
     /**
      * @brief Registers event type T with the fields quests may filter on.
@@ -233,7 +233,7 @@ public:
      */
     template<typename T>
     Result<events::Connection<T const&>> Register( str::String const& inEventName, 
-        std::initializer_list<reflect::FieldInfo> inEntries )
+        std::initializer_list<reflection::FieldInfo> inEntries )
     {
         using RetType = Result<events::Connection<T const&>>;
         using errors::QuestError;
@@ -245,7 +245,7 @@ public:
         if ( m_Entries.contains( inEventName ) )
             return fail( QuestError::Registry_EventAlreadyExists, inEventName );
 
-        if ( !reflect::AllFieldInfoMatchOwner<T>( inEntries ) )
+        if ( !reflection::AllFieldInfoMatchOwner<T>( inEntries ) )
             return fail( QuestError::Registry_FieldOwnerMismatch, inEventName );
 
         for ( auto it = inEntries.begin(); it != inEntries.end(); ++it )
@@ -259,7 +259,7 @@ public:
             }
         }
 
-        for ( reflect::FieldInfo const& field : inEntries )
+        for ( reflection::FieldInfo const& field : inEntries )
         {
             if ( !FindFilterType( field.Type() ) ) return fail(
                 QuestError::Registry_NoFilterType,
@@ -269,7 +269,7 @@ public:
 
         auto [ entry, _ ] = m_Entries.emplace( inEventName, inEntries );
         auto conn = m_EventBus.Subscribe<T>(
-            [this, name = &entry->first]( T const& inEvent ) { OnEvent.Emit( *name, inEvent ); },
+            [this, name = &entry->first]( T const& inEvent ) { OnEvent.Emit( *name, reflection::MakeRef( inEvent ) ); },
             m_Alive
         );
 

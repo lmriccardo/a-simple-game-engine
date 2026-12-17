@@ -63,6 +63,11 @@ add_library(ASGE STATIC
     # String utilities
     Core/Strings.cpp
 
+    # Reflection
+    Core/Meta/Reflection/FieldInfo.cpp
+    Core/Meta/Reflection/TypeInfo.cpp
+    Core/Meta/Reflection/TypeRegistry.cpp
+
     # Filesystem utilities
     Core/Filesystem/FileIO.cpp
     Core/Filesystem/FileMetadata.cpp

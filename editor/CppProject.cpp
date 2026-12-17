@@ -415,7 +415,7 @@ std::string RegisterQuestsSource()
 void RegisterQuests( [[maybe_unused]] asge::game::quest::QuestManager& inQuests )
 {
     // auto& registry = inQuests.Registry();
-    // registry.Register<MyEvent>( "MyEvent", { asge::reflect::FieldInfo::Make<&MyEvent::m_Target>( "target" ) } );
+    // registry.Register<MyEvent>( "MyEvent", { asge::reflection::FieldInfo::Make<&MyEvent::m_Target>( "target" ) } );
     // registry.RegisterAction( "give_reward", []( asge::game::quest::QuestContext const& ) {} );
 
     // Writes the file the Quest editor reads: run once, then keep it next to the quest set.

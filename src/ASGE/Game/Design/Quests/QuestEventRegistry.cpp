@@ -162,7 +162,7 @@ bool asge::game::quest::QuestEventRegistry::HasEventField(
 {
     auto const* fields = Fields( inEventName );
     return fields && std::ranges::any_of( *fields,
-        [&]( reflect::FieldInfo const& f ) { return str::StringView( f.Name() ) == inField; } );
+        [&]( reflection::FieldInfo const& f ) { return str::StringView( f.Name() ) == inField; } );
 }
 
 bool asge::game::quest::QuestEventRegistry::IsValidFilter(
@@ -172,7 +172,7 @@ bool asge::game::quest::QuestEventRegistry::IsValidFilter(
     if ( !fields ) return false;
 
     auto field = std::ranges::find_if( *fields,
-        [&]( reflect::FieldInfo const& f ) { return str::StringView( f.Name() ) == inField; } );
+        [&]( reflection::FieldInfo const& f ) { return str::StringView( f.Name() ) == inField; } );
     if ( field == fields->end() ) return false;
 
     // Register guarantees every field type has a filter type
@@ -181,7 +181,7 @@ bool asge::game::quest::QuestEventRegistry::IsValidFilter(
 }
 
 bool asge::game::quest::QuestEventRegistry::Matches(
-    ObjectiveDef const &inObjective, str::String const &inEventName, reflect::ObjectRef inEvent) const
+    ObjectiveDef const &inObjective, str::String const &inEventName, reflection::ConstObjectRef inEvent) const
 {
     if ( inObjective.m_Type != inEventName ) return false;
 
@@ -190,10 +190,10 @@ bool asge::game::quest::QuestEventRegistry::Matches(
 
     for ( auto const& [ name, filter ] : inObjective.m_Filters )
     {
-        auto field = std::ranges::find( *fields, name, &reflect::FieldInfo::Name );
+        auto field = std::ranges::find( *fields, name, &reflection::FieldInfo::Name );
         if ( field == fields->end() ) return false;
 
-        auto value = field->Get( inEvent );
+        auto value = field->Address( inEvent );
         if ( !value ) return false; // inEvent is not the registered event type
 
         // Register guarantees every field type has a filter type

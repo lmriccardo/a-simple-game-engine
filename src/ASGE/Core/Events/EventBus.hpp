@@ -4,7 +4,7 @@
 #include <unordered_map>
 #include <memory>
 
-#include <ASGE/Core/Meta/RTTI/TypeInfo.hpp>
+#include <ASGE/Core/Meta/RTTI/RTTI.hpp>
 #include "Signal.hpp"
 
 namespace asge::events

@@ -42,12 +42,12 @@ int main()
     registry.RegisterNameFilter( items );
     registry.RegisterNameFilter( dialogues );
 
-    registry.Register<EnemyKilled>     ( "EnemyKilled",      {asge::reflect::FieldInfo::Make<&EnemyKilled::mTarget>("target")} );
-    registry.Register<AreaEntered>     ( "AreaEntered",      {asge::reflect::FieldInfo::Make<&AreaEntered::mTarget>("target")} );
-    registry.Register<ItemPickedUp>    ( "ItemPickedUp",     {asge::reflect::FieldInfo::Make<&ItemPickedUp::mTarget>("target")} );
-    registry.Register<DialogueFinished>( "DialogueFinished", {asge::reflect::FieldInfo::Make<&DialogueFinished::mTarget>("target")} );
+    registry.Register<EnemyKilled>     ( "EnemyKilled",      {asge::reflection::FieldInfo::Make<&EnemyKilled::mTarget>("target")} );
+    registry.Register<AreaEntered>     ( "AreaEntered",      {asge::reflection::FieldInfo::Make<&AreaEntered::mTarget>("target")} );
+    registry.Register<ItemPickedUp>    ( "ItemPickedUp",     {asge::reflection::FieldInfo::Make<&ItemPickedUp::mTarget>("target")} );
+    registry.Register<DialogueFinished>( "DialogueFinished", {asge::reflection::FieldInfo::Make<&DialogueFinished::mTarget>("target")} );
 
-    registry.Register<NpcDied>         ( "NpcDied",          {asge::reflect::FieldInfo::Make<&NpcDied::mTarget>("target")} );
+    registry.Register<NpcDied>         ( "NpcDied",          {asge::reflection::FieldInfo::Make<&NpcDied::mTarget>("target")} );
 
     registry.RegisterAction( "give_reward", []( QuestContext const& ) { LOG_INFO( "Reward given" ); } );
 

@@ -8,7 +8,7 @@
 namespace
 {
 
-using namespace asge::reflect;
+using namespace asge::reflection;
 using asge::errors::ReflectionError;
 using asge::rtti::TypeIdOf;
 
@@ -17,7 +17,6 @@ struct Player
     int         m_Health = 100;
     float       m_Speed  = 2.5f;
     std::string m_Name   = "hero";
-    int const   m_Level  = 7;
 };
 
 struct Enemy { int m_Health = 30; };
@@ -45,139 +44,106 @@ TEST_F(FieldInfoTest, Make_TypeMatchesMemberType)
     EXPECT_EQ( FieldInfo::Make<&Player::m_Speed>( "speed" ).Type(), TypeIdOf<float>() );
 }
 
-TEST_F(FieldInfoTest, Make_ConstMemberStripsConst)
-{
-    EXPECT_EQ( FieldInfo::Make<&Player::m_Level>( "level" ).Type(), TypeIdOf<int>() );
-}
-
 TEST_F(FieldInfoTest, Make_OwnerIsDeclaringClass)
 {
     auto field = FieldInfo::Make<&Player::m_Health>( "health" );
-    EXPECT_EQ( field.OwnerType(), TypeIdOf<Player>() );
-    EXPECT_NE( field.OwnerType(), TypeIdOf<Enemy>() );
+    EXPECT_EQ( field.Owner(), TypeIdOf<Player>() );
+    EXPECT_NE( field.Owner(), TypeIdOf<Enemy>() );
 }
 
 TEST_F(FieldInfoTest, Make_InheritedMemberIsOwnedByBase)
 {
     auto field = FieldInfo::Make<&Derived::m_Id>( "id" );
-    EXPECT_EQ( field.OwnerType(), TypeIdOf<Base>() );
+    EXPECT_EQ( field.Owner(), TypeIdOf<Base>() );
 }
 
-// ─── Get (untyped) ────────────────────────────────────
-
-TEST_F(FieldInfoTest, GetUntyped_PointsIntoObject)
+TEST_F(FieldInfoTest, Make_WithoutNameUsesMemberName)
 {
-    auto result = FieldInfo::Make<&Player::m_Health>( "health" ).Get( m_Player );
+    EXPECT_EQ( FieldInfo::Make<&Player::m_Health>().Name(), "m_Health" );
+}
+
+TEST_F(FieldInfoTest, Make_SizeMatchesMemberSize)
+{
+    EXPECT_EQ( FieldInfo::Make<&Player::m_Name>().Size(), sizeof( std::string ) );
+}
+
+// ─── Address ──────────────────────────────────────────
+
+// Asserts that inResult failed with inError
+template<typename R>
+void ExpectError( R const& inResult, ReflectionError inError )
+{
+    ASSERT_FALSE( inResult.IsOk() );
+    EXPECT_EQ( inResult.Code(), make_error_code( inError ) );
+}
+
+TEST_F(FieldInfoTest, Address_PointsIntoObject)
+{
+    auto result = FieldInfo::Make<&Player::m_Health>().Address( MakeRef( m_Player ) );
     ASSERT_TRUE( result.IsOk() );
     EXPECT_EQ( result.Value(), &m_Player.m_Health );
 }
 
-TEST_F(FieldInfoTest, GetUntyped_WrongClassReturnsWrongOwnerError)
+TEST_F(FieldInfoTest, Address_NullObjectReturnsNullObjectError)
+{
+    ConstObjectRef const null{ nullptr, TypeIdOf<Player>() };
+    ExpectError( FieldInfo::Make<&Player::m_Health>().Address( null ), ReflectionError::NullObject );
+}
+
+TEST_F(FieldInfoTest, Address_WrongClassReturnsWrongObjectTypeError)
 {
     Enemy enemy;
-    auto result = FieldInfo::Make<&Player::m_Health>( "health" ).Get( enemy );
-    ASSERT_FALSE( result.IsOk() );
-    EXPECT_EQ( result.Code(), make_error_code( ReflectionError::FieldInfo_WrongOwner ) );
+    ExpectError( FieldInfo::Make<&Player::m_Health>().Address( MakeRef( enemy ) ),
+        ReflectionError::WrongObjectType );
 }
 
-TEST_F(FieldInfoTest, GetUntyped_PointerInsteadOfObjectReturnsWrongOwnerError)
-{
-    Player const* ptr = &m_Player;
-    auto result = FieldInfo::Make<&Player::m_Health>( "health" ).Get( ptr );
-    ASSERT_FALSE( result.IsOk() );
-    EXPECT_EQ( result.Code(), make_error_code( ReflectionError::FieldInfo_WrongOwner ) );
-}
-
-// ─── Get<T> (typed) ───────────────────────────────────
-
-TEST_F(FieldInfoTest, GetTyped_MatchingTypeReturnsValue)
-{
-    auto result = FieldInfo::Make<&Player::m_Name>( "name" ).Get<std::string>( m_Player );
-    ASSERT_TRUE( result.IsOk() );
-    EXPECT_EQ( result.Value(), "hero" );
-}
-
-TEST_F(FieldInfoTest, GetTyped_ReflectsCurrentValue)
-{
-    auto field = FieldInfo::Make<&Player::m_Health>( "health" );
-    m_Player.m_Health = 42;
-
-    auto result = field.Get<int>( m_Player );
-    ASSERT_TRUE( result.IsOk() );
-    EXPECT_EQ( result.Value(), 42 );
-}
-
-TEST_F(FieldInfoTest, GetTyped_CvRefQualifiedTypeIsAccepted)
-{
-    auto result = FieldInfo::Make<&Player::m_Health>( "health" ).Get<int const&>( m_Player );
-    ASSERT_TRUE( result.IsOk() );
-    EXPECT_EQ( result.Value(), 100 );
-}
-
-TEST_F(FieldInfoTest, GetTyped_ConstMemberReadsAsPlainType)
-{
-    auto result = FieldInfo::Make<&Player::m_Level>( "level" ).Get<int>( m_Player );
-    ASSERT_TRUE( result.IsOk() );
-    EXPECT_EQ( result.Value(), 7 );
-}
-
-TEST_F(FieldInfoTest, GetTyped_WrongTypeReturnsNoMatchingTypeError)
-{
-    auto result = FieldInfo::Make<&Player::m_Health>( "health" ).Get<float>( m_Player );
-    ASSERT_FALSE( result.IsOk() );
-    EXPECT_EQ( result.Code(), make_error_code( ReflectionError::FieldInfo_NoMatchingType ) );
-}
-
-TEST_F(FieldInfoTest, GetTyped_WrongClassReturnsWrongOwnerError)
-{
-    Enemy enemy;
-    auto result = FieldInfo::Make<&Player::m_Health>( "health" ).Get<int>( enemy );
-    ASSERT_FALSE( result.IsOk() );
-    EXPECT_EQ( result.Code(), make_error_code( ReflectionError::FieldInfo_WrongOwner ) );
-}
-
-TEST_F(FieldInfoTest, GetTyped_TypeCheckedBeforeOwner)
-{
-    Enemy enemy;
-    auto result = FieldInfo::Make<&Player::m_Health>( "health" ).Get<float>( enemy );
-    ASSERT_FALSE( result.IsOk() );
-    EXPECT_EQ( result.Code(), make_error_code( ReflectionError::FieldInfo_NoMatchingType ) );
-}
-
-// ─── Inheritance limits ───────────────────────────────
-
-TEST_F(FieldInfoTest, Get_DerivedObjectReturnsWrongOwnerError)
+TEST_F(FieldInfoTest, Address_DerivedObjectMustBePassedAsBase)
 {
     Derived derived;
-    auto result = FieldInfo::Make<&Base::m_Id>( "id" ).Get<int>( derived );
-    ASSERT_FALSE( result.IsOk() );
-    EXPECT_EQ( result.Code(), make_error_code( ReflectionError::FieldInfo_WrongOwner ) );
+    auto const field = FieldInfo::Make<&Base::m_Id>();
+    ExpectError( field.Address( MakeRef( derived ) ), ReflectionError::WrongObjectType );
+    EXPECT_TRUE( field.Address( MakeRef( static_cast<Base&>( derived ) ) ) );
 }
 
-TEST_F(FieldInfoTest, Get_DerivedObjectPassedAsBaseSucceeds)
+// ─── FieldRef ─────────────────────────────────────────
+
+TEST_F(FieldInfoTest, FieldRef_EmptyReturnsEmptyFieldError)
 {
-    Derived derived;
-    auto result = FieldInfo::Make<&Base::m_Id>( "id" ).Get<int>( static_cast<Base const&>( derived ) );
-    ASSERT_TRUE( result.IsOk() );
-    EXPECT_EQ( result.Value(), 1 );
+    FieldRef const ref;
+    EXPECT_FALSE( ref );
+    ExpectError( ref.Get<int>( MakeRef( m_Player ) ), ReflectionError::EmptyField );
 }
 
-// ─── Heterogeneous storage ────────────────────────────
-
-TEST_F(FieldInfoTest, Vector_HoldsFieldsOfDifferentClasses)
+TEST_F(FieldInfoTest, FieldRef_Get_EachMismatchHasItsOwnError)
 {
+    auto const field = FieldInfo::Make<&Player::m_Health>();
+    FieldRef const ref{ &field, TypeIdOf<Player>() };
     Enemy enemy;
-    std::vector<FieldInfo> fields{
-        FieldInfo::Make<&Player::m_Health>( "health" ),
-        FieldInfo::Make<&Enemy::m_Health>( "health" ),
-    };
 
-    auto playerHealth = fields[0].Get<int>( m_Player );
-    auto enemyHealth  = fields[1].Get<int>( enemy );
-    ASSERT_TRUE( playerHealth.IsOk() );
-    ASSERT_TRUE( enemyHealth.IsOk() );
-    EXPECT_EQ( playerHealth.Value(), 100 );
-    EXPECT_EQ( enemyHealth.Value(), 30 );
+    ExpectError( ref.Get<int>( ObjectRef{ nullptr, TypeIdOf<Player>() } ), ReflectionError::NullObject );
+    ExpectError( ref.Get<int>( MakeRef( enemy ) ), ReflectionError::WrongObjectType );
+    ExpectError( ref.Get<float>( MakeRef( m_Player ) ), ReflectionError::WrongFieldType );
+}
+
+TEST_F(FieldInfoTest, FieldRef_ConstObjectIsReadable)
+{
+    auto const field = FieldInfo::Make<&Player::m_Health>();
+    FieldRef const ref{ &field, TypeIdOf<Player>() };
+    Player const& player = m_Player;
+
+    auto result = ref.Get<int>( MakeRef( player ) );
+    ASSERT_TRUE( result.IsOk() );
+    EXPECT_EQ( result.Value(), &m_Player.m_Health );
+}
+
+// ─── AllFieldInfoMatchOwner ───────────────────────────
+
+TEST_F(FieldInfoTest, AllFieldInfoMatchOwner_RejectsForeignField)
+{
+    std::vector<FieldInfo> fields{ FieldInfo::Make<&Player::m_Health>() };
+    EXPECT_TRUE( AllFieldInfoMatchOwner<Player>( fields ) );
+    fields.push_back( FieldInfo::Make<&Enemy::m_Health>() );
+    EXPECT_FALSE( AllFieldInfoMatchOwner<Player>( fields ) );
 }
 
 } // namespace

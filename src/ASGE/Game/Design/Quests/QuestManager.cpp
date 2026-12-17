@@ -250,14 +250,14 @@ void asge::game::quest::QuestManager::AdvanceStage( QuestInstance& ioInstance )
 }
 
 bool asge::game::quest::QuestManager::IsFailedBy(
-    QuestDef const& inQuest, str::String const& inEventName, reflect::ObjectRef inObjRef ) const
+    QuestDef const& inQuest, str::String const& inEventName, reflection::ConstObjectRef inObjRef ) const
 {
     return std::ranges::any_of( inQuest.m_FailIf,
         [&]( ObjectiveDef const& inFailure ) { return m_Registry.Matches( inFailure, inEventName, inObjRef ); } );
 }
 
 bool asge::game::quest::QuestManager::CountEvent(
-    QuestInstance& ioInstance, str::String const& inEventName, reflect::ObjectRef inObjRef ) const
+    QuestInstance& ioInstance, str::String const& inEventName, reflection::ConstObjectRef inObjRef ) const
 {
     auto const& objectives = ioInstance.m_Quest->m_Stages[ ioInstance.m_Stage ].m_Objectives;
     bool progressed { false };
@@ -277,7 +277,7 @@ bool asge::game::quest::QuestManager::CountEvent(
 }
 
 void asge::game::quest::QuestManager::HandleQuestEvent(
-    str::String const &inEventName, reflect::ObjectRef inObjRef)
+    str::String const &inEventName, reflection::ConstObjectRef inObjRef)
 {
     // Run OnEnter and hooks only after the loop: an event emitted by them must
     // not move a quest that has yet to see this one

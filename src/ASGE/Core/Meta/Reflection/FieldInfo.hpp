@@ -1,153 +1,181 @@
 #pragma once
 
+#include <memory>
 #include <span>
+#include <type_traits>
 
-#include <ASGE/Core/Meta/RTTI/TypeInfo.hpp>
-#include <ASGE/Core/Errors.hpp>
+#include <ASGE/Core/Meta/RTTI/RTTI.hpp>
 #include <ASGE/Core/Strings.hpp>
 #include <ASGE/Core/Traits.hpp>
 
 #include "ReflectionErrors.hpp"
 
-namespace asge::reflect
+namespace asge::reflection
 {
 
 /**
- * @brief A non-owning reference to an object that remembers its type.
+ * @brief A non-owning, type-erased reference to an object that remembers its type.
  *
- * Captures the object's static type where it is still known, so FieldInfo
- * can check it instead of trusting a bare void pointer. The type is the
- * static one: a Derived seen through a Base& is recorded as Base, and a
- * pointer is recorded as the pointer type, not the object it points to.
+ * Built with MakeRef; must not outlive the object.
  */
-struct ObjectRef
+template<typename VoidT>
+struct BasicObjectRef
 {
-    void const*  m_Ptr;  // The object
+    VoidT*       m_Ptr;  // The object
     rtti::TypeId m_Type; // TypeIdOf its static type
 
-    /**
-     * @brief Refers to inObj, recording rtti::TypeIdOf<T>.
-     *
-     * Implicit, so any object can be passed where an ObjectRef is expected.
-     * Must not outlive inObj; binding a temporary is only safe within the call.
-     */
-    template<typename T>
-    ObjectRef( T const& inObj )
-        : m_Ptr( &inObj ), m_Type( rtti::TypeIdOf<T>() )
-    {}
+    /** @brief A mutable reference converts to a const one. */
+    operator BasicObjectRef<void const>() const noexcept
+    requires ( !std::is_const_v<VoidT> )
+    {
+        return { m_Ptr, m_Type };
+    }
 };
 
-/**
- * @brief Reflection data for one data member of a class, type-checked on every read.
- *
- * Built with Make<&Class::m_Field>(name); stores the field name, the owner
- * and field type ids and a plain function pointer that resolves the member,
- * so it is a regular value that fits in a std::vector with fields of any
- * class. Reads go through ObjectRef: the object must be exactly the owner
- * class (no derived classes, no pointers), else the read fails with
- * FieldInfo_WrongOwner instead of reinterpreting memory.
- */
+using ObjectRef      = BasicObjectRef<void>;
+using ConstObjectRef = BasicObjectRef<void const>;
+
+/** @brief Refers to inObj, as a ConstObjectRef if inObj is const. */
+template<typename T>
+[[nodiscard]] auto MakeRef( T& inObj ) noexcept
+{
+    using VoidT = std::conditional_t< std::is_const_v<T>, void const, void >;
+    return BasicObjectRef<VoidT>{ std::addressof( inObj ), rtti::TypeIdOf<T>() };
+}
+
+struct FieldRef;
+
+/** @brief Type-erased descriptor of one data member of a class. */
 class FieldInfo
 {
-    str::String     m_Name;                     // Field name
-    rtti::TypeId    m_Owner;                    // Declaring class
-    rtti::TypeId    m_Type;                     // Field type, cv stripped
-    void const*     (*m_Get)( void const* );    // Resolves the member on an owner object
+    friend struct FieldRef;
 
-    /**
-     * @brief Stores the parts Make() derived from a member pointer.
-     *
-     * Private: only Make() can guarantee inGetter matches the two type ids.
-     */
-    FieldInfo(
-        str::StringView inName, rtti::TypeId inObjectType,
-        rtti::TypeId inMemberType, void const* (*inGetter)( void const* )
-    ) : m_Name( inName ), m_Owner( inObjectType ), m_Type( inMemberType ), m_Get( inGetter )
+    str::String  m_Name;          // Field name
+    rtti::TypeId m_Owner;         // Declaring class
+    rtti::TypeId m_Type;          // Field type, cv stripped
+    std::size_t  m_Size;          // sizeof the field
+    void* ( *m_Get )( void* );    // Resolves the member on an owner object
+
+    /** @brief Stores the parts Make() derived from a member pointer. */
+    FieldInfo( str::StringView inName, rtti::TypeId inOwner, rtti::TypeId inType,
+               std::size_t inSize, void* (*inGetter)( void* ) )
+        : m_Name( inName ), m_Owner( inOwner ), m_Type( inType )
+        , m_Size( inSize ), m_Get( inGetter )
     {}
 
 public:
     /**
-     * @brief Describes the data member Member under the name inName.
+     * @brief Describes the data member Ptr, named after it unless inName is given.
      *
-     * Usage: FieldInfo::Make<&Player::m_Health>( "health" ). Only pointers
-     * to data members are accepted. const/volatile are stripped from the
-     * field type, so a `const int` member reads back with Get<int>(). The
-     * owner is the class the member is declared in: a field inherited from
-     * Base is owned by Base, even when named as &Derived::m_Field.
+     * The owner is the declaring class: &Derived::m_Field inherited from Base is owned by Base.
      */
-    template<auto Member>
-    requires std::is_member_object_pointer_v<decltype(Member)>
-    static FieldInfo Make( str::StringView inName )
+    template<auto Ptr>
+    requires std::is_member_object_pointer_v<decltype(Ptr)>
+    [[nodiscard]] static FieldInfo Make( str::StringView inName = rtti::MemberName<Ptr>() )
     {
-        using Class = traits::MemberClassT<decltype(Member)>;
-        using Field = std::remove_cv_t<traits::MemberTypeT<decltype(Member)>>;
+        using Class  = traits::MemberClassT<decltype(Ptr)>;
+        using Member = traits::MemberTypeT<decltype(Ptr)>;
 
-        return { inName, rtti::TypeIdOf<Class>(), rtti::TypeIdOf<Field>(),
-            []( void const* p ) -> void const* {
-                return &( static_cast<Class const*>(p)->*Member );
-            } };
+        static_assert( !std::is_const_v<Member>, "const members are not supported" );
+
+        return FieldInfo{
+            inName,
+            rtti::TypeIdOf<Class>(),
+            rtti::TypeIdOf<Member>(),
+            sizeof( Member ),
+            []( void* p ) -> void* {
+                return std::addressof( static_cast<Class*>( p )->*Ptr );
+            }
+        };
     }
+
+    /**
+     * @brief Untyped address of the field inside inRef.
+     *
+     * Fails with NullObject, or WrongObjectType unless inRef is exactly the owner class.
+     */
+    [[nodiscard]] Result<void const*> Address( ConstObjectRef inRef ) const;
 
     /** @brief The name the field was registered under. */
-    str::StringCRef Name()      const noexcept { return m_Name;  }
+    [[nodiscard]] str::String const& Name() const noexcept { return m_Name; }
 
-    /** @brief rtti::TypeIdOf the field's type, cv stripped. */
-    rtti::TypeId    Type()      const noexcept { return m_Type;  }
+    /** @brief TypeIdOf the field's type. */
+    [[nodiscard]] rtti::TypeId Type() const noexcept { return m_Type; }
 
-    /** @brief rtti::TypeIdOf the class that declares the field. */
-    rtti::TypeId    OwnerType() const noexcept { return m_Owner; }
+    /** @brief TypeIdOf the class that declares the field. */
+    [[nodiscard]] rtti::TypeId Owner() const noexcept { return m_Owner; }
 
-    /**
-     * @brief Returns a pointer to the field inside inObj, untyped.
-     *
-     * Fails with FieldInfo_WrongOwner unless inObj's static type is exactly
-     * the owner class; derived objects must be passed as the owner type.
-     * The pointer refers into inObj and is valid only as long as it is.
-     */
-    Result<void const*> Get( ObjectRef inObj ) const
-    {
-        if ( inObj.m_Type != m_Owner ) return Result<void const*>::Err(
-            make_error_code( errors::ReflectionError::FieldInfo_WrongOwner ), m_Name );
-
-        return Result<void const*>::Ok( m_Get( inObj.m_Ptr ) );
-    }
-
-    /**
-     * @brief Returns a copy of the field's value in inObj, checked against T.
-     *
-     * cv/ref qualifiers on T are ignored. Fails with FieldInfo_NoMatchingType
-     * if T is not exactly the field type (no conversions, e.g. int vs long),
-     * then with FieldInfo_WrongOwner as the untyped Get(). Error detail is
-     * the field name. T must be copyable.
-     */
-    template<typename T>
-    Result<std::remove_cvref_t<T>> Get( ObjectRef inObj ) const
-    {
-        using U = std::remove_cvref_t<T>;
-        if ( rtti::TypeIdOf<U>() != m_Type ) return Result<U>::Err(
-            make_error_code( errors::ReflectionError::FieldInfo_NoMatchingType ), m_Name
-        );
-        auto ptr = Get( inObj );
-        if ( !ptr ) return Result<U>::Err( ptr.Error() );
-        return Result<U>::Ok( *static_cast<U const*>( ptr.Value() ) );
-    }
+    /** @brief sizeof the field's type. */
+    [[nodiscard]] std::size_t Size() const noexcept { return m_Size; }
 };
 
 /**
- * @brief True if every field in inFields is declared by ClassT.
+ * @brief A field as seen from a given class, own or inherited.
  *
- * Exact match, like FieldInfo::Get: a field inherited from a base of ClassT
- * is owned by the base and fails. An empty span gives true.
+ * Obtained from TypeInfo; empty (false) when the lookup failed. Error detail is the field name.
  */
+struct FieldRef
+{
+    FieldInfo const* m_Info    { nullptr };   // The field
+    rtti::TypeId     m_ObjType { 0 };         // Class the field is accessed through
+    void* ( *m_Upcast )( void* ) = nullptr;   // Object -> declaring ancestor; null if own
+
+    /** @brief True if this refers to a field. */
+    explicit operator bool() const noexcept { return m_Info != nullptr; }
+
+    /**
+     * @brief Pointer to the field of inRef.
+     *
+     * Fails with EmptyField, NullObject, WrongObjectType or WrongFieldType.
+     */
+    template<typename T>
+    [[nodiscard]] Result<T*> Get( ObjectRef inRef ) const
+    {
+        using Ret = Result<T*>;
+        using errors::ReflectionError;
+
+        if ( !m_Info ) return Ret::Err( make_error_code( ReflectionError::EmptyField ) );
+
+        auto fail = [this]( ReflectionError inError ) {
+            return Ret::Err( make_error_code( inError ), m_Info->Name() );
+        };
+        if ( !inRef.m_Ptr ) return fail( ReflectionError::NullObject );
+        if ( inRef.m_Type != m_ObjType ) return fail( ReflectionError::WrongObjectType );
+        if ( rtti::TypeIdOf<T>() != m_Info->m_Type ) return fail( ReflectionError::WrongFieldType );
+
+        void* object = m_Upcast ? m_Upcast( inRef.m_Ptr ) : inRef.m_Ptr;
+        return Ret::Ok( static_cast<T*>( m_Info->m_Get( object ) ) );
+    }
+
+    /** @brief Read-only access to the field of inRef. */
+    template<typename T>
+    [[nodiscard]] Result<T const*> Get( ConstObjectRef inRef ) const
+    {
+        return Result<T const*>::From(
+            Get<T>( ObjectRef{ const_cast<void*>( inRef.m_Ptr ), inRef.m_Type } ) );
+    }
+
+    /** @brief Assigns inValue to the field; fails as Get() does. */
+    template<typename T>
+    requires std::is_copy_assignable_v<T>
+    [[nodiscard]] BoolResult Set( ObjectRef inRef, std::type_identity_t<T> const& inValue ) const
+    {
+        auto field = Get<T>( inRef );
+        if ( !field ) return BoolResult::Err( field.Error() );
+        *field.Value() = inValue;
+        return BoolResult::Ok();
+    }
+};
+
+/** @brief True if every field in inFields is declared by ClassT itself. */
 template<typename ClassT>
-bool AllFieldInfoMatchOwner( std::span<FieldInfo const> inFields ) noexcept
+[[nodiscard]] bool AllFieldInfoMatchOwner( std::span<FieldInfo const> inFields ) noexcept
 {
     for ( auto const& field : inFields )
     {
-        if ( field.OwnerType() != rtti::TypeIdOf<ClassT>() )
-            return false;
+        if ( field.Owner() != rtti::TypeIdOf<ClassT>() ) return false;
     }
     return true;
 }
 
-}
+} // namespace asge::reflection

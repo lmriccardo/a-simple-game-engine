@@ -14,7 +14,7 @@ namespace
 
 using namespace asge::game::quest;
 using asge::errors::QuestError;
-using asge::reflect::FieldInfo;
+using asge::reflection::FieldInfo;
 
 struct EnemyKilled
 {

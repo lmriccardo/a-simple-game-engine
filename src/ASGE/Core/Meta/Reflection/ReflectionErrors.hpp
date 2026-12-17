@@ -5,17 +5,25 @@
 namespace asge::errors
 {
 
-/** @brief Errors returned by the reflection layer (FieldInfo and friends). */
+/** @brief Errors returned by the reflection layer. */
 enum class ReflectionError
 {
-    FieldInfo_NoMatchingType, // Requested type differs from the field's
-    FieldInfo_WrongOwner,     // Object is not the field's declaring class
+    EmptyField = 1,  // The FieldRef refers to no field
+    NullObject,      // The object reference is null
+    WrongObjectType, // The object is not of the expected class
+    WrongFieldType,  // Requested type differs from the field's
+    TypeNameTaken,   // Another type is registered under that name
+    TypeIdCollision, // Another type is registered under that id
 };
 
 /** @brief Message text for e, used by the registered error category. */
 BEGIN_ASGE_TOSTRING(ReflectionError)
-    ASGE_TOSTRING_CASE(FieldInfo_NoMatchingType, "no matching type for field")
-    ASGE_TOSTRING_CASE(FieldInfo_WrongOwner, "wrong owner for field")
+    ASGE_TOSTRING_CASE(EmptyField, "no such field")
+    ASGE_TOSTRING_CASE(NullObject, "null object")
+    ASGE_TOSTRING_CASE(WrongObjectType, "wrong object type")
+    ASGE_TOSTRING_CASE(WrongFieldType, "wrong field type")
+    ASGE_TOSTRING_CASE(TypeNameTaken, "type name already registered")
+    ASGE_TOSTRING_CASE(TypeIdCollision, "type id already registered")
 END_ASGE_TOSTRING
 
 }

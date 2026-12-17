@@ -1,6 +1,7 @@
 add_executable(ASGE_MetaTests
-    TypeInfoTests.cpp
+    RTTITests.cpp
     FieldInfoTests.cpp
+    TypeRegistryTests.cpp
 )
 
 target_link_libraries(ASGE_MetaTests
