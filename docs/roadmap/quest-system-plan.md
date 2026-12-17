@@ -9,8 +9,8 @@ The sections after this one are the original design. Where they disagree with th
 | 1: registry, definitions, loader | Done |
 | 2: `QuestManager` state machine | Done, without the reentrancy queue |
 | 3: save / load | Done |
-| 4: vocabulary | Done except `Reward` |
-| 5: quest editor | Steps 1 to 4 done (window and stage graph); generator and vocabulary export open (see Phase 5) |
+| 4: flags, conditions, branching, actions | Done except `Reward` |
+| 5: quest editor | Done |
 
 ### Differences from the design
 
@@ -19,7 +19,7 @@ The sections after this one are the original design. Where they disagree with th
 |---|---|
 | `manager.RegisterEvent<T>` and `manager.RegisterFilterType<F>` | `manager.Registry().Register<T>` and `.RegisterFilterType<F>` |
 | The game loads one file per quest | The game loads one `<QuestSet>` file, which declares the flags and lists each quest file with its name |
-| Fields given as `{ "target", &T::mTarget }` | `reflect::FieldInfo::Make<&T::mTarget>("target")` |
+| Fields given as `{ "target", &T::mTarget }` | Taken from reflection: `ASGE_REFLECT( T, &T::m_Target )` is filtered as `target` |
 
 **Matching**
 | Design | Implemented |
@@ -32,7 +32,7 @@ The sections after this one are the original design. Where they disagree with th
 **Conditions**
 | Design | Implemented |
 |---|---|
-| `<MinLevel value="5"/>` | `<Condition name="MinLevel" value="5"/>`, registered with `RegisterCondition` |
+| `<MinLevel value="5"/>` | `<Condition name="MinLevel" value="5"/>`, where `MinLevel` is a reflected struct derived from `quest::Condition`, registered with `RegisterCondition<MinLevel>` |
 | `<Transition if="flag:spared_pup" goto="x"/>` | `<Transition goto="x">` with condition elements as children |
 | `AnyOf` "could be added later" | `AnyOf`, `AllOf`, `Not`, `QuestCompleted`, `QuestStatus` and `Flag` work in prerequisites and transitions |
 | The manager re-checks locked quests when a quest completes | Prerequisites are checked on demand by `Start` and `CanStart`. A quest that does not meet them stays `Available` |
@@ -42,7 +42,7 @@ The sections after this one are the original design. Where they disagree with th
 | Design | Implemented |
 |---|---|
 | Events from handlers go into a queue | No queue. `OnEnter` and lifecycle hooks run after every quest has seen the event, so a nested event cannot move a quest that has not handled the current one |
-| Actions are `SetFlag` | `SetFlag` and `<Action name>`, registered with `RegisterAction` |
+| Actions are `SetFlag` | `SetFlag` and `<Action name>`, a reflected struct derived from `quest::Action`, registered with `RegisterAction<T>` |
 | Lifecycle notifications not described | `ConnectOnQuest{Entered, StageEntered, StageCompleted, Completed, Failed}` on the manager |
 
 **Not implemented:** `<Reward>` and the `repeatable` attribute. `<Reward>` fails to load as an unknown element; `repeatable` is ignored. Use `<Action>` in the final stage's `OnEnter` for rewards.
@@ -52,14 +52,12 @@ The sections after this one are the original design. Where they disagree with th
 ## Possible improvements
 In the order worth doing them:
 
-1. **Move the lifecycle signals to `QuestManager`.** The registry never fires them, and they are why the manager is its `friend`.
-2. **One "named callbacks" type** for actions and conditions, which are two copies of the same code.
-3. **Report registration mistakes.** A repeated action or condition name silently keeps the first. A failed `Register` is easy to ignore.
-4. **Validate condition arguments at load**, with an optional validator per condition. A condition that throws while the event bus is emitting ends the program.
-5. **Parse several XML elements on one line** (`Core/Formats/XML`). `<Not><Flag name="x"/></Not>` on one line fails to load today.
-6. **`<Reward>`**, if `<Action>` turns out to be too limited: it needs attributes passed to the callback.
-7. **Flag default values** in `<Flags>`. Loading a save resets every missing flag to `false`, so it must then use the declared default.
-8. **Matching performance**, only after profiling (see the section below).
+1. **Report registration mistakes.** A repeated action or condition type silently keeps the first. A failed `Register` is easy to ignore.
+2. **Check values in the editor.** It checks names and fields, but `level="abc"` is only caught when the game loads. It can also offer a field whose type the game cannot filter on.
+3. **Parse several XML elements on one line** (`Core/Formats/XML`). `<Not><Flag name="x"/></Not>` on one line fails to load today.
+4. **`<Reward>`**, if an `<Action>` with arguments turns out to be too limited.
+5. **Flag default values** in `<Flags>`. Loading a save resets every missing flag to `false`, so it must then use the declared default.
+6. **Matching performance**, only after profiling (see the section below).
 
 ## What a quest is
 - A **quest** is one task the player can take on (e.g. "Wolves of the Forest"). It is not a level: a level can contain many quests, and a quest can span levels.
@@ -336,45 +334,18 @@ Here is a full XML example
 ```
 
 ## Phase 5: quest editor
-Status: proposed design, not yet approved or started. It replaces the earlier form-based panel plan and goes straight to the final shape.
 
 ### Goal
-Author a whole quest set in `asge-editor`: quests, stages, objectives, transitions, conditions and flags. The editor stays independent of the game's C++ types: it never needs the game's events, actions or conditions to be compiled in.
-
-### The problem
-Events, name tables, actions and conditions are registered in game C++, which the editor does not run. So the editor cannot fill its dropdowns from the registry, and cannot run `QuestSetLoader` as it is.
+Author a whole quest set in `asge-editor`: quests, stages, objectives, transitions, conditions and flags. The editor does not link the game.
 
 ### Decisions
-**1. The editor has its own model of the files.** It does not edit `QuestSet` / `QuestDef`. The Animation Graph editor already works this way (`AnimMachineDoc`). This is needed even with the game's types available, because `QuestSetLoader`:
-- stops at the first error,
-- rejects a half-finished quest, which an editor must be able to open and save,
-- turns names into indices and folds `<Not>` into a flag on its child.
+**1. The editor has its own model of the files.** It does not edit `QuestSet` / `QuestDef`: `QuestSetLoader` stops at the first error, rejects a half-finished quest (which an editor must be able to open and save), turns names into indices and folds `<Not>` into a flag on its child.
 
-**2. The vocabulary is declared by hand in a file.** It describes what the game registered:
+**2. The game's types come from a module.** The generated project builds `events/Module.cpp` into a library that only registers reflected types. The editor loads it, sorts the types (`quest::Action`, `quest::Condition`, otherwise an event), unloads it and reloads it when it is rebuilt. See [reflection-plan.md](reflection-plan.md).
 
-```xml
-<QuestVocabulary>
-  <Event name="EnemyKilled">
-    <Field name="target" values="wolf,bear,hunter"/>
-  </Event>
-  <Action name="give_reward"/>
-  <Condition name="MinLevel">
-    <Arg name="value"/>
-  </Condition>
-</QuestVocabulary>
-```
+**3. Validation rules are not written twice.** The loader asks a small interface, `QuestCatalog`, what quests may name. The game's registry and the editor both implement it.
 
-`values` is optional: with it the editor shows a dropdown, without it a text box.
-
-**3. Validation rules are not written twice.** The loader asks the registry only four things: the fields of an event, whether a filter value is valid, whether an action exists and whether a condition exists. Put those four behind a small interface. `QuestEventRegistry` implements it for the game, the editor implements it from the vocabulary file, and the same loader validates both.
-
-**4. Generated projects register before loading.** The loader validates against the registry, so every registration must exist before the quest set is loaded, and after the content the registrations refer to (for example the prefab table behind a name table). The generated C++ project gets a `RegisterQuests( QuestManager& )` function in its own file, filled in by the user, and the generated startup calls it in this order: create the manager, load content, `RegisterQuests`, load the quest set, start quests. An "unknown event" error from the loader says the name may not be registered yet.
-
-### What this costs
-- The vocabulary file can fall behind the C++ code. The editor then reports no problem and the game fails at load with "unknown event". This is accepted because it fails loudly. The game could later export the same format from its registry, with no change to the editor.
-- A field without `values` cannot be checked in the editor, so `level="abc"` is only caught when the game loads.
-- Saving from the editor drops XML comments written by hand.
-- The loader reports one error per quest.
+**4. Generated projects register before loading.** The loader validates against the registry, so every registration must exist before the quest set is loaded, and after the content the registrations refer to (for example the prefab table behind a name table).
 
 ### The window
 A large floating window like Animation Graph, opened from the Asset Browser on a quest set file. One window edits the whole set, because prerequisites and `Excludes` link quests to each other.
@@ -406,35 +377,13 @@ A large floating window like Animation Graph, opened from the Asset Browser on a
 
 Events, targets, actions, conditions, flags and quest and stage names are picked from lists, not typed.
 
-### Order of work
-1. Engine: the vocabulary interface, with the loader taking it instead of `QuestEventRegistry`.
-2. Editor: read the vocabulary file, and read and write quest sets and quests in the editor's model. Test: open and save the demo set, then load it in the game.
-3. Editor: the window, with the quest list, inspector and problems.
-4. Editor: the stage graph.
+Node positions go in a `.layout` file next to each quest file, as Animation Graph does. The writer puts one XML element per line, because the engine's parser does not read more.
 
-Node positions go in a `.layout` file next to each quest file, as Animation Graph does.
-
-The writer must put one XML element per line, because the engine's parser does not read more.
-
-Exit: a quest set opens in the editor, is changed, saved, and loads in the engine.
-
-### Differences from the design
-- The window opens from **Designer > Quest** (New, Open, Save All, Load Vocabulary), not from the Asset Browser.
+### In the editor
+- The window opens from **Designer > Quest** or with Ctrl+Q. Ctrl+Shift+Q creates a set and Ctrl+Alt+Q opens one.
 - Quest paths in a set are virtual. When the file system does not resolve one, the editor looks for a parent folder of the set named like the first path segment.
-- The vocabulary is `questvocabulary.xml` next to the set. A new set starts from a starter vocabulary, and **Load Vocabulary** picks another file.
-- The editor opens only the root element each reader expects, so a vocabulary cannot be opened as a quest set.
 - A quest created in the editor is saved as `<id>.xml`; a quest already on disk keeps its file name.
-- The graph replaces the stage list: stages are added and deleted from the graph's context menus.
-
-- The vocabulary file can be written from the game's registry with `QuestEventRegistry::ExportVocabulary`. It lists names only: value lists and condition arguments are added by hand.
-- A `.asgeproject` names its quest set with a top-level `QuestSet` (virtual path), set from **Designer > Quest > Use as Project Quest Set**. Only then does the generated C++ project get a `QuestManager`, a user-owned `states/RegisterQuests.cpp` (Decision 4) and `Quests()` in its states.
-
-### Remaining
-- Build a generated project with a quest set, to check the generated code compiles.
-
-### To decide
-- Whether the generator also writes the `Register` stubs from the vocabulary file.
-- Whether fields need a `type` (number, bool) so the editor can check values that have no list.
+- A `.asgeproject` names its quest set with a top-level `QuestSet` (virtual path), set from **Designer > Quest > Use as Project Quest Set**. Only then does the generated C++ project get a `QuestManager`, a user-owned `states/RegisterQuests.cpp`, `events/` and `Quests()` in its states.
 
 ## Future steps (add only when a specific problem appears)
 
@@ -449,8 +398,7 @@ Exit: a quest set opens in the editor, is changed, saved, and loads in the engin
 - Timed, repeatable (with cooldown) and escort modifiers, built from existing primitives (a timer event, `FailIf`, a `repeatable` attribute).
 - Hidden / auto-start quests (`StartOn` trigger).
 - Quest chains via flags set at the end of one quest and read as prerequisites by the next.
-- Node graph view in the editor, if the form UI gets painful for branching quests.
-- Lua (or similar) scripting, only if the data-only vocabulary becomes a bottleneck.
+- Lua (or similar) scripting, only if data-only quests become a bottleneck.
 
 ### Event matching performance
 Today every registered event walks every quest instance; for each objective of an active quest's current stage, `QuestEventRegistry::Matches` compares the event name as a string, looks the event up by name, finds each filter's field by name, looks up its filter type and, for numbers, re-parses the filter text. That is O(quests × objectives × filters) with string work at every step. At realistic sizes (tens of active quests, a few objectives, 0–2 filters, a few quest events per frame) this is microseconds, so nothing is done yet. Profile `HandleQuestEvent` in a real game first; optimize in this order, only if it shows up:
