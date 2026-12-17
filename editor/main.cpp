@@ -1188,8 +1188,8 @@ int main(int, char**)
                 SDL_Keycode const key = event.key.key;
                 bool const isModifier = key == SDLK_LCTRL || key == SDLK_RCTRL || key == SDLK_LSHIFT || key == SDLK_RSHIFT
                     || key == SDLK_LALT || key == SDLK_RALT || key == SDLK_LGUI || key == SDLK_RGUI;
-                if (key == SDLK_ESCAPE) rebindAction = -1;
-                else if (!isModifier)
+                // Esc is left to the Preferences modal, so it cancels the rebind without also closing it
+                if (key != SDLK_ESCAPE && !isModifier)
                 {
                     draftPrefs.m_Keys[static_cast<std::size_t>(rebindAction)] = KeyBinding{ key, NormalizeKeyMods(event.key.mod) };
                     rebindAction = -1;
@@ -2257,7 +2257,15 @@ int main(int, char**)
                 ImGui::CloseCurrentPopup();
             }
             ImGui::SameLine();
-            if (ImGui::Button("Cancel"))
+            // Esc cancels a pending rebind first, and leaves a text field or open combo to ImGui
+            bool escaped = ImGui::IsKeyPressed(ImGuiKey_Escape, false) && ImGui::IsWindowFocused()
+                && !ImGui::GetIO().WantTextInput;
+            if (escaped && rebindAction >= 0)
+            {
+                rebindAction = -1;
+                escaped = false;
+            }
+            if (ImGui::Button("Cancel") || escaped)
             {
                 rebindAction = -1;
                 ImGui::CloseCurrentPopup();
