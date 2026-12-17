@@ -157,7 +157,9 @@ TEST_F(CppProjectTest, Create_WithAQuestSet_WritesTheEventsModule)
     ASSERT_TRUE(CreateCppProject(input, "C:/dev/asge").IsOk());
 
     EXPECT_TRUE(fs::exists(Code() / "events" / "GameEvents.hpp"));
-    EXPECT_NE(ReadAll(Code() / "events" / "Module.cpp").find("ASGE_MODULE( registry )"), std::string::npos);
+    EXPECT_NE(ReadAll(Code() / "events" / "Module.cpp").find("RegisterAll<QuestEvents>()"), std::string::npos);
+    EXPECT_NE(ReadAll(Code() / "events" / "GameEvents.hpp").find("using QuestEvents "), std::string::npos);
+    EXPECT_NE(ReadAll(Code() / "states" / "RegisterQuests.cpp").find("RegisterAll<QuestEvents>()"), std::string::npos);
     EXPECT_NE(ReadAll(Code() / "project_files.cmake").find("add_library(game_events MODULE events/Module.cpp)"),
               std::string::npos);
 }

@@ -24,6 +24,24 @@ public:
     /** @brief Registers the reflected class T. */
     template<typename T>
     Result<TypeInfo const*> Register() { return RegisterType( MakeTypeInfo<T>() ); }
+
+    /** @brief Registers every class of a std::tuple; stops at the first failure. */
+    template<typename Tuple>
+    BoolResult RegisterAll()
+    {
+        return [this]<typename... Ts>( std::type_identity<std::tuple<Ts...>> )
+        {
+            auto result = BoolResult::Ok();
+            [[maybe_unused]] auto const add = [&]<typename T>( std::type_identity<T> )
+            {
+                auto added = Register<T>();
+                if ( !added ) result = BoolResult::Err( added.Error() );
+                return static_cast<bool>( added );
+            };
+            (void)( add( std::type_identity<Ts>{} ) && ... );
+            return result;
+        }( std::type_identity<Tuple>{} );
+    }
 };
 
 /**

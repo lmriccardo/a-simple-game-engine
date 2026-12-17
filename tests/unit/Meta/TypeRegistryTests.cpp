@@ -186,6 +186,14 @@ TEST(TypeRegistryTest, RegisterType_ConflictingNameOrIdFails)
         make_error_code( ReflectionError::TypeIdCollision ) );
 }
 
+TEST(TypeRegistryTest, RegisterAll_RegistersEveryTypeOfTheList)
+{
+    TypeRegistry registry;
+    ASSERT_TRUE( ( registry.RegisterAll<std::tuple<reflect_test::Plain, reflect_test::Child>>() ) );
+    EXPECT_NE( registry.Find( asge::rtti::TypeIdOf<reflect_test::Child>() ), nullptr );
+    EXPECT_TRUE( registry.RegisterAll<std::tuple<>>() );
+}
+
 TEST(TypeRegistryTest, UnregisterType_RemovesOnce)
 {
     TypeRegistry registry;

@@ -263,6 +263,28 @@ public:
         ) );
     }
 
+    /**
+     * @brief Registers every event type of a std::tuple, each under its type name.
+     *
+     * Stops at the first failure.
+     */
+    template<typename Tuple>
+    BoolResult RegisterAll()
+    {
+        return [this]<typename... Ts>( std::type_identity<std::tuple<Ts...>> )
+        {
+            auto result = BoolResult::Ok();
+            [[maybe_unused]] auto const add = [&]<typename T>( std::type_identity<T> )
+            {
+                auto added = Register<T>( QuestTypeName( rtti::TypeName<T>() ) );
+                if ( !added ) result = BoolResult::Err( added.Error() );
+                return static_cast<bool>( added );
+            };
+            (void)( add( std::type_identity<Ts>{} ) && ... );
+            return result;
+        }( std::type_identity<Tuple>{} );
+    }
+
 private:
     /**
      * @brief Stores the filterable fields of an event; returns the stored event name.

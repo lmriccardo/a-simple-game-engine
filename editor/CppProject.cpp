@@ -421,6 +421,7 @@ std::string GameEventsHeader()
     return R"(#pragma once
 
 #include <string>
+#include <tuple>
 
 #include <ASGE/Core/Meta/Reflection/Reflect.hpp>
 #include <ASGE/Game/Design/Quests/QuestTypes.hpp>
@@ -433,6 +434,10 @@ std::string GameEventsHeader()
 //
 // ASGE_REFLECT( EnemyKilled, &T::m_Target );
 // ASGE_REFLECT_DERIVED( MinLevel, asge::game::quest::Condition, &T::m_Value );
+
+// List each type once, here: the game and the editor both read these.
+using QuestEvents   = std::tuple<>; // e.g. std::tuple<EnemyKilled>
+using QuestCommands = std::tuple<>; // Actions and conditions, e.g. std::tuple<MinLevel>
 )";
 }
 
@@ -443,12 +448,10 @@ std::string ModuleSource()
 
 #include "GameEvents.hpp"
 
-// The editor loads this to offer your types in the Quest editor. Register quest types only.
+// The editor loads this to offer the types listed in GameEvents.hpp.
 ASGE_MODULE( registry )
 {
-    // return static_cast<bool>( registry.Register<EnemyKilled>() );
-    (void)registry;
-    return true;
+    return registry.RegisterAll<QuestEvents>() && registry.RegisterAll<QuestCommands>();
 }
 )";
 }
@@ -460,12 +463,12 @@ std::string RegisterQuestsSource()
 
 #include "../events/GameEvents.hpp"
 
-void RegisterQuests( [[maybe_unused]] asge::game::quest::QuestManager& inQuests )
+void RegisterQuests( asge::game::quest::QuestManager& inQuests )
 {
-    // auto& registry = inQuests.Registry();
-    // Types are declared in events/GameEvents.hpp. Register each event under its type name,
-    // and give actions and conditions their behaviour.
-    // registry.Register<EnemyKilled>( "EnemyKilled" );
+    auto& registry = inQuests.Registry();
+    if ( auto result = registry.RegisterAll<QuestEvents>(); !result ) result.LogError();
+
+    // Give each action and condition of QuestCommands its behaviour:
     // registry.RegisterCondition<MinLevel>(
     //     []( MinLevel const& args, asge::game::quest::QuestContext const& ) { return args.m_Value <= 1; } );
 }

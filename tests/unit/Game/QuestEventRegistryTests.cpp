@@ -164,6 +164,17 @@ TEST_F(QuestEventRegistryTest, Register_TwoFieldsWithOneQuestNameFails)
 
 // ─── Matches ──────────────────────────────────────────────────────────────────
 
+TEST_F(QuestEventRegistryTest, RegisterAll_NamesEventsByTypeAndStopsAtTheFirstFailure)
+{
+    ASSERT_TRUE( m_Registry.RegisterAll<std::tuple<EnemyKilled>>() );
+    EXPECT_TRUE( m_Registry.HasEventField( "EnemyKilled", "kind" ) );
+
+    auto result = m_Registry.RegisterAll<std::tuple<Clash, BossKilled>>();
+    ASSERT_FALSE( result );
+    EXPECT_EQ( result.Error().s_Code, make_error_code( QuestError::Registry_DuplicateFieldName ) );
+    EXPECT_FALSE( m_Registry.HasEvent( "BossKilled" ) );
+}
+
 TEST_F(QuestEventRegistryTest, Actions_AreNamedByTypeAndCheckTheirArguments)
 {
     SpawnWave seen;
