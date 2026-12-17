@@ -54,6 +54,9 @@ char const* EditorActionName( EditorAction inAction ) noexcept
         case EditorAction::FrameSelected: return "FrameSelected";
         case EditorAction::ToggleBuildOutput: return "ToggleBuildOutput";
         case EditorAction::ToggleBottomPanel: return "ToggleBottomPanel";
+        case EditorAction::NewQuestSet: return "NewQuestSet";
+        case EditorAction::OpenQuestSet: return "OpenQuestSet";
+        case EditorAction::OpenQuestEditor: return "OpenQuestEditor";
         default:                          return "?";
     }
 }

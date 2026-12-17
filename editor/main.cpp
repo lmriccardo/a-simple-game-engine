@@ -1245,6 +1245,9 @@ int main(int, char**)
                         SetBottomPanelLayout(layout);
                         break;
                     }
+                    case EditorAction::NewQuestSet:       AskNewQuestSet(window); break;
+                    case EditorAction::OpenQuestSet:      AskOpenQuestSet(window); break;
+                    case EditorAction::OpenQuestEditor:   showQuestEditor = true; break;
                     default: keyAction = static_cast<EditorAction>(action); break;
                 }
             }
@@ -1845,11 +1848,11 @@ int main(int, char**)
             {
                 if (ImGui::BeginMenu("Quest"))
                 {
-                    if (ImGui::MenuItem("New Quest Set...")) AskNewQuestSet(window);
-                    if (ImGui::MenuItem("Open Quest Set...")) AskOpenQuestSet(window);
+                    if (ImGui::MenuItem("New Quest Set...", keyHint(EditorAction::NewQuestSet).c_str())) AskNewQuestSet(window);
+                    if (ImGui::MenuItem("Open Quest Set...", keyHint(EditorAction::OpenQuestSet).c_str())) AskOpenQuestSet(window);
                     if (ImGui::MenuItem("Save All", nullptr, false, HasQuestSet())) SaveAllQuests();
                     ImGui::Separator();
-                    if (ImGui::MenuItem("Quest Editor", nullptr, showQuestEditor, HasQuestSet())) showQuestEditor = !showQuestEditor;
+                    if (ImGui::MenuItem("Quest Editor", keyHint(EditorAction::OpenQuestEditor).c_str(), showQuestEditor, HasQuestSet())) showQuestEditor = !showQuestEditor;
 
                     // The game loads this set at startup; the generated C++ project registers its quest types first
                     auto const virtualSet = HasQuestSet() ? vfs.ToVirtualPath(QuestSetPath()) : asge::Result<std::string>::Err(std::make_error_code(std::errc::no_such_file_or_directory));
