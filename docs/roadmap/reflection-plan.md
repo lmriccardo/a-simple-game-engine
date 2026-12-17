@@ -26,7 +26,7 @@ Follows `docs/theory/Dynamic loading of game modules (DLL plugins).md`. ECS and 
 **Phase 4: editor integration (done, awaiting a manual test)**
 - Generated projects get a `SHARED` module target next to the game executable.
 - The quest editor reads events and fields from the loaded types, and reloads after a build.
-- Actions and conditions are names, not types: keep the XML vocabulary for them for now.
+- Actions and conditions are types too, derived from `quest::Action` or `quest::Condition`; their fields are the arguments. There is no vocabulary file.
 
 **Each phase** ships with its tests and can be merged on its own.
 **Decide:** OK to drop `m_`? OK to keep the module registration-only? Keep actions and conditions in XML?
