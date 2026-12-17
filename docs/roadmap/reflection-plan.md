@@ -23,7 +23,7 @@ Follows `docs/theory/Dynamic loading of game modules (DLL plugins).md`. ECS and 
 - Load a temporary copy of the DLL, so rebuilding is not blocked by the file lock.
 - The module only registers types: ASGE is static, so it must not use the editor's `EventBus`.
 
-**Phase 4: editor integration (done, awaiting a manual test)**
+**Phase 4: editor integration (done)**
 - Generated projects get a `SHARED` module target next to the game executable.
 - The quest editor reads events and fields from the loaded types, and reloads after a build.
 - Actions and conditions are types too, derived from `quest::Action` or `quest::Condition`; their fields are the arguments. There is no vocabulary file.
