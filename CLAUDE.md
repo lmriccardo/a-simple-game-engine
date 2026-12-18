@@ -13,11 +13,12 @@ examples). Target platforms are Windows, Linux and macOS; rendering
 currently goes through SDL3, with other backends (OpenGL/Vulkan/DirectX)
 only a future possibility.
 
-Development follows a phased roadmap under `docs/roadmap/` — see
-`docs/roadmap/README.md` for the recommended implementation order and
-`docs/roadmap/00-overview.md` for the high-level vision. As of the last
-update: Core Engine, Rendering Primitives, ECS, and Input are complete;
-Asset Pipeline, Scene Management, Physics, Audio and UI are still ahead.
+Development follows a roadmap under `docs/roadmap/` — see
+`docs/roadmap/README.md` for the current focus, the status of every system and
+the plans for work that cuts across systems (quests, reflection, the level
+editor), and `docs/roadmap/00-overview.md` for the high-level vision. The MVP
+systems are done; what is left is follow-on phases and those cross-cutting
+streams, so check the README for what is current instead of assuming.
 
 ### Repository layout
 
