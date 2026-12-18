@@ -68,6 +68,7 @@ create a quest set first (next section), then:</p>
 <em>No game module</em>. A field marked <code>Hidden</code> in <code>ASGE_REFLECT</code> is not offered.</p>
 
 <h2 id="create-or-open-a-quest-set">Create or open a quest set</h2>
+<img src="../assets/img/editor/quest-menu.png" alt="The Designer menu with the Quest submenu open: New Quest Set, Open Quest Set, Save All, Quest Editor and Use as Project Quest Set" loading="lazy"/>
 <ol>
   <li>Choose <strong>Designer &rarr; Quest &rarr; New Quest Set...</strong> to pick where an empty set file is written, or
   <strong>Open Quest Set...</strong> to open an existing one.</li>
@@ -78,6 +79,8 @@ create a quest set first (next section), then:</p>
 the set named like the first part of the path, so a set opened from outside the project still finds its quests.</p>
 
 <h2 id="the-window">The window</h2>
+<img src="../assets/img/editor/quest-window.png" alt="The Quest Editor window: quest list and flags on the left, the stage graph in the middle, the quest inspector on the right and the Problems list below" loading="lazy"/>
+<p>Here <code>first_day</code> is marked <code>(!)</code> in the list, and Problems says why.</p>
 <table><tr><th>Item</th><th>What it does</th></tr><tr><td>Toolbar</td><td><strong>Open...</strong> and <strong>Save All</strong>, then the set's path (with <code>*</code> while unsaved) and the latest status message.</td></tr><tr><td>Left</td><td>The quests of the set (a <code>(!)</code> marks one with a problem), <strong>New quest</strong> and <strong>Remove</strong>, then the set's flags.</td></tr><tr><td>Centre</td><td>The stage graph of the selected quest.</td></tr><tr><td>Right</td><td>The selected stage; with no stage selected, the quest itself.</td></tr><tr><td>Bottom</td><td><strong>Problems</strong>: what the engine's loader would say about each quest. Click one to select that quest.</td></tr></table>
 <h2 id="add-a-quest">Add a quest</h2>
 <ol>
@@ -93,14 +96,16 @@ the set named like the first part of the path, so a set opened from outside the 
   <li>Right-click a stage for its menu: <strong>Set Initial</strong> (makes it the only start), <strong>Next Stage</strong> (pick the stage that follows),
   <strong>Add Transition To</strong> and <strong>Delete</strong>.</li>
 </ol>
-<table><tr><th>On the graph</th><th>Meaning</th></tr><tr><td>Grey arrow</td><td>The stage's <em>next</em>: where the quest goes when its objectives are done.</td></tr><tr><td>Orange arrow, numbered</td><td>A transition. Numbers show the order they are checked; the first whose conditions hold wins, otherwise the grey arrow is followed.</td></tr><tr><td>Green outline</td><td>The initial stage (the label says <em>start</em>).</td></tr><tr><td>Red inner outline</td><td>A final stage (the label says <em>end</em>). Reaching it completes the quest.</td></tr></table>
+<img src="../assets/img/editor/quest-graph-menu.png" alt="The right-click menu of a stage: Set Initial, Next Stage, Add Transition To and Delete" loading="lazy"/><img src="../assets/img/editor/quest-graph.png" alt="A quest&#x27;s stage graph: the start stage outlined in green, a grey arrow to the next stage, and a final stage outlined in red" loading="lazy"/><table><tr><th>On the graph</th><th>Meaning</th></tr><tr><td>Grey arrow</td><td>The stage's <em>next</em>: where the quest goes when its objectives are done.</td></tr><tr><td>Orange arrow, numbered</td><td>A transition. Numbers show the order they are checked; the first whose conditions hold wins, otherwise the grey arrow is followed.</td></tr><tr><td>Green outline</td><td>The initial stage (the label says <em>start</em>).</td></tr><tr><td>Red inner outline</td><td>A final stage (the label says <em>end</em>). Reaching it completes the quest.</td></tr></table>
 
 <h2 id="edit-a-stage">Edit a stage</h2>
 <p>Select a stage to edit it on the right.</p>
+<img src="../assets/img/editor/quest-stage-inspector.png" alt="The stage inspector: id, next stage, Initial and Final, description, and the objectives with an event, a count, Optional and one filter box per event field" loading="lazy"/>
 <table><tr><th>Section</th><th>What it does</th></tr><tr><td>Id, Next, Initial, Final, Description</td><td>Renaming a stage updates every <em>next</em> and transition that pointed at it. A quest needs exactly one initial stage.</td></tr><tr><td>Objectives</td><td><strong>+ Objective</strong>. Pick the <strong>Event</strong>, set the <strong>Count</strong> and tick <strong>Optional</strong> if it should not be required. One box appears per field of the event: a value there is a filter, and an empty one matches anything.</td></tr><tr><td>On enter</td><td><strong>+ Set flag</strong> sets a flag when the stage is entered; <strong>+ Action</strong> runs one of your actions, with one box per argument.</td></tr><tr><td>Transitions</td><td><strong>+ Transition</strong>. Choose <strong>Go to</strong> a stage and add conditions; all of them must hold. Transitions are checked top to bottom.</td></tr></table>
 
 <h2 id="edit-the-quest-itself">Edit the quest itself</h2>
 <p>Click the empty graph to deselect the stage. The right-hand side then edits:</p>
+<img src="../assets/img/editor/quest-inspector.png" alt="The quest inspector: id and title, then Prerequisites, Excludes and Fails if, each with an add button" loading="lazy"/>
 <table><tr><th>Item</th><th>What it does</th></tr><tr><td>Prerequisites</td><td>Conditions that must hold before the quest can start.</td></tr><tr><td>Excludes</td><td>Quests that become locked once this one starts.</td></tr><tr><td>Fails if</td><td>Events that fail the quest while it is active, with filters like an objective's.</td></tr></table>
 
 <h2 id="conditions">Conditions</h2>

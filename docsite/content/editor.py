@@ -385,6 +385,7 @@ create a quest set first (next section), then:</p>
 <em>No game module</em>. A field marked <code>Hidden</code> in <code>ASGE_REFLECT</code> is not offered.</p>
 
 <h2>Create or open a quest set</h2>
+""" + shot("quest-menu.png", "The Designer menu with the Quest submenu open: New Quest Set, Open Quest Set, Save All, Quest Editor and Use as Project Quest Set") + """
 <ol>
   <li>Choose <strong>Designer &rarr; Quest &rarr; New Quest Set...</strong> to pick where an empty set file is written, or
   <strong>Open Quest Set...</strong> to open an existing one.</li>
@@ -395,6 +396,8 @@ create a quest set first (next section), then:</p>
 the set named like the first part of the path, so a set opened from outside the project still finds its quests.</p>
 
 <h2>The window</h2>
+""" + shot("quest-window.png", "The Quest Editor window: quest list and flags on the left, the stage graph in the middle, the quest inspector on the right and the Problems list below") + """
+<p>Here <code>first_day</code> is marked <code>(!)</code> in the list, and Problems says why.</p>
 """ + kv_table([
     ("Toolbar", "<strong>Open...</strong> and <strong>Save All</strong>, then the set's path (with <code>*</code> while unsaved) and the latest status message."),
     ("Left", "The quests of the set (a <code>(!)</code> marks one with a problem), <strong>New quest</strong> and <strong>Remove</strong>, then the set's flags."),
@@ -416,7 +419,7 @@ the set named like the first part of the path, so a set opened from outside the 
   <li>Right-click a stage for its menu: <strong>Set Initial</strong> (makes it the only start), <strong>Next Stage</strong> (pick the stage that follows),
   <strong>Add Transition To</strong> and <strong>Delete</strong>.</li>
 </ol>
-""" + kv_table([
+""" + shot("quest-graph-menu.png", "The right-click menu of a stage: Set Initial, Next Stage, Add Transition To and Delete") + shot("quest-graph.png", "A quest's stage graph: the start stage outlined in green, a grey arrow to the next stage, and a final stage outlined in red") + kv_table([
     ("Grey arrow", "The stage's <em>next</em>: where the quest goes when its objectives are done."),
     ("Orange arrow, numbered", "A transition. Numbers show the order they are checked; the first whose conditions hold wins, otherwise the grey arrow is followed."),
     ("Green outline", "The initial stage (the label says <em>start</em>)."),
@@ -425,6 +428,7 @@ the set named like the first part of the path, so a set opened from outside the 
 
 <h2>Edit a stage</h2>
 <p>Select a stage to edit it on the right.</p>
+""" + shot("quest-stage-inspector.png", "The stage inspector: id, next stage, Initial and Final, description, and the objectives with an event, a count, Optional and one filter box per event field") + """
 """ + kv_table([
     ("Id, Next, Initial, Final, Description", "Renaming a stage updates every <em>next</em> and transition that pointed at it. A quest needs exactly one initial stage."),
     ("Objectives", "<strong>+ Objective</strong>. Pick the <strong>Event</strong>, set the <strong>Count</strong> and tick <strong>Optional</strong> if it should not be required. One box appears per field of the event: a value there is a filter, and an empty one matches anything."),
@@ -434,6 +438,7 @@ the set named like the first part of the path, so a set opened from outside the 
 
 <h2>Edit the quest itself</h2>
 <p>Click the empty graph to deselect the stage. The right-hand side then edits:</p>
+""" + shot("quest-inspector.png", "The quest inspector: id and title, then Prerequisites, Excludes and Fails if, each with an add button") + """
 """ + kv_table([
     ("Prerequisites", "Conditions that must hold before the quest can start."),
     ("Excludes", "Quests that become locked once this one starts."),
