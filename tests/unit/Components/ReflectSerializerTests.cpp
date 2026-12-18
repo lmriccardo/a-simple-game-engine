@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace reflect_ser_test
 {
@@ -43,6 +44,14 @@ struct Optioned
     Side                 m_Number { Side::Left }; // Stored as its number
 };
 
+struct Listed
+{
+    std::vector<asge::math::Float2> m_Points {}; // Two parallel arrays
+    std::vector<float>              m_Floats { 9.0f }; // A native array, non-empty default
+    std::vector<std::string>        m_Names {};  // A native array of strings
+    std::vector<Inner>              m_Items {};  // An array of tables
+};
+
 struct Packed
 {
     asge::math::Float2         m_Pos  { 1.0f, 2.0f };       // Stored as m_PosX and m_PosY
@@ -68,6 +77,9 @@ ASGE_REFLECT( reflect_ser_test::Sided, &T::m_Side );
 ASGE_REFLECT( reflect_ser_test::Optioned,
     asge::reflection::Field<&T::m_Maybe>( asge::game::scene::Key{ "Maybe" } ),
     asge::reflection::Field<&T::m_Number>( asge::game::scene::AsNumber{} ) );
+ASGE_REFLECT( reflect_ser_test::Listed,
+    asge::reflection::Field<&T::m_Points>( asge::game::scene::Key{ "m_Point" } ),
+    &T::m_Floats, &T::m_Names, &T::m_Items );
 ASGE_REFLECT( reflect_ser_test::Packed,
     &T::m_Pos, &T::m_Tint, asge::reflection::Field<&T::m_Flat>( asge::game::scene::Inline{} ) );
 
@@ -349,6 +361,79 @@ TEST(ReflectSerializerTest, SpriteKeepsItsFileLayout)
     EXPECT_FLOAT_EQ( back.m_SourceRect->m_Height, 4.0f );
     ASSERT_TRUE( back.m_Slice.has_value() );
     EXPECT_FLOAT_EQ( back.m_Slice->m_Left, 5.0f );
+}
+
+TEST(ReflectSerializerTest, ListsRoundTripAsArraysAndArrayTables)
+{
+    using reflect_ser_test::Listed;
+    Listed original;
+    original.m_Points = { { 1.0f, 2.0f }, { 3.0f, 4.0f } };
+    original.m_Floats = { 0.5f, 1.5f, 2.5f };
+    original.m_Names = { "a", "b" };
+    original.m_Items = { { .m_A = 7.0f, .m_B = false }, { .m_A = 8.0f, .m_B = true } };
+
+    TOMLBuilder builder;
+    Serializer<Listed>::ToToml( original, builder, k_Save() );
+    auto const dump = builder.ToString();
+    EXPECT_NE( dump.find( "m_PointX" ), std::string::npos );
+    EXPECT_NE( dump.find( "m_PointY" ), std::string::npos );
+
+    auto const parsed = asge::formats::toml::Parse( dump );
+    ASSERT_TRUE( parsed.IsOk() );
+    for ( auto const& source : { asge::formats::toml::TOMLTableView( parsed.Value() ), static_cast<asge::formats::toml::TOMLTableView>( builder ) } )
+    {
+        Listed const back = Serializer<Listed>::FromToml( source, k_Load() );
+        ASSERT_EQ( back.m_Points.size(), 2u );
+        EXPECT_FLOAT_EQ( back.m_Points[1].y(), 4.0f );
+        EXPECT_EQ( back.m_Floats, original.m_Floats );
+        EXPECT_EQ( back.m_Names, original.m_Names );
+        ASSERT_EQ( back.m_Items.size(), 2u );
+        EXPECT_FLOAT_EQ( back.m_Items[1].m_A, 8.0f );
+        EXPECT_FALSE( back.m_Items[0].m_B );
+    }
+}
+
+TEST(ReflectSerializerTest, MissingOrEmptyListKeepsTheDefault)
+{
+    using reflect_ser_test::Listed;
+    TOMLBuilder builder;
+    Serializer<Listed>::ToToml( Listed{ .m_Floats = {} }, builder, k_Save() );
+
+    Listed const back = Serializer<Listed>::FromToml( builder, k_Load() );
+    EXPECT_EQ( back.m_Floats, std::vector<float>{ 9.0f } );
+    EXPECT_TRUE( back.m_Points.empty() );
+    EXPECT_TRUE( back.m_Items.empty() );
+}
+
+TEST(ReflectSerializerTest, MismatchedWaypointArraysUseTheShorterOne)
+{
+    using asge::game::components::Path;
+    TOMLBuilder builder;
+    auto table = builder.Table( "Path" );
+    table.SetArray( "m_WaypointX", std::vector<float>{ 1.0f, 2.0f, 3.0f } );
+    table.SetArray( "m_WaypointY", std::vector<float>{ 4.0f, 5.0f } );
+
+    EXPECT_EQ( Serializer<Path>::FromToml( builder, k_Load() ).m_Waypoints.size(), 2u );
+}
+
+TEST(ReflectSerializerTest, PathKeepsItsFileLayout)
+{
+    using asge::game::components::Path;
+    Path path;
+    path.m_Waypoints = { { 1.0f, 2.0f }, { 3.0f, 4.0f } };
+    path.m_Resolution = 16;
+    path.m_Loop = true;
+
+    TOMLBuilder builder;
+    Serializer<Path>::ToToml( path, builder, k_Save() );
+    auto const dump = builder.ToString();
+    for ( char const* key : { "[Path]", "m_WaypointX", "m_WaypointY", "m_Loop = true", "m_Linear = false", "m_Resolution = 16" } )
+        EXPECT_NE( dump.find( key ), std::string::npos ) << key;
+
+    Path const back = Serializer<Path>::FromToml( builder, k_Load() );
+    EXPECT_EQ( back.m_Waypoints.size(), 2u );
+    EXPECT_EQ( back.m_Resolution, 16u );
+    EXPECT_TRUE( back.m_Loop );
 }
 
 }

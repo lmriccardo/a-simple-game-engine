@@ -1,9 +1,11 @@
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 #include <ASGE/Core/Graphics/Color.hpp>
 #include <ASGE/Core/Math/LinearAlgebra/Vector2.hpp>
@@ -121,6 +123,78 @@ void WriteFields( T const& inValue, formats::toml::TOMLTableView& ioTable );
 template<typename T>
 void ReadFields( T& ioValue, formats::toml::TOMLTableView const& inTable );
 
+// A list: not a string, but has begin/end/clear/push_back
+template<typename C>
+concept Sequence = !std::is_same_v<C, str::String> && requires( C c, typename C::value_type v )
+{
+    c.begin(); c.end(); c.clear(); c.push_back( v );
+};
+
+// Element types a native TOML array can hold (float has its own overload)
+template<typename T>
+concept ArrayLeaf = std::is_same_v<T, float> || std::is_same_v<T, double> || std::is_same_v<T, bool>
+    || std::is_same_v<T, int> || std::is_same_v<T, std::int64_t> || std::is_same_v<T, str::String>;
+
+// A list of Float2 is two parallel arrays under <key>X and <key>Y, a list of leaves a TOML array,
+// and a list of reflected classes an array of tables. An empty list is not written.
+template<Sequence C>
+void WriteSequence( formats::toml::TOMLTableView& ioTable, str::String const& inKey, C const& inValue )
+{
+    using E = typename C::value_type;
+    if constexpr ( std::is_same_v<E, math::Float2> )
+    {
+        std::vector<float> xs, ys;
+        for ( auto const& point : inValue ) { xs.push_back( point.x() ); ys.push_back( point.y() ); }
+        ioTable.SetArray( inKey + "X", xs );
+        ioTable.SetArray( inKey + "Y", ys );
+    }
+    else if constexpr ( reflection::HasReflectorFields<E> )
+    {
+        for ( auto const& element : inValue )
+        {
+            auto child = ioTable.ArrayTable( inKey );
+            WriteFields( element, child );
+        }
+    }
+    else
+    {
+        static_assert( ArrayLeaf<E>, "list element has no reflection serialization" );
+        ioTable.SetArray( inKey, std::vector<E>( inValue.begin(), inValue.end() ) );
+    }
+}
+
+// A missing or empty list keeps the field's default
+template<Sequence C>
+void ReadSequence( formats::toml::TOMLTableView const& inTable, str::String const& inKey, C& ioValue )
+{
+    using E = typename C::value_type;
+    std::vector<E> elements;
+    if constexpr ( std::is_same_v<E, math::Float2> )
+    {
+        auto const xs = inTable.GetArray( inKey + "X", std::vector<float>{} );
+        auto const ys = inTable.GetArray( inKey + "Y", std::vector<float>{} );
+        for ( std::size_t i = 0; i < std::min( xs.size(), ys.size() ); ++i ) elements.push_back( math::Float2{ xs[i], ys[i] } );
+    }
+    else if constexpr ( reflection::HasReflectorFields<E> )
+    {
+        for ( int i = 0; auto child = inTable.GetTable( inKey, i ); ++i )
+        {
+            E element{};
+            ReadFields( element, child.Value() );
+            elements.push_back( std::move( element ) );
+        }
+    }
+    else
+    {
+        static_assert( ArrayLeaf<E>, "list element has no reflection serialization" );
+        elements = inTable.GetArray( inKey, std::vector<E>{} );
+    }
+
+    if ( elements.empty() ) return;
+    ioValue.clear();
+    for ( auto& element : elements ) ioValue.push_back( std::move( element ) );
+}
+
 template<typename T, std::size_t I>
 void WriteField( T const& inValue, formats::toml::TOMLTableView& ioTable )
 {
@@ -149,6 +223,7 @@ void WriteField( T const& inValue, formats::toml::TOMLTableView& ioTable )
             WriteFields( value, child );
         }
     }
+    else if constexpr ( Sequence<F> ) WriteSequence( ioTable, KeyOf( info ), value );
     else
     {
         static_assert( Leaf<F>, "field type has no reflection serialization: use a hand-written Serializer" );
@@ -180,6 +255,7 @@ void ReadField( T& ioValue, formats::toml::TOMLTableView const& inTable )
         if ( info.Has<Inline>() ) ReadFields( value, inTable );
         else if ( auto child = inTable.GetTable( KeyOf( info ) ) ) ReadFields( value, child.Value() );
     }
+    else if constexpr ( Sequence<F> ) ReadSequence( inTable, KeyOf( info ), value );
     else
     {
         static_assert( Leaf<F>, "field type has no reflection serialization: use a hand-written Serializer" );

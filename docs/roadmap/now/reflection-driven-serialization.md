@@ -21,10 +21,10 @@ Once `Float2` and colour leaves existed, `Transform`, `UIRect`, `Interactable`,
 `UIButton`, `UICheckbox` and `UISlider` converted too (`Interactable` was only
 overlooked in the first count): 14 in all. Reflected enums then unblocked `UILabel`,
 `UILayoutItem` and `UIProgressBar`, and optional sub-tables with `AsNumber` unblocked
-`Sprite`: 18 in all.
+`Sprite`, and lists unblocked `Path`: 19 in all.
 
-The other 6 stay hand-written for now: `Collider`, `Hierarchy` (entity references),
-`Path` (arrays), `Disable` (marker), `UIPanel` (a layout variant, shorthand keys) and
+The other 5 stay hand-written for now: `Collider`, `Hierarchy` (entity references),
+`Disable` (marker), `UIPanel` (a layout variant, shorthand keys) and
 `UIStateAppearance` (per-state sub-tables, optional values).
 
 ## Design
@@ -67,6 +67,11 @@ Write(obj, table):
   that is not reflected fails to compile.
 - **Optional classes:** a `std::optional<T>` of a reflected class is a subtable that
   exists only while the optional holds a value (`Sprite`'s `SourceRect` and `Slice`).
+- **Lists:** a `std::vector` of leaves is a native TOML array, of `Float2` two parallel
+  arrays (`<key>X`, `<key>Y`, so `Key{ "m_Waypoint" }` gives `Path`'s layout), and of a
+  reflected class an array of tables. Any container with `begin`, `end`, `clear` and
+  `push_back` counts; no registry is needed. A missing or empty list keeps the field's
+  default, since the TOML reader cannot tell them apart.
 - **`scene::AsNumber{}`** stores an enum as its number, for files that already did
   (`Sprite`'s blend mode). A read takes only a number that matches a reflected
   enumerator.
@@ -93,6 +98,7 @@ Write(obj, table):
 - [x] Convert the 8 plain-data components, deleting their serializers (medium)
 - [x] Reflect enums and store them by name; convert `UILabel`, `UILayoutItem` and
       `UIProgressBar` (medium)
+- [x] Lists of leaves, `Float2` and reflected classes; convert `Path` (small)
 - [x] Optional classes and `AsNumber`; convert `Sprite` (small)
 - [x] Leaf entries for `Float2` and packed colours, `Inline` and `AfterLoad`, then
       convert `Transform` and the colour-based UI components (medium)
@@ -104,7 +110,10 @@ out-of-range integer keeps the default; `Key` and `Transient`; a converted compo
 writes the same keys as before. The existing scene round trip tests still pass.
 
 ## Risks and open questions
-- XML has no arrays: how are containers written?
+- XML has no arrays: how are lists written? The TOML walk shows the three shapes to
+  render (leaf array, parallel `Float2` arrays, array of tables).
+- A type-erased element description in `FieldInfo` (element type, size, append) for the
+  inspector, once the editor needs lists of a module's types.
 - Does a key rename need a scene or prefab file version bump?
 - Enums beyond serialization: listing the options in the inspector, and the quest
   editor's check of enum values, can read `EnumEntries` later.

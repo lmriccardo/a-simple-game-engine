@@ -36,42 +36,7 @@ void RebuildPath( Path& inPath ) noexcept;
 
 }
 
-namespace asge::game::scene
-{
-
-/**
- * @brief Round-trips m_Waypoints/m_Loop/m_Resolution/m_Linear only.
- *
- * FromToml leaves m_Path at its default, built later by
- * asset::Resolver<Path>.
- */
-template<>
-struct Serializer<components::Path>
-{
-    static constexpr str::StringView kTableName = "Path"; // Name of the TOML subtable (de)serialization uses
-
-    using T = components::Path;
-
-    /**
-     * @brief Writes the component's persisted fields into its TOML subtable.
-     *
-     * Part of the Serializer contract; the struct's own comment lists exactly
-     * which fields are saved.
-     */
-    static void ToToml(
-                            T inValue,
-                            asge::formats::toml::TOMLTableView inTview,
-        [[maybe_unused]]    SaveContext const& inCtx ) noexcept;
-
-    /**
-     * @brief Rebuilds the component from its TOML subtable.
-     *
-     * Fields that are runtime-only are left at their defaults; see the
-     * struct's own comment for which ones are read.
-     */
-    static T FromToml(
-                            asge::formats::toml::TOMLTableView inTview,
-        [[maybe_unused]]    LoadContext const& inCtx ) noexcept;
-};
-
-}
+// m_Path is runtime state, built by asset::Resolver<Path>.
+ASGE_REFLECT( asge::game::components::Path,
+    asge::reflection::Field<&T::m_Waypoints>( asge::game::scene::Key{ "m_Waypoint" } ), // m_WaypointX and m_WaypointY
+    &T::m_Resolution, &T::m_Loop, &T::m_Linear );

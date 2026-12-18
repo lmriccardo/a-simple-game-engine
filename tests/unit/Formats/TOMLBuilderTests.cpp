@@ -243,6 +243,39 @@ TEST(TOMLBuilderTest, ArrayTable_ElementsCanHaveOwnNestedSubtablesAndReparse)
     }
 }
 
+TEST(TOMLBuilderTest, ArrayTable_NestedUnderAnElementSubtableReadsBackInMemoryAndReparsed)
+{
+    toml::TOMLBuilder builder;
+    for ( int e = 0; e < 2; ++e )
+    {
+        auto sprite = builder.ArrayTable("entity").Table("Sprite");
+        for ( int f = 0; f < 3; ++f )
+            sprite.ArrayTable("Frame").Set<int>("n", e * 10 + f);
+    }
+
+    auto check = [&]( toml::TOMLTableView root )
+    {
+        for ( int e = 0; e < 2; ++e )
+        {
+            auto sprite = root.GetTable( "entity[" + std::to_string(e) + "]" ).Value().GetTable("Sprite");
+            ASSERT_TRUE( sprite.IsOk() );
+            for ( int f = 0; f < 3; ++f )
+            {
+                auto frame = sprite.Value().GetTable( "Frame", f );
+                ASSERT_TRUE( frame.IsOk() ) << "entity " << e << " frame " << f;
+                EXPECT_EQ( frame.Value().Get<int>("n"), e * 10 + f );
+            }
+            EXPECT_FALSE( sprite.Value().GetTable( "Frame", 3 ).IsOk() );
+        }
+    };
+
+    check( builder );
+
+    auto parsed = toml::Parse( builder.ToString() );
+    ASSERT_TRUE( parsed.IsOk() );
+    check( toml::TOMLTableView( parsed.Value() ) );
+}
+
 // ─── GetTable() — read-only indexed descent ────────────────────────────────────
 
 TEST(TOMLBuilderTest, GetTable_ExistingPlainSubtableReturnsAReadableView)
