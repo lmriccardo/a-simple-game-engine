@@ -71,13 +71,14 @@ struct Serializer<T>
         reflect_details::WriteFields( inValue, table );
     }
 
-    /** @brief Reads T back; a missing key keeps the field's default. */
+    /** @brief Reads T back; a missing key keeps the field's default, then T::AfterLoad() runs if it has one. */
     static T FromToml(
                             asge::formats::toml::TOMLTableView inTview,
         [[maybe_unused]]    LoadContext const& inCtx ) noexcept
     {
         T result{};
         reflect_details::ReadFields( result, inTview.Table( str::String( kTableName ) ) );
+        if constexpr ( requires { result.AfterLoad(); } ) result.AfterLoad();
         return result;
     }
 };

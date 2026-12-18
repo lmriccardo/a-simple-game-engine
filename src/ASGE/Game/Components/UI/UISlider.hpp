@@ -54,35 +54,6 @@ math::Float2 GetThumbPosition( UISlider const& inSlider, math::Rect inOrigin ) n
 
 }
 
-namespace asge::game::scene
-{
-
-template<>
-struct Serializer<components::UISlider>
-{
-    static constexpr str::StringView kTableName = "UISlider"; // Name of the TOML subtable (de)serialization uses
-    using T = components::UISlider;
-
-    /**
-     * @brief Writes the component's persisted fields into its TOML subtable.
-     *
-     * Part of the Serializer contract; the struct's own comment lists exactly
-     * which fields are saved.
-     */
-    static void ToToml(
-                            T inValue,
-                            asge::formats::toml::TOMLTableView inTview,
-        [[maybe_unused]]    SaveContext const& inCtx ) noexcept;
-
-    /**
-     * @brief Rebuilds the component from its TOML subtable.
-     *
-     * Fields that are runtime-only are left at their defaults; see the
-     * struct's own comment for which ones are read.
-     */
-    static T FromToml(
-                            asge::formats::toml::TOMLTableView inTview,
-        [[maybe_unused]]    LoadContext const& inCtx ) noexcept;
-};
-
-}
+ASGE_REFLECT( asge::game::components::UISlider,
+    &T::m_Min, &T::m_Max, &T::m_Value, &T::m_TrackColor,
+    asge::reflection::Field<&T::m_ThumbColor>( asge::game::scene::Inline{} ) );

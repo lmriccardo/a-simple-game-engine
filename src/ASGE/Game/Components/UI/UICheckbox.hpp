@@ -32,35 +32,6 @@ struct UICheckbox
 
 }
 
-namespace asge::game::scene
-{
-
-template<>
-struct Serializer<components::UICheckbox>
-{
-    static constexpr str::StringView kTableName = "UICheckbox"; // Name of the TOML subtable (de)serialization uses
-    using T = components::UICheckbox;
-
-    /**
-     * @brief Writes the component's persisted fields into its TOML subtable.
-     *
-     * Part of the Serializer contract; the struct's own comment lists exactly
-     * which fields are saved.
-     */
-    static void ToToml(
-                            T inValue,
-                            asge::formats::toml::TOMLTableView inTview,
-        [[maybe_unused]]    SaveContext const& inCtx ) noexcept;
-
-    /**
-     * @brief Rebuilds the component from its TOML subtable.
-     *
-     * Fields that are runtime-only are left at their defaults; see the
-     * struct's own comment for which ones are read.
-     */
-    static T FromToml(
-                            asge::formats::toml::TOMLTableView inTview,
-        [[maybe_unused]]    LoadContext const& inCtx ) noexcept;
-};
-
-}
+ASGE_REFLECT( asge::game::components::UICheckbox,
+    asge::reflection::Field<&T::m_BoxColors>( asge::game::scene::Inline{} ),
+    &T::m_CheckColor, &T::m_Checked );

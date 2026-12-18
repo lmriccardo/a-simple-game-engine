@@ -28,6 +28,17 @@ struct Sample
     Inner        m_Inner {};          // Nested reflected class
 };
 
+
+struct Packed
+{
+    asge::math::Float2         m_Pos  { 1.0f, 2.0f };       // Stored as m_PosX and m_PosY
+    asge::graphics::RGBA_Color m_Tint { 10, 20, 30, 40 };   // Stored as one packed integer
+    Inner                      m_Flat {};                   // Fields land in the parent table
+    bool                       m_Loaded { false };          // Set by AfterLoad
+
+    void AfterLoad() noexcept { m_Loaded = true; }
+};
+
 }
 
 ASGE_REFLECT( reflect_ser_test::Inner, &T::m_A, &T::m_B );
@@ -36,6 +47,9 @@ ASGE_REFLECT( reflect_ser_test::Sample,
     asge::reflection::Field<&T::m_Renamed>( asge::game::scene::Key{ "Other" } ),
     asge::reflection::Field<&T::m_Runtime>( asge::game::scene::Transient{} ),
     &T::m_Inner );
+
+ASGE_REFLECT( reflect_ser_test::Packed,
+    &T::m_Pos, &T::m_Tint, asge::reflection::Field<&T::m_Flat>( asge::game::scene::Inline{} ) );
 
 namespace
 {
@@ -130,6 +144,58 @@ TEST(ReflectSerializerTest, ConvertedComponentKeepsItsFileLayout)
     RenderInfo const back = Serializer<RenderInfo>::FromToml( builder, k_Load() );
     EXPECT_EQ( back.m_Layer, 3 );
     EXPECT_TRUE( back.m_YSort );
+}
+
+TEST(ReflectSerializerTest, Float2ColorAndInlineKeepTheirLayout)
+{
+    using reflect_ser_test::Packed;
+    Packed original;
+    original.m_Pos = { 5.0f, -6.0f };
+    original.m_Tint = { 1, 2, 3, 4 };
+    original.m_Flat.m_A = 9.0f;
+
+    TOMLBuilder builder;
+    Serializer<Packed>::ToToml( original, builder, k_Save() );
+    auto const dump = builder.ToString();
+    EXPECT_NE( dump.find( "m_PosX = 5.0" ), std::string::npos );
+    EXPECT_NE( dump.find( "m_PosY = -6.0" ), std::string::npos );
+    EXPECT_NE( dump.find( "m_A = 9.0" ), std::string::npos );
+    EXPECT_EQ( dump.find( "m_Flat" ), std::string::npos );
+
+    Packed const back = Serializer<Packed>::FromToml( builder, k_Load() );
+    EXPECT_FLOAT_EQ( back.m_Pos.x(), 5.0f );
+    EXPECT_FLOAT_EQ( back.m_Pos.y(), -6.0f );
+    EXPECT_EQ( back.m_Tint.r, 1 );
+    EXPECT_EQ( back.m_Tint.a, 4 );
+    EXPECT_FLOAT_EQ( back.m_Flat.m_A, 9.0f );
+    EXPECT_TRUE( back.m_Loaded );
+}
+
+TEST(ReflectSerializerTest, MissingColorAndFloat2KeepTheDefaults)
+{
+    using reflect_ser_test::Packed;
+    TOMLBuilder builder;
+    builder.Table( "Packed" ).Set( "m_PosX", 7.0f );
+
+    Packed const back = Serializer<Packed>::FromToml( builder, k_Load() );
+    EXPECT_FLOAT_EQ( back.m_Pos.x(), 7.0f );
+    EXPECT_FLOAT_EQ( back.m_Pos.y(), 2.0f );
+    EXPECT_EQ( back.m_Tint.g, 20 );
+}
+
+TEST(ReflectSerializerTest, TransformKeepsItsFileLayoutAndRequestsPropagation)
+{
+    using asge::game::components::Transform;
+    TOMLBuilder builder;
+    Serializer<Transform>::ToToml(
+        Transform{ .m_LocalCoordinates = { 1.0f, 2.0f }, .m_LocalScale = { 3.0f, 4.0f }, .m_LocalRotation = 0.5f },
+        builder, k_Save() );
+
+    auto const dump = builder.ToString();
+    for ( char const* key : { "m_X = 1.0", "m_Y = 2.0", "m_ScaleX = 3.0", "m_ScaleY = 4.0", "m_Rotation = 0.5" } )
+        EXPECT_NE( dump.find( key ), std::string::npos ) << key;
+
+    EXPECT_TRUE( Serializer<Transform>::FromToml( builder, k_Load() ).m_Dirty );
 }
 
 }

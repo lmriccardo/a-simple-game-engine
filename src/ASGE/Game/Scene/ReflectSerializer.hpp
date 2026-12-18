@@ -4,6 +4,8 @@
 #include <tuple>
 #include <utility>
 
+#include <ASGE/Core/Graphics/Color.hpp>
+#include <ASGE/Core/Math/LinearAlgebra/Vector2.hpp>
 #include <ASGE/Core/Meta/Reflection/Reflect.hpp>
 #include <ASGE/Core/Formats/TOML/TOML_TableView.hpp>
 
@@ -19,19 +21,31 @@ struct Key
 /** @brief Field attribute: reflected, but never saved. */
 struct Transient {};
 
+/** @brief Field attribute: a reflected class field whose own fields go in the parent table. */
+struct Inline {};
+
 namespace reflect_details
 {
 
 template<typename T>
 concept IntLeaf = std::is_integral_v<T> && !std::is_same_v<T, bool>;
 
+// A Float2 is stored as two floats, keys "<key>X" and "<key>Y"; a color as its packed RGBATo32A value.
 template<typename T>
-concept Leaf = IntLeaf<T> || std::is_floating_point_v<T> || std::is_same_v<T, bool> || std::is_same_v<T, str::String>;
+concept Leaf = IntLeaf<T> || std::is_floating_point_v<T> || std::is_same_v<T, bool>
+    || std::is_same_v<T, str::String> || std::is_same_v<T, math::Float2> || std::is_same_v<T, graphics::RGBA_Color>;
 
 template<typename T>
 void WriteLeaf( formats::toml::TOMLTableView& ioTable, str::String const& inKey, T const& inValue )
 {
     if constexpr ( IntLeaf<T> ) ioTable.Set<std::int64_t>( inKey, static_cast<std::int64_t>( inValue ) );
+    else if constexpr ( std::is_same_v<T, math::Float2> )
+    {
+        ioTable.Set( inKey + "X", inValue.x() );
+        ioTable.Set( inKey + "Y", inValue.y() );
+    }
+    else if constexpr ( std::is_same_v<T, graphics::RGBA_Color> )
+        ioTable.Set<std::int64_t>( inKey, static_cast<std::int64_t>( graphics::RGBATo32A( inValue ) ) );
     else ioTable.Set( inKey, inValue );
 }
 
@@ -44,6 +58,13 @@ void ReadLeaf( formats::toml::TOMLTableView const& inTable, str::String const& i
         if ( std::in_range<T>( read ) ) ioValue = static_cast<T>( read );
     }
     else if constexpr ( std::is_same_v<T, float> ) ioValue = inTable.Get( inKey, ioValue );
+    else if constexpr ( std::is_same_v<T, math::Float2> )
+        ioValue = math::Float2{ inTable.Get( inKey + "X", ioValue.x() ), inTable.Get( inKey + "Y", ioValue.y() ) };
+    else if constexpr ( std::is_same_v<T, graphics::RGBA_Color> )
+    {
+        auto const packed = inTable.Get( inKey, static_cast<std::int64_t>( graphics::RGBATo32A( ioValue ) ) );
+        ioValue = graphics::C32AToRGBA( static_cast<graphics::Color32A>( packed ) );
+    }
     else ioValue = inTable.Get<T>( inKey, ioValue );
 }
 
@@ -81,8 +102,12 @@ void WriteField( T const& inValue, formats::toml::TOMLTableView& ioTable )
 
     if constexpr ( reflection::HasReflectorFields<F> )
     {
-        auto child = ioTable.Table( KeyOf( info ) );
-        WriteFields( value, child );
+        if ( info.Has<Inline>() ) WriteFields( value, ioTable );
+        else
+        {
+            auto child = ioTable.Table( KeyOf( info ) );
+            WriteFields( value, child );
+        }
     }
     else
     {
@@ -102,7 +127,8 @@ void ReadField( T& ioValue, formats::toml::TOMLTableView const& inTable )
 
     if constexpr ( reflection::HasReflectorFields<F> )
     {
-        if ( auto child = inTable.GetTable( KeyOf( info ) ) ) ReadFields( value, child.Value() );
+        if ( info.Has<Inline>() ) ReadFields( value, inTable );
+        else if ( auto child = inTable.GetTable( KeyOf( info ) ) ) ReadFields( value, child.Value() );
     }
     else
     {

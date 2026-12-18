@@ -17,11 +17,14 @@ Nothing open. Own branch and PR.
 and `Animator`. None of the engine's components was reflected before this, so each
 conversion is an `ASGE_REFLECT` in its header plus deleting its serializer.
 
-The other 16 stay hand-written for now: `Transform` (renamed keys, `Float2`, sets
-`m_Dirty` after load), `Sprite` (packed colour, enum, optional sub-tables), `Collider`,
+Once `Float2` and colour leaves existed, `Transform`, `UIRect`, `Interactable`,
+`UIButton`, `UICheckbox` and `UISlider` converted too (`Interactable` was only
+overlooked in the first count): 14 in all.
+
+The other 10 stay hand-written for now: `Sprite` (enum, optional sub-tables), `Collider`,
 `Hierarchy` (entity references), `Path` (arrays), `Disable` (marker), and the UI
-components (arrays, enums, and the colour and `StateColors` values that need a leaf
-entry first).
+components with arrays, enums or per-state tables (`UILabel`, `UIPanel`,
+`UILayoutItem`, `UIProgressBar`, `UIStateAppearance`).
 
 ## Design
 The walk writes straight into the TOML table, with no intermediate value and no
@@ -39,8 +42,9 @@ Write(obj, table):
 ```
 
 - **Leaf types:** bool, every integer width (stored as int64, range-checked on read),
-  float, double and string. A value type such as `Float2` or a packed colour needs a
-  leaf entry; add one when the first component that uses it converts.
+  float, double and string. A `Float2` is two floats under `<key>X` and `<key>Y`, so
+  `Key{ "m_" }` on a position gives the existing `m_X` and `m_Y`. A colour is its packed
+  `RGBATo32A` integer.
 - **Reading** is the same walk over a default-constructed object, so a missing key keeps
   the field's default (this replaces today's `Get(key, default)` fallbacks). Floats
   accept int values (TOML `y = 528` reads as `528.0`).
@@ -48,9 +52,12 @@ Write(obj, table):
   every reflected `T`, and a full specialization still wins. `kTableName` is the
   unqualified type name.
 - The serializer layer defines its own attributes, `scene::Key{ "m_OffsetX" }` (file
-  key differs from the member name) and `scene::Transient{}` (not saved). Reflection
+  key differs from the member name), `scene::Transient{}` (not saved) and
+  `scene::Inline{}` (a nested class writes its fields into the parent table). Reflection
   stays generic, and `Hidden` is not about saving. Runtime-only fields are simply left
   out of `ASGE_REFLECT`.
+- A component with `void AfterLoad()` has it called after a read, for state derived from
+  what was loaded (`Transform` sets `m_Dirty`).
 - Not needed yet: a `TypeId` table of leaf functions, which only matters for a type not
   known at compile time (a module's component loaded by the editor), and a format
   `Archive`, which waits for the XML walk.
@@ -68,8 +75,8 @@ Write(obj, table):
 - [x] `scene::Key` and `scene::Transient` attributes (small)
 - [x] Fall back to the walk when no `Serializer<T>` exists (small)
 - [x] Convert the 8 plain-data components, deleting their serializers (medium)
-- [ ] Leaf entries for `Float2` and packed colours, then convert `Transform` and the
-      colour-only UI components (medium)
+- [x] Leaf entries for `Float2` and packed colours, `Inline` and `AfterLoad`, then
+      convert `Transform` and the colour-based UI components (medium)
 - [ ] The same walk for XML, once the container question below is answered (medium)
 
 ## Tests
