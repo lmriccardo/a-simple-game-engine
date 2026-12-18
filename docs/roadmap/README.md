@@ -1,24 +1,12 @@
 # Simple Game Engine Roadmap
 
-This roadmap organizes the game engine into modular systems, each split by
-**phase**: `phase-1/` holds every system's MVP-appropriate scope, `phase-2/` and
-`phase-3/` hold progressively more advanced/speculative follow-ons, where a system
-has one. Within each `phase-N/` folder, a system's file is named
-`<system-number>.<phase-number>-<name>.md` — e.g. `phase-2/03.2-entity-component-system.md`
-is ECS's Phase 2 doc. A system whose entire scope is one phase still gets a
-`phase-1/` file; there's no flat/unphased exception. Every phase file contains:
-- Goals (scoped to that phase)
-- Current state (grounded in actual code where it exists)
-- Design notes
-- Tasks
-- Deliverables
-- Explicitly out of scope (pointing at whichever phase picks it up)
+The roadmap has three parts: what is being worked on now, a status table of every
+system, and the plans for work that cuts across systems. Order and status live
+here; individual tasks are tracked outside this repo.
 
 ## Current focus
 
-The MVP tiers below are done. This section is what is being worked on now, in
-order; update it when the focus changes. Individual tasks are tracked outside
-this repo, so only the order and the plan documents are kept here.
+Update this section when the focus changes.
 
 **Now**
 - **Quest system**, on its way to a PR: events, actions and conditions from
@@ -43,8 +31,9 @@ this repo, so only the order and the plan documents are kept here.
 1. **Collision broad phase follow-ons**: a spatial grid benchmarked against the
    QuadTree, sizing the QuadTree from the camera, then a dynamic AABB tree. A
    scene gets slower silently as colliders grow, so this goes before features.
-   See [beyond-the-roadmap.md](beyond-the-roadmap.md) item 9.
-2. **Pathfinding** (navigation grid and A*) for NPC AI:
+   See [Physics Phase 2](phase-2/07.2-physics-system.md).
+2. **Pathfinding** (navigation grid and A*) for NPC AI, then **behaviour
+   trees**: steps 0 to 6 are the usable minimum. See
    [15.2-ai.md](phase-2/15.2-ai.md).
 3. **Sprite pivot and PathFollow velocity profiles**: polish for animation
    and movement.
@@ -52,103 +41,53 @@ this repo, so only the order and the plan documents are kept here.
    because it only pays once there is content worth profiling; see
    [optimization-backlog.md](optimization-backlog.md).
 
-## Recommended implementation order
+## Systems
 
-Reordered 2026-08-19, restructured into `phase-N/` folders with
-`<number>.<phase>-<name>` filenames 2026-08-22. The original list was a straight
-1-13 sequence inherited from a generic engine template; several entries (asset
-pipeline, UI) sat later than what they actually unblock, and 02.2 was scoped as a
-full 3D pipeline nothing in this engine needs. This version is tiered around one
-goal: reach a genuinely playable 2D MVP — entities, input, a scene, and something on
-screen that responds to a player — before spending time on systems that only pay
-off once that MVP exists. **Tier** (below) is priority/order — when to work on a
-system; **Phase** (in each system's filename/folder) is scope/maturity — how much
-of that system to build. The two are independent: a Tier-4/deferred system still
-has its own Phase 1 doc, it's just not scheduled.
+Each system is split by **phase**, which is how much of it to build:
+[`phase-1/`](phase-1/) is the MVP scope, [`phase-2/`](phase-2/) the follow-ons,
+and everything later is in [someday.md](someday.md). A system's file is named
+`<system-number>.<phase-number>-<name>.md`. Every file starts with its status and
+contains goals, current state, design notes, tasks, deliverables and what is out of
+scope.
 
-### Tier 0 — Foundation (done)
-1. **[Core Engine](phase-1/01.1-core-engine.md)** — ✅ complete
-2. **[Rendering Primitives](phase-1/02.1-rendering-primitives.md)** — ✅ complete
-   (shapes, textures, text)
+| # | System | Phase 1 | Phase 2 | Later |
+|---|---|---|---|---|
+| 1 | Core Engine | [Done](phase-1/01.1-core-engine.md) | | |
+| 2 | Rendering Primitives | [Done](phase-1/02.1-rendering-primitives.md) | | |
+| 3 | ECS | [Done](phase-1/03.1-entity-component-system.md) | [Not started](phase-2/03.2-entity-component-system.md): archetypes, parallel systems | |
+| 4 | Input | [Done](phase-1/04.1-input-system.md) | [Not started](phase-2/04.2-input-system.md): gamepad, remapping | [touch](someday.md#input-touch) |
+| 5 | Asset Pipeline | [Done](phase-1/05.1-asset-pipeline.md) | [Partly done](phase-2/05.2-asset-pipeline.md): cache in, async loading open | [live reload](someday.md#asset-pipeline-live-reload) |
+| 6 | Scene Management | [Done](phase-1/06.1-scene-management.md) | [Done](phase-2/06.2-scene-management.md): prefabs, additive loading | [world streaming](someday.md#scene-management-world-streaming) |
+| 7 | Physics | [Done](phase-1/07.1-physics-system.md) | [Not started](phase-2/07.2-physics-system.md): raycasts, CCD, character controller, broad-phase follow-ons | [soft body, vehicles](someday.md#physics-soft-body-and-vehicles) |
+| 8 | Audio | [Done](phase-1/08.1-audio-system.md) | [Not started](phase-2/08.2-audio-system.md): spatial audio, streaming | [DSP, reverb](someday.md#audio-dsp-effects-and-reverb-zones) |
+| 9 | UI Framework | [Done](phase-1/09.1-ui-framework.md) | [Partly done](phase-2/09.2-ui-framework.md): retained mode in, widget animation open | [Styling and editor: Done](phase-3/09.3-ui-framework.md) |
+| 10 | Rendering System (2D) | [Done](phase-1/10.1-rendering-system.md) | [Gated](phase-2/10.2-rendering-system.md): `SDL_GPU` behind a decision gate | |
+| 11 | Scripting & Events | | [Partly done](phase-2/11.2-scripting-and-events.md): event bus in, `Script` component open | [managed scripting](someday.md#scripting-managed-scripting-and-runtime-reload) |
+| 12 | Networking | | [Deferred](phase-2/12.2-networking.md): single-player MVP | [prediction](someday.md#networking-prediction-and-interpolation), [servers, rollback](someday.md#networking-dedicated-servers-and-rollback) |
+| 13 | Optimization | [Partly done](phase-1/13.1-optimization.md): CPU profiling in | [Not started](phase-2/13.2-optimization.md): GPU profiling, job system | [deep pass](someday.md#optimization-streaming-and-ecs-cache-layout) |
+| 14 | Documentation | [Done](phase-1/14.1-documentation.md) | [Not started](phase-2/14.2-documentation.md): tutorials | [full manual](someday.md#documentation-the-full-engine-manual) |
+| 15 | AI | | [In progress](phase-2/15.2-ai.md): path following in; pathfinding, behaviour trees open | |
 
-### Tier 1 — MVP-critical (do next, in this order)
-3. **[ECS](phase-1/03.1-entity-component-system.md)** (create/destroy entities,
-   attach components) — everything below needs somewhere to hang a `Transform`,
-   `Sprite`, `Collider`, etc. This was the biggest unblock in the whole roadmap.
-   - ✅ complete
-4. **[Input](phase-1/04.1-input-system.md)** — keyboard, mouse, and a queryable
-   polling API, all wired end-to-end with a runtime-verified example
-   (`examples/input_demo`). - ✅ complete
-5. **[Asset Pipeline](phase-1/05.1-asset-pipeline.md)** (file importing, asset
-   references) — moved ahead of Scene Management. `Image::Load`/`Font::Load` are
-   already two independent ad-hoc loaders; formalize a common asset-handle concept
-   before a third (audio) shows up and triplicates the pattern, and before
-   Scene/ECS need a way to reference assets by handle rather than a hardcoded path
-   per demo. - ✅ complete
-6. **[Scene Management](phase-1/06.1-scene-management.md)** (load/save scenes) —
-   now meaningfully assembles ECS entities + asset references into something
-   bigger than one hand-written `IGame` per example. - ✅ complete
+Optimization and Documentation are continuous: keep profiling cheap and doc
+comments current as you go, instead of one pass at the end.
 
-### Tier 2 — Makes it feel like a game
-7. **[Physics](phase-1/07.1-physics-system.md)** (AABB collision, gravity,
-   collision response) — first system that makes gameplay feel like gameplay;
-   depends on ECS's `Transform`/`Rigidbody`/`Collider` components. - ✅ complete
-8. **[Audio](phase-1/08.1-audio-system.md)** (play sounds, volume) — low coupling
-   to everything else, but wants the Asset Pipeline's loading pattern for WAV/OGG
-   first. — ✅ complete
-9. **[UI Framework](phase-1/09.1-ui-framework.md)** (immediate-mode UI, debug
-   overlays) — moved up from its original position. This is nearly free right now:
-   immediate-mode UI is just `DrawRect` + `DrawString`, both of which already
-   exist. A debug overlay (FPS, entity inspector) also pays for itself immediately
-   as a dev tool, not just an MVP feature. — ✅ complete
+## Streams
 
-### Tier 3 — Revisit once Tier 1-2 exist and something demands it
-10. **[Rendering System (2D)](phase-1/10.1-rendering-system.md)** — Phase 1
-    (camera, fixed-function compositing) once there's a scene to point a camera
-    at. [Phase 2](phase-2/10.2-rendering-system.md) (`SDL_GPU`, shaders,
-    materials) stays behind its own decision gate and may never trigger; see that
-    file.
-11. **[Scripting & Events](phase-2/11.2-scripting-and-events.md)** — not MVP (no
-    `phase-1` doc: an MVP-scoped game just calls functions directly). Phase 2
-    (event dispatcher) is worth doing once enough ECS systems exist that they
-    need decoupling from each other. The dispatch primitive
-    (`asge::signals::Signal`) already exists; this phase is building the
-    game-event bus on top of it. Managed scripting (Lua/C#/Python,
-    [Phase 3](phase-3/11.3-scripting-and-events.md)) is well past that.
-15. **[AI](phase-2/15.2-ai.md)** — path following already exists; behaviour trees
-    (a shared, data-driven decision tree each agent ticks), graph-search
-    pathfinding and perception are the follow-ons. Not MVP (no `phase-1` doc).
+Work that cuts across the systems above has its own plan:
 
-### Tier 4 — Explicitly deferred
-12. **[Networking](phase-2/12.2-networking.md)** — not MVP (no `phase-1` doc: the
-    MVP is explicitly single-player). Revisit only if multiplayer becomes an
-    actual goal, not speculatively.
-13. **[Optimization](phase-1/13.1-optimization.md)** — not a terminal step to
-    save for last and then do once. Basic CPU profiling is already done as part
-    of Core Engine (`TimingProfiler`/`ScopedTimer`); a dedicated deep pass (job
-    system, GPU profiling, cache optimization) only makes sense once there's
-    enough real content to profile, i.e. post-MVP.
-14. **[Documentation](phase-1/14.1-documentation.md)** — same shape as
-    Optimization: light and continuous (keep doc comments and this roadmap
-    current as you go) rather than a single pass bolted on at the very end.
+| Stream | State | Plan |
+|---|---|---|
+| Quest system | In progress | [quest-system-plan.md](quest-system-plan.md) |
+| Reflection and game modules | Attributes done; codec and serialization next | [reflection-plan.md](reflection-plan.md) |
+| Level editor | In progress | [level_editor_roadmap/roadmap.md](../level_editor_roadmap/roadmap.md) |
 
-## Folder layout
+Backlogs that belong to no single system:
+- [beyond-the-roadmap.md](beyond-the-roadmap.md): gaps found after the MVP, such as
+  save-game persistence and timers.
+- [optimization-backlog.md](optimization-backlog.md): known performance costs, none
+  measured yet.
+- [someday.md](someday.md): later phases nothing needs yet.
 
-```
-docs/roadmap/
-  00-overview.md, README.md                    - meta docs, no phase
-  phase-1/01.1-core-engine.md                   - done
-  phase-1/02.1-rendering-primitives.md          - done
-  phase-1/03.1-entity-component-system.md       - done
-  phase-2/03.2-entity-component-system.md       - archetypes, parallel systems
-  phase-1/04.1-input-system.md                  - done
-  phase-2/04.2-input-system.md                  - gamepad, remapping
-  phase-3/04.3-input-system.md                  - touch
-  phase-1/10.1-rendering-system.md              - camera, fixed-function effects
-  phase-2/10.2-rendering-system.md              - SDL_GPU decision gate onward
-  phase-2/15.2-ai.md                            - behaviour trees, pathfinding
-  quest-system-plan.md, reflection-plan.md      - post-MVP plans, in progress
-  beyond-the-roadmap.md, optimization-backlog.md - gaps found after the MVP
-  ../level_editor_roadmap/                      - the editor's own roadmap
-  ... one phase-N/<system-number>.<N>-<name>.md per system per phase it has
-```
+The vision and target platforms are in [00-overview.md](00-overview.md). The earlier
+tier order (Tier 0 to 4) is in git history; its reasoning survives in the priority
+line of each system file that is not done.

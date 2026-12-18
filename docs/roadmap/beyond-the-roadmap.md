@@ -44,7 +44,7 @@ now tracks it alongside layer-based draw ordering.
 Checked all three [Physics](phase-1/07.1-physics-system.md) phase docs — CCD,
 raycasts, a character controller
 ([Phase 2](phase-2/07.2-physics-system.md)), soft body and vehicle physics
-([Phase 3](phase-3/07.3-physics-system.md)) are all named explicitly, but
+([Phase 3](someday.md#physics-soft-body-and-vehicles)) are all named explicitly, but
 nothing covers a non-blocking "sensor" `Collider` (pickups, damage zones,
 level-exit triggers) or layer/mask-based filtering (e.g. "player bullets
 ignore the player"). `Collider`+`Rigidbody` exist now; a sensor/trigger
