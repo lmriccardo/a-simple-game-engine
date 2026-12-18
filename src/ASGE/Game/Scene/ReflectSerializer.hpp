@@ -199,7 +199,7 @@ template<typename T, std::size_t I>
 void WriteField( T const& inValue, formats::toml::TOMLTableView& ioTable )
 {
     auto const& info = reflection::FieldInfoOf<T>()[I];
-    if ( info.Has<Transient>() ) return;
+    if ( info.template Has<Transient>() ) return;
 
     auto const& value = inValue.*MemberAt<T, I>();
     using F = std::remove_cvref_t<decltype( value )>;
@@ -216,7 +216,7 @@ void WriteField( T const& inValue, formats::toml::TOMLTableView& ioTable )
     }
     else if constexpr ( reflection::HasReflectorFields<F> )
     {
-        if ( info.Has<Inline>() ) WriteFields( value, ioTable );
+        if ( info.template Has<Inline>() ) WriteFields( value, ioTable );
         else
         {
             auto child = ioTable.Table( KeyOf( info ) );
@@ -227,7 +227,7 @@ void WriteField( T const& inValue, formats::toml::TOMLTableView& ioTable )
     else
     {
         static_assert( Leaf<F>, "field type has no reflection serialization: use a hand-written Serializer" );
-        WriteLeaf( ioTable, KeyOf( info ), value, info.Has<AsNumber>() );
+        WriteLeaf( ioTable, KeyOf( info ), value, info.template Has<AsNumber>() );
     }
 }
 
@@ -235,7 +235,7 @@ template<typename T, std::size_t I>
 void ReadField( T& ioValue, formats::toml::TOMLTableView const& inTable )
 {
     auto const& info = reflection::FieldInfoOf<T>()[I];
-    if ( info.Has<Transient>() ) return;
+    if ( info.template Has<Transient>() ) return;
 
     auto& value = ioValue.*MemberAt<T, I>();
     using F = std::remove_cvref_t<decltype( value )>;
@@ -252,14 +252,14 @@ void ReadField( T& ioValue, formats::toml::TOMLTableView const& inTable )
     }
     else if constexpr ( reflection::HasReflectorFields<F> )
     {
-        if ( info.Has<Inline>() ) ReadFields( value, inTable );
+        if ( info.template Has<Inline>() ) ReadFields( value, inTable );
         else if ( auto child = inTable.GetTable( KeyOf( info ) ) ) ReadFields( value, child.Value() );
     }
     else if constexpr ( Sequence<F> ) ReadSequence( inTable, KeyOf( info ), value );
     else
     {
         static_assert( Leaf<F>, "field type has no reflection serialization: use a hand-written Serializer" );
-        ReadLeaf( inTable, KeyOf( info ), value, info.Has<AsNumber>() );
+        ReadLeaf( inTable, KeyOf( info ), value, info.template Has<AsNumber>() );
     }
 }
 
