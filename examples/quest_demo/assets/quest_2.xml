@@ -1,0 +1,38 @@
+<Quest id="the_hunters_trust" title="The Hunter's Trust">
+
+  <Prerequisites>
+    <QuestCompleted quest="wolves_of_the_forest"/>
+  </Prerequisites>
+
+  <Excludes quest="the_poachers_deal"/>
+
+  <FailIf>
+    <Event type="NpcDied" target="hunter"/>
+  </FailIf>
+
+  <Stage id="track" next="decide" initial="true">
+    <Description>Find the den of the wolf pack.</Description>
+    <Objective id="find_pup" type="AreaEntered" target="wolf_den"/>
+  </Stage>
+
+  <Stage id="decide" next="complete">
+    <Description>Tell the hunter what you found.</Description>
+    <Objective id="talk_verdict" type="DialogueFinished" target="hunter_verdict"/>
+    <Transition goto="mercy_end">
+      <Flag name="spared_pup"/>
+      <Condition name="MinLevel" value="3"/>
+    </Transition>
+  </Stage>
+
+  <Stage id="mercy_end" final="true">
+    <Description>The hunter respects your mercy.</Description>
+    <OnEnter>
+      <SetFlag name="hunter_trusts_you" value="true"/>
+    </OnEnter>
+  </Stage>
+
+  <Stage id="complete" final="true">
+    <Description>The hunter thanks you.</Description>
+  </Stage>
+
+</Quest>

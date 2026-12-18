@@ -4,21 +4,9 @@ namespace asge::events
 {
 
 template <typename T>
-inline IndexType EventBus::TypeIndex() noexcept
-{
-    static IndexType const typeIndex = NextIndex()++;
-    return typeIndex;
-}
-
-inline IndexType& EventBus::NextIndex() noexcept
-{
-    static IndexType n = 0; return n;
-}
-
-template <typename T>
 inline EventBus::Holder<T> *EventBus::FindHolder() noexcept
 {
-    auto it = m_Holders.find( TypeIndex<T>() );
+    auto it = m_Holders.find( rtti::TypeIndexOf<T>() );
     if ( it == m_Holders.end() ) return nullptr;
     return static_cast<Holder<T>*>( it->second.get() ); 
 }
@@ -26,7 +14,7 @@ inline EventBus::Holder<T> *EventBus::FindHolder() noexcept
 template <typename T>
 inline EventBus::Holder<T>& EventBus::GetOrCreateHolder() noexcept
 {
-    auto& slot = m_Holders[TypeIndex<T>()];
+    auto& slot = m_Holders[rtti::TypeIndexOf<T>()];
     if ( !slot ) slot = std::make_unique<Holder<T>>();
     return *static_cast<Holder<T>*>(slot.get());
 }

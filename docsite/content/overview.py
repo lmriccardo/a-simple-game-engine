@@ -1,5 +1,7 @@
 """Overview (home) page."""
 import html
+import sys
+from pathlib import Path
 
 from _shared import GITHUB_URL, SITE, Page, code_card, register, render_page
 from content.examples_data import EXAMPLES
@@ -16,26 +18,19 @@ FEATURES = [
     ("Tooling", "A debug logger, timing/profiling utilities (<code>ScopedTimer</code>), a virtual filesystem, and a growing set of runnable examples."),
 ]
 
-ROADMAP = [
-    ("Core Engine", "done", "phase-1/01.1-core-engine.md"),
-    ("Rendering Primitives", "done", "phase-1/02.1-rendering-primitives.md"),
-    ("Entity-Component-System", "done", "phase-1/03.1-entity-component-system.md"),
-    ("Input System", "done", "phase-1/04.1-input-system.md"),
-    ("Asset Pipeline", "done", "phase-1/05.1-asset-pipeline.md"),
-    ("Scene Management", "done", "phase-1/06.1-scene-management.md"),
-    ("Physics", "done", "phase-1/07.1-physics-system.md"),
-    ("Audio", "done", "phase-1/08.1-audio-system.md"),
-    ("UI Framework", "done", "phase-1/09.1-ui-framework.md"),
-    ("Rendering System (2D camera, compositing)", "done", "phase-1/10.1-rendering-system.md"),
-    ("UI Styling and States", "done", "phase-3/09.3-ui-framework.md"),
-    ("Optimization", "progress", "phase-1/13.1-optimization.md"),
-    ("Documentation", "progress", "phase-1/14.1-documentation.md"),
-    ("GPU Rendering (SDL_GPU, shaders)", "todo", "phase-2/10.2-rendering-system.md"),
-    ("Broad Phase (spatial grid, dynamic AABB tree)", "todo", "phase-2/07.2-physics-system.md"),
-    ("AI (behaviour trees, pathfinding)", "todo", "phase-2/15.2-ai.md"),
-    ("Scripting & Events", "todo", "phase-2/11.2-scripting-and-events.md"),
-    ("Networking", "todo", "phase-2/12.2-networking.md"),
-]
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+import roadmap  # noqa: E402  (scripts/roadmap.py: the folders are the status)
+
+
+def _roadmap():
+    out = []
+    for folder, status in (("done", "done"), ("now", "progress"), ("next", "todo")):
+        for p in roadmap.docs(folder):
+            out.append((roadmap.meta(p)[0], status, f"{folder}/{p.name}"))
+    return out
+
+
+ROADMAP = _roadmap()
 
 BADGE_LABEL = {"done": "Done", "progress": "In progress", "todo": "Planned"}
 
@@ -56,7 +51,7 @@ def build_index():
             link = f"{GITHUB_URL}/blob/main/docs/roadmap/{doc_path}"
             roadmap_html += (
                 f'<div class="roadmap-item"><span class="name">{html.escape(name)}</span>'
-                f'{badge}<a href="{link}" target="_blank" rel="noopener" class="tag" style="margin-left:8px;">Read the phase doc</a></div>'
+                f'{badge}<a href="{link}" target="_blank" rel="noopener" class="tag" style="margin-left:8px;">Read the doc</a></div>'
             )
         roadmap_html += "</div>"
 
@@ -123,7 +118,7 @@ def build_index():
     <div class="section-head">
       <h2>Roadmap</h2>
       <p>What is built, what is underway and what is planned. Each system has its own
-      <a href="{GITHUB_URL}/blob/main/docs/roadmap/README.md" target="_blank" rel="noopener">phase docs</a>.</p>
+      <a href="{GITHUB_URL}/blob/main/docs/roadmap/README.md" target="_blank" rel="noopener">roadmap docs</a>.</p>
     </div>
     {roadmap_html}
   </div>

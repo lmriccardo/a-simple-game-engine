@@ -209,6 +209,70 @@ struct OpenElements
     bool        m_RootDone { false }; // Root element already closed
 };
 
+/**
+ * @brief Reads `text</name>` following the opening tag on the same line.
+ *
+ * Returns true if the line closes the element itself (its text, possibly
+ * empty, is stored on inNode), false if nothing follows the opening tag.
+ * Fails with XmlBadFormat for a missing or mismatched closing tag, or
+ * text containing `<` or `>`.
+ */
+asge::Result<bool> InlineText( asge::formats::xml::XMLNode& inNode,
+                               asge::str::StringView inLine,
+                               std::uint32_t inLineNo ) noexcept
+{
+    auto const badFormat = [inLineNo]( asge::str::String inWhat ) {
+        return asge::Result<bool>::Err(
+            make_error_code( asge::errors::ConfError::XmlBadFormat ),
+            inWhat + " at line " + std::to_string( inLineNo )
+        );
+    };
+
+    if ( inLine.ends_with( "/>" ) ) return asge::Result<bool>::Ok( false );
+
+    auto rest = inLine.substr( inLine.find( '>' ) + 1 );
+    if ( rest.empty() ) return asge::Result<bool>::Ok( false );
+
+    auto const closePos = rest.find( "</" );
+    if ( closePos == asge::str::StringView::npos ) return badFormat( "missing closing tag" );
+    if ( asge::str::Trim( rest.substr( closePos ) ) != "</" + inNode.Name() + ">" )
+    {
+        return badFormat( "non matching closing tag for " + inNode.Name() );
+    }
+
+    auto const text = asge::str::Trim( rest.substr( 0, closePos ) );
+    if ( text.find_first_of( "<>" ) != asge::str::StringView::npos ) return badFormat( "'<' or '>' in text" );
+
+    inNode.SetText( text );
+    return asge::Result<bool>::Ok( true );
+}
+
+/**
+ * @brief Appends a line of text to the innermost open element.
+ *
+ * Joined to any existing text with a single space. Fails with
+ * XmlBadFormat outside any element or for text containing `<` or `>`.
+ */
+asge::BoolResult AppendText( OpenElements& ioOpen,
+                             asge::str::StringView inLine,
+                             std::uint32_t inLineNo ) noexcept
+{
+    if ( ioOpen.m_Depth == 0 || inLine.find_first_of( "<>" ) != asge::str::StringView::npos )
+    {
+        return asge::BoolResult::Err(
+            make_error_code( asge::errors::ConfError::XmlBadFormat ),
+            "unexpected text at line " + std::to_string( inLineNo )
+        );
+    }
+
+    if ( inLine.empty() ) return asge::BoolResult::Ok();
+
+    auto& node = *ioOpen.m_Nodes[ioOpen.m_Depth - 1];
+    auto const line = asge::str::String( inLine );
+    node.SetText( node.Text().empty() ? line : node.Text() + " " + line );
+    return asge::BoolResult::Ok();
+}
+
 asge::BoolResult OpenElement( OpenElements& ioOpen,
                               asge::formats::xml::XMLNode& outRoot,
                               asge::str::StringView inLine,
@@ -231,6 +295,15 @@ asge::BoolResult OpenElement( OpenElements& ioOpen,
     if ( auto result = ParseXMLNode( *node, inLine, inLineNo, autoClosing ); !result )
     {
         return result;
+    }
+
+    if ( auto inlineText = InlineText( *node, inLine, inLineNo ); !inlineText )
+    {
+        return asge::BoolResult::Err( inlineText.Error() );
+    }
+    else if ( inlineText.Value() )
+    {
+        autoClosing = true;
     }
 
     if ( autoClosing )
@@ -315,13 +388,11 @@ asge::BoolResult ParseXMLElement(
             line = asge::str::Trim( line.substr( 0, cPos ) );
         }
 
-        asge::BoolResult result = asge::BoolResult::Err(
-            make_error_code( asge::errors::ConfError::XmlBadFormat ),
-            "Line " + std::to_string( currLine )
-        );
+        asge::BoolResult result = asge::BoolResult::Ok();
 
         if ( line.starts_with( "</" ) )     result = CloseElement( open, line, currLine );
         else if ( line.starts_with( "<" ) ) result = OpenElement( open, outNode, line, currLine );
+        else                                result = AppendText( open, line, currLine );
 
         if ( !result ) return result;
         xmlContent = true;
@@ -468,6 +539,16 @@ asge::str::String const &asge::formats::xml::XMLNode::Name() const noexcept
     return m_Name;
 }
 
+asge::str::String const &asge::formats::xml::XMLNode::Text() const noexcept
+{
+    return m_Text;
+}
+
+void asge::formats::xml::XMLNode::SetText(str::StringView inText)
+{
+    m_Text = inText;
+}
+
 asge::Result<asge::formats::xml::XMLNode::node_reference>
 asge::formats::xml::XMLNode::Child(std::size_t inChildIdx) const noexcept
 {
@@ -556,13 +637,16 @@ asge::BoolResult asge::formats::xml::XMLNode::Serialize(
         outText += " " + attr->m_Name + "=\"" + str::String( value ) + "\"";
     }
 
+    if ( m_Text.find_first_of( "<>\r\n" ) != str::String::npos ) return badFormat( "unsupported text" );
+
     if ( m_Children.empty() )
     {
-        outText += "/>\n";
+        outText += m_Text.empty() ? str::String( "/>\n" ) : ">" + m_Text + "</" + m_Name + ">\n";
         return BoolResult::Ok();
     }
 
     outText += ">\n";
+    if ( !m_Text.empty() ) outText += indent + "  " + m_Text + "\n";
     for ( auto const& child : m_Children )
     {
         if ( auto result = child.Serialize( outText, inDepth + 1 ); !result ) return result;

@@ -21,26 +21,14 @@ developed with a focus on:
 The engine targets Windows, Linux and macOS, and currently renders through
 SDL3, with OpenGL/Vulkan/DirectX backends being considered for the future.
 
-## Current status
+## In progress
 
-ASGE is under active development, worked through a
-[roadmap](docs/roadmap/README.md) split into phases. As of now:
+<!-- roadmap:status -->
+- 🚧 Quest Management System
+- 🚧 Reflection and game modules
+<!-- /roadmap:status -->
 
-- ✅ Core engine (application loop, logging, timing, math, memory, concurrency, filesystem)
-- ✅ Rendering primitives (shapes, textures, text)
-- ✅ Entity-Component-System (ECS)
-- ✅ Input system (keyboard, mouse)
-- ✅ Asset pipeline (virtual file system, asset handles)
-- ✅ Scene management
-- ✅ Physics
-- ✅ Audio
-- ✅ UI (buttons, labels, checkboxes, sliders, progress bars, panels with layouts)
-- ✅ Rendering system (2D camera, layer ordering, sprite animation, tint, glow, fade)
-- ✅ UI styling (sprite-driven widgets with nine-slice, per-state looks for buttons
-  and checkboxes, authored in the editor)
-- 📋 Planned: a collision broad phase (spatial grid, dynamic AABB tree), AI
-  (behaviour trees, pathfinding) and a GPU rendering backend — see
-  [docs/roadmap](docs/roadmap/README.md) for the full plan.
+What comes next and what is done is in the [roadmap](docs/roadmap/README.md).
 
 Separately, an in-development [level editor](docs/level_editor_roadmap/roadmap.md)
 (`asge-editor`, Dear ImGui-based) is being built on top of the engine —
@@ -53,7 +41,7 @@ src/ASGE/       Engine source (Application, Core, Events, Game, Input, Video)
 examples/       Small standalone programs demonstrating each subsystem
 editor/         In-development Dear ImGui level editor (asge-editor)
 tests/          GoogleTest unit test suite
-docs/roadmap/   Design docs and the phased implementation roadmap
+docs/roadmap/   Design docs and the roadmap (now / next / later / done)
 scripts/        Dependency-fetching scripts (SDL3, stb, Dear ImGui) for each platform
 third-party/    Vendored dependencies (fetched by the scripts above)
 cmake/          CMake package config used when ASGE is installed

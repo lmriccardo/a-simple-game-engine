@@ -35,6 +35,7 @@ enum class EditorAction
     CreateEntity, NewChild, CreateUIElement, CreatePath, CreateGroup,
     DeleteEntity, DuplicateEntity, DetachEntity, SaveAsPrefab, CollapseAll, Deselect,
     ResetView, ZoomIn, ZoomOut, FrameSelected, ToggleBuildOutput, ToggleBottomPanel,
+    NewQuestSet, OpenQuestSet, OpenQuestEditor,
     Count
 };
 
@@ -93,6 +94,9 @@ struct EditorPrefs
         KeyBinding{ SDLK_F, SDL_KMOD_NONE },                   // FrameSelected
         KeyBinding{ SDLK_B, SDL_KMOD_CTRL | SDL_KMOD_SHIFT },  // ToggleBuildOutput
         KeyBinding{ SDLK_J, SDL_KMOD_CTRL },                   // ToggleBottomPanel
+        KeyBinding{ SDLK_Q, SDL_KMOD_CTRL | SDL_KMOD_SHIFT },  // NewQuestSet
+        KeyBinding{ SDLK_Q, SDL_KMOD_CTRL | SDL_KMOD_ALT },    // OpenQuestSet
+        KeyBinding{ SDLK_Q, SDL_KMOD_CTRL },                   // OpenQuestEditor
     };
 
     std::vector<std::filesystem::path> m_RecentProjects; // most recent first

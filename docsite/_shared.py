@@ -23,6 +23,7 @@ class Page:
     section: str  # overview | engine | examples | editor | releases | api
     group: str
     summary: str
+    sub: str = ""  # optional submenu inside the group
 
     @property
     def depth(self) -> int:
@@ -75,12 +76,21 @@ def render_sidebar(page: Page) -> str:
             groups.setdefault(p.group, []).append(p)
     out = []
     known = lambda g: GROUP_ORDER.index(g) if g in GROUP_ORDER else len(GROUP_ORDER)  # noqa: E731
+    def link(p: Page) -> str:
+        cur = ' aria-current="page"' if p.path == page.path else ""
+        return f'<li><a href="{rel(page.depth, p.path)}"{cur}>{html.escape(p.title)}</a></li>'
+
     for name, pages in sorted(groups.items(), key=lambda kv: known(kv[0])):
-        items = []
+        body = f'<ul>{"".join(link(p) for p in pages if not p.sub)}</ul>'
+        subs: dict[str, list[Page]] = {}
         for p in pages:
-            cur = ' aria-current="page"' if p.path == page.path else ""
-            items.append(f'<li><a href="{rel(page.depth, p.path)}"{cur}>{html.escape(p.title)}</a></li>')
-        out.append(f'<div class="side-group"><h4>{html.escape(name)}</h4><ul>{"".join(items)}</ul></div>')
+            if p.sub:
+                subs.setdefault(p.sub, []).append(p)
+        for sub, members in subs.items():
+            opened = " open" if any(p.path == page.path for p in members) else ""
+            body += (f'<details class="side-sub"{opened}><summary>{html.escape(sub)}</summary>'
+                     f'<ul>{"".join(link(p) for p in members)}</ul></details>')
+        out.append(f'<div class="side-group"><h4>{html.escape(name)}</h4>{body}</div>')
     return "\n".join(out)
 
 

@@ -62,6 +62,7 @@ asge::BoolResult SaveProject(
     {
         if ( scene.m_IsMain ) builder.Set( "MainScene", PortablePath( scene.m_Path, projectDir ) );
     }
+    if ( !inProject.m_QuestSet.empty() ) builder.Set( "QuestSet", inProject.m_QuestSet );
 
     for ( auto const& screen : inProject.m_Scenes )
     {
@@ -155,6 +156,7 @@ asge::BoolResult LoadProject(
 
     outProject = Project{};
     outProject.m_FilePath = inPath;
+    outProject.m_QuestSet = projectData.m_QuestSet;
     for ( auto const& path : projectData.m_Scenes )
     {
         auto const listed = []( auto const& inList, auto const& inPath )

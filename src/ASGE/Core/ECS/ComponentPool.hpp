@@ -7,7 +7,7 @@
 #include <system_error>
 #include <utility>
 #include <ASGE/Core/Errors.hpp>
-#include <ASGE/Core/TypeInfo.hpp>
+#include <ASGE/Core/Meta/RTTI/RTTI.hpp>
 #include <span>
 #include "Entity.hpp"
 #include "Constant.hpp"
@@ -232,7 +232,7 @@ public:
         if ( !Contains( inEntity ) )
         {
             auto const ec = make_error_code( errors::EcsError::EntityNotAttachedToComponent);
-            return Result<const_component_ref>::Err( ec, "name " + rtti::GetDemangledName<T>());
+            return Result<const_component_ref>::Err( ec, "name " + str::String( rtti::TypeName<T>() ));
         }
 
         return Result<const_component_ref>::Ok( const_component_ref( m_DenseComponent[m_Sparse[inEntity.m_Index]] ) );
@@ -266,7 +266,7 @@ public:
         if ( !Contains( inEntity ) )
         {
             auto const ec = make_error_code( errors::EcsError::EntityNotAttachedToComponent);
-            return BoolResult::Err( ec, "name " + rtti::GetDemangledName<T>());
+            return BoolResult::Err( ec, "name " + str::String( rtti::TypeName<T>() ));
         }
 
         auto densePosition = m_Sparse[inEntity.m_Index];

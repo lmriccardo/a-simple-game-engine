@@ -63,6 +63,12 @@ add_library(ASGE STATIC
     # String utilities
     Core/Strings.cpp
 
+    # Reflection
+    Core/Meta/Reflection/FieldInfo.cpp
+    Core/Meta/Reflection/ModuleLoader.cpp
+    Core/Meta/Reflection/TypeInfo.cpp
+    Core/Meta/Reflection/TypeRegistry.cpp
+
     # Filesystem utilities
     Core/Filesystem/FileIO.cpp
     Core/Filesystem/FileMetadata.cpp
@@ -112,6 +118,13 @@ add_library(ASGE STATIC
     Game/Systems/TransformPropagationSystem.cpp
     Game/Systems/UISystem.cpp
     Game/Systems/AnimatorSystem.cpp
+
+    # Quests
+    Game/Design/Quests/QuestData.cpp
+    Game/Design/Quests/QuestEventRegistry.cpp
+    Game/Design/Quests/QuestFilterTypes.cpp
+    Game/Design/Quests/QuestLoader.cpp
+    Game/Design/Quests/QuestManager.cpp
 
     # Asset Manager
     Game/Assets/AssetManager.cpp

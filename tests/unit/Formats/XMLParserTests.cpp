@@ -494,11 +494,134 @@ TEST_F(XMLParserTest, Parse_MissingClosingBracketReturnsBadFormat)
     EXPECT_EQ(result.Code(), make_error_code(ConfError::XmlBadFormat));
 }
 
-TEST_F(XMLParserTest, Parse_NonTagLineReturnsBadFormat)
+TEST_F(XMLParserTest, Parse_TextOutsideRootReturnsBadFormat)
 {
-    auto result = ParseText("<a>\nsome text\n</a>\n");
+    auto result = ParseText("some text\n<a/>\n");
     ASSERT_FALSE(result.IsOk());
     EXPECT_EQ(result.Code(), make_error_code(ConfError::XmlBadFormat));
+}
+
+// ─── Text content ─────────────────────────────────────────────────────────────
+
+TEST_F(XMLParserTest, Text_InlineTextIsRead)
+{
+    auto result = ParseText(
+        "<Stage id=\"report\">\n"
+        "  <Description>Bring the pelts back to the hunter.</Description>\n"
+        "</Stage>\n");
+    ASSERT_TRUE(result.IsOk());
+
+    auto child = result.Value().Child(0);
+    ASSERT_TRUE(child.IsOk());
+    EXPECT_EQ(child.Value().get().Name(), "Description");
+    EXPECT_EQ(child.Value().get().Text(), "Bring the pelts back to the hunter.");
+}
+
+TEST_F(XMLParserTest, Text_InlineTextKeepsAttributesAndIsTrimmed)
+{
+    auto result = ParseText("<a x=\"1\">   hello   </a>\n");
+    ASSERT_TRUE(result.IsOk());
+    EXPECT_EQ(result.Value().Text(), "hello");
+    ASSERT_NE(result.Value().Find("x"), nullptr);
+}
+
+TEST_F(XMLParserTest, Text_EmptyInlineElementHasNoText)
+{
+    auto result = ParseText("<a></a>\n");
+    ASSERT_TRUE(result.IsOk());
+    EXPECT_TRUE(result.Value().Text().empty());
+}
+
+TEST_F(XMLParserTest, Text_InlineElementDoesNotStayOpen)
+{
+    auto result = ParseText(
+        "<root>\n"
+        "  <a>one</a>\n"
+        "  <b>two</b>\n"
+        "</root>\n");
+    ASSERT_TRUE(result.IsOk());
+    ASSERT_TRUE(result.Value().Child(1).IsOk());
+    EXPECT_EQ(result.Value().Child(1).Value().get().Text(), "two");
+    EXPECT_FALSE(result.Value().Child(2).IsOk());
+}
+
+TEST_F(XMLParserTest, Text_MultiLineTextIsJoinedWithSpaces)
+{
+    auto result = ParseText(
+        "<a>\n"
+        "  first line\n"
+        "\n"
+        "  second line\n"
+        "</a>\n");
+    ASSERT_TRUE(result.IsOk());
+    EXPECT_EQ(result.Value().Text(), "first line second line");
+}
+
+TEST_F(XMLParserTest, Text_MixedWithChildrenIsCollected)
+{
+    auto result = ParseText(
+        "<a>\n"
+        "  before\n"
+        "  <b/>\n"
+        "  after\n"
+        "</a>\n");
+    ASSERT_TRUE(result.IsOk());
+    EXPECT_EQ(result.Value().Text(), "before after");
+    EXPECT_TRUE(result.Value().Child(0).IsOk());
+}
+
+TEST_F(XMLParserTest, Text_InlineMismatchedClosingTagReturnsBadFormat)
+{
+    auto result = ParseText("<a>text</b>\n");
+    ASSERT_FALSE(result.IsOk());
+    EXPECT_EQ(result.Code(), make_error_code(ConfError::XmlBadFormat));
+}
+
+TEST_F(XMLParserTest, Text_InlineMissingClosingTagReturnsBadFormat)
+{
+    auto result = ParseText("<a>text\n</a>\n");
+    ASSERT_FALSE(result.IsOk());
+    EXPECT_EQ(result.Code(), make_error_code(ConfError::XmlBadFormat));
+}
+
+TEST_F(XMLParserTest, Text_AngleBracketInTextReturnsBadFormat)
+{
+    auto result = ParseText("<a>\n  x > y\n</a>\n");
+    ASSERT_FALSE(result.IsOk());
+    EXPECT_EQ(result.Code(), make_error_code(ConfError::XmlBadFormat));
+}
+
+TEST_F(XMLParserTest, Text_ToStringWritesInlineTextAndParsesBack)
+{
+    XMLNode root("Stage");
+    ASSERT_TRUE(root.AddAttribute("id", "report").IsOk());
+    root.SetText("intro");
+
+    XMLNode& desc = root.AddChild();
+    desc.SetName("Description");
+    desc.SetText("Bring the pelts back.");
+
+    auto text = root.ToString();
+    ASSERT_TRUE(text.IsOk());
+    EXPECT_NE(text.Value().find("<Description>Bring the pelts back.</Description>"), std::string::npos);
+
+    auto reparsed = ParseText(text.Value());
+    ASSERT_TRUE(reparsed.IsOk());
+    EXPECT_EQ(reparsed.Value().Text(), "intro");
+    ASSERT_TRUE(reparsed.Value().Child(0).IsOk());
+    EXPECT_EQ(reparsed.Value().Child(0).Value().get().Text(), "Bring the pelts back.");
+}
+
+TEST_F(XMLParserTest, Text_ToStringUnsupportedTextReturnsBadFormat)
+{
+    for (auto const* bad : { "a<b", "a>b", "line\nbreak" })
+    {
+        XMLNode node("a");
+        node.SetText(bad);
+        auto result = node.ToString();
+        ASSERT_FALSE(result.IsOk()) << bad;
+        EXPECT_EQ(result.Code(), make_error_code(ConfError::XmlBadFormat));
+    }
 }
 
 } // namespace

@@ -6,6 +6,9 @@ on:
       - main
     paths:
       - "docsite/**"
+      - "docs/roadmap/**"
+      - "scripts/roadmap.py"
+      - "examples/**"
       - "src/ASGE/**"
       - "CMakeLists.txt"
       - "CMakePresets.json"
@@ -74,6 +77,15 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      # The pages are generated from docsite/content, never committed: one
+      # edit would otherwise rewrite every page that embeds the sidebar.
+      - name: Generate the pages
+        run: python3 docsite/generate_site.py
 
       - name: Assemble site
         run: |

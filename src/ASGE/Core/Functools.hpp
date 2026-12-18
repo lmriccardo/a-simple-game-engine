@@ -10,121 +10,6 @@
 namespace asge::functools
 {
 
-namespace _internal
-{
-
-// Trait to extract various type of informations based on the callable
-template<typename T>
-struct function_trait;
-
-// ─── Free function ───────────────────────────────────────────
-template<typename RetType, typename... Args>
-struct function_trait<RetType (*)(Args...)> 
-{
-    using return_type = RetType;
-    using class_type  = void;
-    using args_type   = std::tuple<Args...>;
-};
-
-// ─── Member function (all cv/ref qualifiers) ─────────────────
-#define MEMBER_FUNCTION_TRAIT(CV, REF)                              \
-template<typename RetType, typename ClassType, typename... Args>    \
-struct function_trait<RetType(ClassType::*)(Args...) CV REF> {      \
-    using return_type = RetType;                                    \
-    using class_type  = ClassType;                                  \
-    using args_type   = std::tuple<Args...>;                        \
-};
-
-MEMBER_FUNCTION_TRAIT(,)
-MEMBER_FUNCTION_TRAIT(const,)
-MEMBER_FUNCTION_TRAIT(volatile,)
-MEMBER_FUNCTION_TRAIT(const volatile,)
-MEMBER_FUNCTION_TRAIT(, &)
-MEMBER_FUNCTION_TRAIT(const, &)
-MEMBER_FUNCTION_TRAIT(, &&)
-MEMBER_FUNCTION_TRAIT(const, &&)
-MEMBER_FUNCTION_TRAIT(, noexcept)
-MEMBER_FUNCTION_TRAIT(const, noexcept)
-
-#undef MEMBER_FUNCTION_TRAIT
-
-// ─── Functor / Lambda (delegates to operator()) ──────────────
-//
-// &T::operator() only names one addressable function when T's call
-// operator isn't itself a template -- a generic lambda (e.g.
-// `[](auto x){...}`) has no fixed signature to inspect until it's
-// actually instantiated at a call site, so this specialization is gated
-// on HasConcreteCallOperator. For a generic T, function_trait<T> is left
-// incomplete instead of hard-erroring on decltype(&T::operator()); use
-// HasFunctionTrait below to detect that, and prefer std::invocable over
-// arity_v/arg_t when you just need to know if a generic callable accepts
-// specific argument types.
-template<typename T>
-concept HasConcreteCallOperator = requires { &T::operator(); };
-
-template<typename T>
-requires HasConcreteCallOperator<T>
-struct function_trait<T> : function_trait<decltype(&T::operator())>
-{
-    using class_type = void;
-};
-
-// ─── std::function ───────────────────────────────────────────
-template<typename Ret, typename... Args>
-struct function_trait<std::function<Ret(Args...)>> 
-{
-    using return_type = Ret;
-    using class_type  = void;
-    using args_type   = std::tuple<Args...>;
-};
-
-// ─── Convenience helpers ─────────────────────────────────────
-template<typename T>
-using return_type_t = typename function_trait<T>::return_type;
-
-template<typename T>
-using class_type_t  = typename function_trait<T>::class_type;
-
-template<typename T>
-using args_type_t   = typename function_trait<T>::args_type;
-
-template<typename T, std::size_t N>
-using arg_t = std::tuple_element_t<N, args_type_t<T>>;
-
-template<typename T>
-inline constexpr std::size_t arity_v = std::tuple_size_v<args_type_t<T>>;
-
-/**
- * @brief True if function_trait<T> can actually describe T's call signature.
- *
- * False for a generic (templated) call operator, where there is no fixed
- * args_type/return_type to report. Guard arity_v/arg_t/args_type_t with this
- * in a requires-clause so they fail cleanly (SFINAE) rather than
- * hard-erroring on such a T.
- */
-template<typename T>
-concept HasFunctionTrait = requires { typename function_trait<T>::args_type; };
-
-template<typename Callable, typename T>
-concept MemberFunctionOf =
-    std::is_member_function_pointer_v<std::remove_reference_t<Callable>> &&
-    std::is_base_of_v<
-        class_type_t<std::remove_reference_t<Callable>>,
-        std::remove_reference_t<T>
-    >;
-
-template <typename F, typename T>
-concept TypeInvocable = requires( F& inFn ) { inFn.template operator()<T>(); };
-
-template <typename Tuple, typename F>
-struct InvocableForAllTypes : std::false_type {};
-
-template <typename... Ts, typename F>
-struct InvocableForAllTypes<std::tuple<Ts...>, F>
-    : std::bool_constant<( TypeInvocable<F, Ts> && ... )> {};
-
-}
-
 /**
  * @brief Wraps a member function and a weakly-held object into a callable.
  *
@@ -135,7 +20,7 @@ struct InvocableForAllTypes<std::tuple<Ts...>, F>
  * object alive, so it is safe to store in a signal slot.
  */
 template<typename T, typename Callable>
-requires _internal::MemberFunctionOf<Callable, T>
+requires traits::MemberFunctionOf<Callable, T>
 auto MakeCallback( Callable&& inFunc, std::shared_ptr<T> inPtr )
 {
     std::weak_ptr<T> wptr = inPtr;
@@ -156,7 +41,7 @@ auto MakeCallback( Callable&& inFunc, std::shared_ptr<T> inPtr )
  * behavior (typically a crash).
  */
 template<typename T, typename Callable>
-requires _internal::MemberFunctionOf<Callable, T>
+requires traits::MemberFunctionOf<Callable, T>
 auto MakeCallback( Callable&& inFunc, T* inPtr )
 {
     return [inPtr, func = std::forward<Callable>(inFunc)](auto&&... args)
@@ -180,7 +65,7 @@ protected:
     std::tuple<std::decay_t<_Args>...> m_Args; // The stored arguments
 
     // Take the return type from function signature
-    using return_type = typename _internal::return_type_t<std::decay_t<_Callable>>;
+    using return_type = typename traits::return_type_t<std::decay_t<_Callable>>;
 public:
     /**
      * @brief Stores inFn and inArgs for a later Call().
@@ -344,7 +229,7 @@ auto PrependToTuple( T&& value, Tuple&& t )
  * Tuple is only a type list; no tuple object is created.
  */
 template<typename Tuple, typename Callable>
-requires (_internal::InvocableForAllTypes<Tuple, std::remove_cvref_t<Callable>>::value)
+requires (traits::InvocableForAllTypes<Tuple, std::remove_cvref_t<Callable>>::value)
 void ForEachTupleType(Callable&& inFn)
 {
     [&]<typename ...Ts>(std::type_identity<std::tuple<Ts...>>)

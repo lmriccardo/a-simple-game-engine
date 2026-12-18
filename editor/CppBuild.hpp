@@ -17,6 +17,9 @@ struct SDL_Process;
 /** @brief The built game's executable inside CppBuildDir (Debug configuration first), if it exists. */
 [[nodiscard]] std::optional<std::filesystem::path> FindCppExecutable( std::filesystem::path const& inProjectFile ) noexcept;
 
+/** @brief The built game module (quest events) in the editor's own build type, if it exists. */
+[[nodiscard]] std::optional<std::filesystem::path> FindCppModule( std::filesystem::path const& inProjectFile ) noexcept;
+
 /**
  * @brief Runs inArgs (program first, found through PATH), calling inOnLine for every line of its
  *        combined stdout/stderr as it arrives. Returns the exit code, or -1 if it could not start.

@@ -119,6 +119,14 @@ set(ASGE_PROJECT_DIR "@DIR@")
 # project be copied next to the executable with its relative paths still valid.
 set(ASGE_PROJECT_PORTABLE @PORTABLE@)
 set(ASGE_PROJECT_COPY_ITEMS@ITEMS@)
+
+# The module the editor loads to learn the quest events. ASGE is linked by name: it is added later.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/events/Module.cpp")
+    add_library(game_events MODULE events/Module.cpp)
+    target_link_libraries(game_events PRIVATE ASGE)
+    set_target_properties(game_events PROPERTIES
+        PREFIX "" LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/module")
+endif()
 )", {
         { "FILE", Escape( inInput.m_ProjectFile.generic_string() ) },
         { "DIR", Escape( projectDir.generic_string() ) },
@@ -159,6 +167,7 @@ struct SceneContext
     asge::events::EventBus&                   m_Events;        // game-wide event bus
     std::filesystem::path                     m_ScenePath;
     std::vector<std::filesystem::path> const& m_ProjectScenes; // every scene file of the project, to find a layer's by name
+    asge::game::quest::QuestManager*          m_Quests = nullptr; // null when the project names no quest set
 };
 
 /**
@@ -198,6 +207,9 @@ protected:
         auto component = GetRegistry().GetComponent<T>( entity );
         return component ? &component.Value().get() : nullptr;
     }
+
+    /** @brief The game's quests, or nullptr when the project names no quest set. */
+    [[nodiscard]] asge::game::quest::QuestManager* Quests() const { return m_Context.m_Quests; }
 
     /** @brief The game-wide T shared by every scene (it outlives scene changes), or nullptr if SetResource<T>() was never called. */
     template<typename T>
@@ -391,10 +403,83 @@ public:
 )";
 }
 
-/** @brief Game.hpp: the Game subclass that maps a StateId to its scene's state. */
-std::string GameHeader()
+/** @brief states/RegisterQuests.hpp: declares the user-owned function that registers the game's quest types. */
+std::string RegisterQuestsHeader()
 {
-    return std::string( "#pragma once\n\n" ) + kGeneratedNote + R"(
+    return R"(#pragma once
+
+#include <ASGE/ASGE.hpp>
+
+/** @brief Registers the events, actions and conditions your quests use. Runs before the quest set loads. */
+void RegisterQuests( asge::game::quest::QuestManager& inQuests );
+)";
+}
+
+/** @brief events/GameEvents.hpp: the user-owned event types, shared by the game and the module. */
+std::string GameEventsHeader()
+{
+    return R"(#pragma once
+
+#include <string>
+#include <tuple>
+
+#include <ASGE/Core/Meta/Reflection/Reflect.hpp>
+#include <ASGE/Game/Design/Quests/QuestTypes.hpp>
+
+// Your quest types: structs, each described once. A plain struct is an event;
+// derive from quest::Action or quest::Condition for the other two. For example:
+//
+// struct EnemyKilled { std::string m_Target; };                      // filtered as target="..."
+// struct MinLevel : asge::game::quest::Condition { int m_Value{}; }; // <Condition name="MinLevel" value="3"/>
+//
+// ASGE_REFLECT( EnemyKilled, &T::m_Target );
+// ASGE_REFLECT_DERIVED( MinLevel, asge::game::quest::Condition, &T::m_Value );
+
+// List each type once, here: the game and the editor both read these.
+using QuestEvents   = std::tuple<>; // e.g. std::tuple<EnemyKilled>
+using QuestCommands = std::tuple<>; // Actions and conditions, e.g. std::tuple<MinLevel>
+)";
+}
+
+/** @brief events/Module.cpp: the user-owned module that tells the editor which events exist. */
+std::string ModuleSource()
+{
+    return R"(#include <ASGE/Core/Meta/Reflection/Module.hpp>
+
+#include "GameEvents.hpp"
+
+// The editor loads this to offer the types listed in GameEvents.hpp.
+ASGE_MODULE( registry )
+{
+    return registry.RegisterAll<QuestEvents>() && registry.RegisterAll<QuestCommands>();
+}
+)";
+}
+
+/** @brief states/RegisterQuests.cpp: the user-owned body of RegisterQuests. */
+std::string RegisterQuestsSource()
+{
+    return R"(#include "RegisterQuests.hpp"
+
+#include "../events/GameEvents.hpp"
+
+void RegisterQuests( asge::game::quest::QuestManager& inQuests )
+{
+    auto& registry = inQuests.Registry();
+    if ( auto result = registry.RegisterAll<QuestEvents>(); !result ) result.LogError();
+
+    // Give each action and condition of QuestCommands its behaviour:
+    // auto added = registry.RegisterCondition<MinLevel>(
+    //     []( MinLevel const& args, asge::game::quest::QuestContext const& ) { return args.m_Value <= 1; } );
+    // if ( !added ) added.LogError();
+}
+)";
+}
+
+/** @brief Game.hpp: the Game subclass that maps a StateId to its scene's state. */
+std::string GameHeader( bool inQuests )
+{
+    auto text = std::string( "#pragma once\n\n" ) + kGeneratedNote + R"(
 #include <filesystem>
 #include <memory>
 #include <string_view>
@@ -413,7 +498,7 @@ asge::ApplicationConfig MakeApplicationConfig();
 class ProjectGame final : public asge::game::Game<StateId>
 {
     SceneContext MakeContext( std::string_view inSceneStem );
-
+@QUESTMEMBER@
 public:
     ProjectGame( asge::video::IRenderer& inRenderer, asge::audio::AudioDevice& inAudioDev );
 
@@ -421,11 +506,13 @@ protected:
     std::unique_ptr<StateType> CreateState( StateId inId ) override;
 };
 )";
+    return Fill( std::move( text ), { { "QUESTMEMBER", inQuests
+        ? "    asge::game::quest::QuestManager m_Quests{ m_Vfs, m_EventBus }; // registered in states/RegisterQuests.cpp\n" : "" } } );
 }
 
 /** @brief Game.cpp: loads the project, starts on its main scene's state, and creates every state. */
-std::string GameSource(
-    std::vector<CppScene> const& inScenes, std::vector<std::string> const& inNames, std::string const& inTitle )
+std::string GameSource( std::vector<CppScene> const& inScenes, std::vector<std::string> const& inNames,
+    std::string const& inTitle, std::string const& inQuestSet )
 {
     std::ostringstream includes, stems, cases;
     std::set<std::string> layerIncludes;
@@ -462,6 +549,15 @@ std::string GameSource(
         ++count;
     }
     for ( auto const& include : layerIncludes ) includes << include;
+    if ( !inQuestSet.empty() ) includes << "#include \"states/RegisterQuests.hpp\"\n";
+
+    // Registrations come after the project's mounts and before the quest set that uses them
+    std::string quests;
+    if ( !inQuestSet.empty() )
+    {
+        quests = "\n    RegisterQuests( m_Quests );\n    if ( auto result = m_Quests.LoadQuestSet( \"" + Escape( inQuestSet )
+               + "\" ); !result ) result.LogError();\n";
+    }
 
     return std::string( kGeneratedNote ) + Fill( R"(
 #include "Game.hpp"
@@ -508,7 +604,7 @@ ProjectGame::ProjectGame( asge::video::IRenderer& inRenderer, asge::audio::Audio
 : Game( inRenderer, inAudioDev )
 {
     if ( auto result = LoadProject( ResolveProjectFile() ); !result ) result.LogError();
-
+@QUESTS@
     auto const& project = GetProject();
     std::filesystem::path start = project.m_MainScene;
     if ( start.empty() && !project.m_Scenes.empty() ) start = project.m_Scenes.front();
@@ -528,7 +624,7 @@ SceneContext ProjectGame::MakeContext( std::string_view inSceneStem )
     {
         if ( scene.stem().string() == inSceneStem ) { scenePath = scene; break; }
     }
-    return SceneContext{ m_SceneManager, m_Assets, m_Renderer, m_EventBus, scenePath, GetProject().m_Scenes };
+    return SceneContext{ m_SceneManager, m_Assets, m_Renderer, m_EventBus, scenePath, GetProject().m_Scenes@QUESTCTX@ };
 }
 
 std::unique_ptr<ProjectGame::StateType> ProjectGame::CreateState( StateId inId )
@@ -539,7 +635,8 @@ std::unique_ptr<ProjectGame::StateType> ProjectGame::CreateState( StateId inId )
     return nullptr;
 }
 )", { { "INCLUDES", includes.str() }, { "COUNT", std::to_string( count ) },
-      { "STEMS", stems.str() }, { "CASES", cases.str() }, { "TITLE", Escape( inTitle ) } } );
+      { "STEMS", stems.str() }, { "CASES", cases.str() }, { "TITLE", Escape( inTitle ) },
+      { "QUESTS", quests }, { "QUESTCTX", inQuestSet.empty() ? "" : ", &m_Quests" } } );
 }
 
 /** @brief states/<Name>State.hpp: the user-owned state class for one screen or overlay. */
@@ -718,10 +815,18 @@ asge::BoolResult WriteGenerated( CppProjectInput const& inInput )
         { "project_files.cmake", ProjectFilesCmake( inInput ) },
         { "StateId.hpp", StateIdHeader( stateNames ) },
         { "SceneState.hpp", SceneStateHeader() },
-        { "Game.hpp", GameHeader() },
-        { "Game.cpp", GameSource( inInput.m_Scenes, names, inInput.m_ProjectFile.stem().string() ) } } )
+        { "Game.hpp", GameHeader( !inInput.m_QuestSet.empty() ) },
+        { "Game.cpp", GameSource( inInput.m_Scenes, names, inInput.m_ProjectFile.stem().string(), inInput.m_QuestSet ) } } )
     {
         if ( auto result = WriteFile( dir / file, text, true ); !result ) return result;
+    }
+
+    if ( !inInput.m_QuestSet.empty() )
+    {
+        if ( auto result = WriteFile( dir / "states" / "RegisterQuests.hpp", RegisterQuestsHeader(), false ); !result ) return result;
+        if ( auto result = WriteFile( dir / "states" / "RegisterQuests.cpp", RegisterQuestsSource(), false ); !result ) return result;
+        if ( auto result = WriteFile( dir / "events" / "GameEvents.hpp", GameEventsHeader(), false ); !result ) return result;
+        if ( auto result = WriteFile( dir / "events" / "Module.cpp", ModuleSource(), false ); !result ) return result;
     }
 
     for ( std::size_t i = 0; i < names.size(); ++i )

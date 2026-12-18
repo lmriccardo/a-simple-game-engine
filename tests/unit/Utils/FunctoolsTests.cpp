@@ -12,7 +12,7 @@ namespace
 {
 
 using namespace asge::functools;
-using namespace asge::functools::_internal;
+using namespace asge::traits;
 
 // ─── Helper callables ─────────────────────────────────────────────────────────
 

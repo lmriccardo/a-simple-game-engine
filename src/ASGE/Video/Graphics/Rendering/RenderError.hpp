@@ -33,28 +33,23 @@ enum class RenderError : std::uint8_t
  *
  * Looked up by the error category REGISTER_ASGE_ERROR creates.
  */
-inline str::String ToErrorString(RenderError e) noexcept
-{
-    switch (e)
-    {
-    case RenderError::CreateRendererFailed: return "failed to create the renderer";
-    case RenderError::SetDrawColorFailed: return "failed to set the render draw color";
-    case RenderError::RenderClearFailed: return "failed to clear the renderer";
-    case RenderError::RenderPresentFailed: return "failed to present the renderer";
-    case RenderError::RenderRectFailed: return "failed to render the rect";
-    case RenderError::RenderLineFailed: return "failed to render the line";
-    case RenderError::RenderCircleFailed: return "failed to render the circle";
-    case RenderError::TextureCreationFailed: return "failed to create the texture";
-    case RenderError::TextureUpdateFailed: return "failed to update the texture";
-    case RenderError::RenderTextureFailed: return "failed to render a texture";
-    case RenderError::TextureSetColorModFailed: return "unable to set texture color modulation";
-    case RenderError::TextureGetColorModFailed: return "unable to get texture color modulation";
-    case RenderError::TextureSetBlendModeFailed: return "unable to set texture blend mode";
-    case RenderError::TextureGetBlendModeFailed: return "unable to get texture blend mode";
-    case RenderError::SetRenderTargetFailed: return "failed to set the render target";
-    }
-    return "uknown render error";
-}
+BEGIN_ASGE_TOSTRING(RenderError)
+    ASGE_TOSTRING_CASE(CreateRendererFailed, "failed to create the renderer")
+    ASGE_TOSTRING_CASE(SetDrawColorFailed, "failed to set the render draw color")
+    ASGE_TOSTRING_CASE(RenderClearFailed, "failed to clear the renderer")
+    ASGE_TOSTRING_CASE(RenderPresentFailed, "failed to present the renderer")
+    ASGE_TOSTRING_CASE(RenderRectFailed, "failed to render the rect")
+    ASGE_TOSTRING_CASE(RenderLineFailed, "failed to render the line")
+    ASGE_TOSTRING_CASE(RenderCircleFailed, "failed to render the circle")
+    ASGE_TOSTRING_CASE(TextureCreationFailed, "failed to create the texture")
+    ASGE_TOSTRING_CASE(TextureUpdateFailed, "failed to update the texture")
+    ASGE_TOSTRING_CASE(RenderTextureFailed, "failed to render a texture")
+    ASGE_TOSTRING_CASE(TextureSetColorModFailed, "unable to set texture color modulation")
+    ASGE_TOSTRING_CASE(TextureGetColorModFailed, "unable to get texture color modulation")
+    ASGE_TOSTRING_CASE(TextureSetBlendModeFailed, "unable to set texture blend mode")
+    ASGE_TOSTRING_CASE(TextureGetBlendModeFailed, "unable to get texture blend mode")
+    ASGE_TOSTRING_CASE(SetRenderTargetFailed, "failed to set the render target")
+END_ASGE_TOSTRING
 
 }
 

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Renders docsite/site/**/*.html from the content modules in docsite/content/.
 
-This is authoring tooling, not part of the CI/deploy pipeline: the output is
-committed straight into docsite/site/ like any other static asset, so GitHub
-Pages never has to run Python. Re-run it (`python docsite/generate_site.py`)
-after editing a content module or the shared layout in _shared.py. The API
+The generated pages are not committed: the Docs workflow runs this before it
+deploys, and git ignores the output. Run `python docsite/generate_site.py` to
+preview the site locally after editing a content module or the shared layout
+in _shared.py. Only the static assets under site/assets are tracked. The API
 reference (site/engine/api/) is built separately by generate_api.py in CI.
 """
 import json

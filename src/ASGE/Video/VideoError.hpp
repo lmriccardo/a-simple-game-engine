@@ -22,17 +22,12 @@ enum class VideoError : std::uint8_t
  *
  * Looked up by the error category REGISTER_ASGE_ERROR creates.
  */
-inline str::String ToErrorString(VideoError e) noexcept
-{
-    switch (e)
-    {
-    case VideoError::SubsystemInitFailed: return "failed to initialize the video subsystem";
-    case VideoError::WindowCreationFailed: return "failed to create the window";
-    case VideoError::RendererCreationFailed: return "failed to create the renderer";
-    case VideoError::GetWindowSizeFailed: return "failed to query the window size";
-    }
-    return "uknown video error";
-}
+BEGIN_ASGE_TOSTRING(VideoError)
+    ASGE_TOSTRING_CASE(SubsystemInitFailed, "failed to initialize the video subsystem")
+    ASGE_TOSTRING_CASE(WindowCreationFailed, "failed to create the window")
+    ASGE_TOSTRING_CASE(RendererCreationFailed, "failed to create the renderer")
+    ASGE_TOSTRING_CASE(GetWindowSizeFailed, "failed to query the window size")
+END_ASGE_TOSTRING
 
 }
 

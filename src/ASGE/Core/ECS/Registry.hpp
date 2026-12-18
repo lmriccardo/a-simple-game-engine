@@ -173,7 +173,7 @@ public:
         {
             return BoolResult::Err( 
                 make_error_code( errors::EcsError::InvalidComponent ),
-                rtti::GetDemangledName<T>()
+                str::String( rtti::TypeName<T>() )
             );
         }
         return pool->Remove( inEntity );
@@ -193,7 +193,7 @@ public:
         {
             return Result<std::reference_wrapper<T const>>::Err(
                 make_error_code( errors::EcsError::InvalidComponent ),
-                rtti::GetDemangledName<T>()
+                str::String( rtti::TypeName<T>() )
             );
         }
         return pool->Get(inEntity);
@@ -214,7 +214,7 @@ public:
         {
             return Result<std::reference_wrapper<T>>::Err(
                 make_error_code( errors::EcsError::InvalidComponent ),
-                rtti::GetDemangledName<T>()
+                str::String( rtti::TypeName<T>() )
             );
         }
         return pool->Get(inEntity);

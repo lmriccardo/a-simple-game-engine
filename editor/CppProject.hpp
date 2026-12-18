@@ -26,6 +26,7 @@ struct CppProjectInput
     std::filesystem::path              m_ProjectFile; // <Folder>/<Name>.asgeproject
     std::vector<CppScene>              m_Scenes;      // in project order
     std::vector<std::filesystem::path> m_MountDirs;   // real directories of the VFS mounts
+    std::string                        m_QuestSet;    // virtual path of the quest set; empty: no quest code
 };
 
 /** @brief The folder a project's C++ project lives in: `<project folder>/code`. */

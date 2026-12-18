@@ -43,6 +43,28 @@ std::optional<fs::path> FindCppExecutable( fs::path const& inProjectFile ) noexc
     return std::nullopt;
 }
 
+std::optional<fs::path> FindCppModule( fs::path const& inProjectFile ) noexcept
+{
+    auto const dir = CppBuildDir( inProjectFile ) / "module";
+#if defined( _WIN32 ) && !defined( _DEBUG )
+    constexpr char const* kConfig = "Release";
+#else
+    constexpr char const* kConfig = "Debug";
+#endif
+#ifdef _WIN32
+    constexpr char const* kFile = "game_events.dll";
+#else
+    constexpr char const* kFile = "game_events.so";
+#endif
+
+    std::error_code ec;
+    for ( auto const& candidate : { dir / kConfig / kFile, dir / kFile } )
+    {
+        if ( fs::is_regular_file( candidate, ec ) ) return candidate;
+    }
+    return std::nullopt;
+}
+
 int RunProcess(
     std::vector<std::string> const& inArgs, std::function<void( std::string const& )> const& inOnLine,
     std::atomic<SDL_Process*>* inHandle ) noexcept
@@ -124,6 +146,12 @@ void CppBuild::Start(
                 ok = RunProcess( configure, LogToolLine, &m_Process ) == 0;
             }
             if ( ok ) ok = RunProcess( { "cmake", "--build", build.string(), "--config", "Debug" }, LogToolLine, &m_Process ) == 0;
+#if defined( _WIN32 ) && !defined( _DEBUG )
+            // A Release editor can only load a Release module
+            if ( ok && fs::exists( code / "events" / "Module.cpp" ) )
+                ok = RunProcess( { "cmake", "--build", build.string(), "--config", "Release", "--target", "game_events" },
+                    LogToolLine, &m_Process ) == 0;
+#endif
 
             if ( ok ) AppendBuildOutput( BuildLevel::Info, "Compile succeeded" );
             else AppendBuildOutput( BuildLevel::Error, "Compile failed (is cmake on the PATH, and is a 64-bit toolchain selected?)" );

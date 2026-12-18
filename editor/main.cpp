@@ -14,6 +14,7 @@
 #include "AnimClipSetPanel.hpp"
 #include "AnimPreview.hpp"
 #include "AnimGraphPanel.hpp"
+#include "QuestEditorPanel.hpp"
 #include "BuildOutputPanel.hpp"
 #include "CppBuild.hpp"
 #include "CppProject.hpp"
@@ -632,6 +633,7 @@ CppProjectInput CppInputFor( Project const& inProject, asge::filesystem::Virtual
     input.m_ProjectFile = inProject.m_FilePath;
     for ( auto const& scene : inProject.m_Scenes ) input.m_Scenes.push_back( { scene.m_Name, scene.m_Path, scene.m_Kind, scene.m_Layers } );
     for ( auto const& mount : inVfs.ListMounts() ) input.m_MountDirs.push_back( mount.m_RealDirectory );
+    input.m_QuestSet = inProject.m_QuestSet;
     return input;
 }
 
@@ -904,6 +906,7 @@ int main(int, char**)
     CppBuild cppBuild;
     bool showAnimGraph = false;
     bool showClipSet = false;
+    bool showQuestEditor = false;
     bool animPreview = false;
     bool showBuildOutput = false; // opens by itself when a compile or run starts
     enum class CppAction { None, Compile, Run, CompileAndRun };
@@ -1185,8 +1188,8 @@ int main(int, char**)
                 SDL_Keycode const key = event.key.key;
                 bool const isModifier = key == SDLK_LCTRL || key == SDLK_RCTRL || key == SDLK_LSHIFT || key == SDLK_RSHIFT
                     || key == SDLK_LALT || key == SDLK_RALT || key == SDLK_LGUI || key == SDLK_RGUI;
-                if (key == SDLK_ESCAPE) rebindAction = -1;
-                else if (!isModifier)
+                // Esc is left to the Preferences modal, so it cancels the rebind without also closing it
+                if (key != SDLK_ESCAPE && !isModifier)
                 {
                     draftPrefs.m_Keys[static_cast<std::size_t>(rebindAction)] = KeyBinding{ key, NormalizeKeyMods(event.key.mod) };
                     rebindAction = -1;
@@ -1242,6 +1245,9 @@ int main(int, char**)
                         SetBottomPanelLayout(layout);
                         break;
                     }
+                    case EditorAction::NewQuestSet:       AskNewQuestSet(window); break;
+                    case EditorAction::OpenQuestSet:      AskOpenQuestSet(window); break;
+                    case EditorAction::OpenQuestEditor:   showQuestEditor = true; break;
                     default: keyAction = static_cast<EditorAction>(action); break;
                 }
             }
@@ -1838,6 +1844,29 @@ int main(int, char**)
                 }
                 ImGui::EndMenu();
             }
+            if (ImGui::BeginMenu("Designer"))
+            {
+                if (ImGui::BeginMenu("Quest"))
+                {
+                    if (ImGui::MenuItem("New Quest Set...", keyHint(EditorAction::NewQuestSet).c_str())) AskNewQuestSet(window);
+                    if (ImGui::MenuItem("Open Quest Set...", keyHint(EditorAction::OpenQuestSet).c_str())) AskOpenQuestSet(window);
+                    if (ImGui::MenuItem("Save All", nullptr, false, HasQuestSet())) SaveAllQuests();
+                    ImGui::Separator();
+                    if (ImGui::MenuItem("Quest Editor", keyHint(EditorAction::OpenQuestEditor).c_str(), showQuestEditor, HasQuestSet())) showQuestEditor = !showQuestEditor;
+
+                    // The game loads this set at startup; the generated C++ project registers its quest types first
+                    auto const virtualSet = HasQuestSet() ? vfs.ToVirtualPath(QuestSetPath()) : asge::Result<std::string>::Err(std::make_error_code(std::errc::no_such_file_or_directory));
+                    bool const isProjectSet = currentProject && virtualSet && currentProject->m_QuestSet == virtualSet.Value();
+                    if (ImGui::MenuItem("Use as Project Quest Set", nullptr, isProjectSet, currentProject && virtualSet))
+                    {
+                        currentProject->m_QuestSet = isProjectSet ? std::string{} : virtualSet.Value();
+                        saveProjectNow();
+                        SyncCppProject(*currentProject, vfs);
+                    }
+                    ImGui::EndMenu();
+                }
+                ImGui::EndMenu();
+            }
             if (ImGui::BeginMenu("C++ Project"))
             {
                 if (!hasProject || cppLinked) ImGui::BeginDisabled();
@@ -2228,7 +2257,15 @@ int main(int, char**)
                 ImGui::CloseCurrentPopup();
             }
             ImGui::SameLine();
-            if (ImGui::Button("Cancel"))
+            // Esc cancels a pending rebind first, and leaves a text field or open combo to ImGui
+            bool escaped = ImGui::IsKeyPressed(ImGuiKey_Escape, false) && ImGui::IsWindowFocused()
+                && !ImGui::GetIO().WantTextInput;
+            if (escaped && rebindAction >= 0)
+            {
+                rebindAction = -1;
+                escaped = false;
+            }
+            if (ImGui::Button("Cancel") || escaped)
             {
                 rebindAction = -1;
                 ImGui::CloseCurrentPopup();
@@ -3292,6 +3329,10 @@ int main(int, char**)
             if (animPreview) BeginAnimPreview(sceneManager.GetRegistry());
             else EndAnimPreview(sceneManager.GetRegistry());
         }
+        // Not while building: the module may be half written
+        if (showQuestEditor && cppBuild.GetState() != CppBuild::State::Building)
+            RefreshQuestModule(currentProject ? FindCppModule(currentProject->m_FilePath).value_or(std::filesystem::path{}) : std::filesystem::path{});
+        DrawQuestEditorPanel(showQuestEditor, window, vfs);
         if (showClipSet) DrawAnimClipSetPanel(showClipSet, window, vfs, assets, sceneManager.GetRegistry());
 
         // Flushes this frame's gizmo-drag/inspector edits (and any Hierarchy

@@ -26,24 +26,19 @@ enum class AnimStateMachineErrors
     LimitExceeded
 };
 
-inline str::String ToErrorString(AnimStateMachineErrors e) noexcept
-{
-    switch (e)
-    {
-    case AnimStateMachineErrors::StateNotFound: return "input state not found";
-    case AnimStateMachineErrors::FlagNotFound: return "input flag not found";
-    case AnimStateMachineErrors::TriggerNotFound: return "input trigger not found";
-    case AnimStateMachineErrors::ClipNotFound: return "input clip not found";
-    case AnimStateMachineErrors::MissingInitialState: return "initial state is missing";
-    case AnimStateMachineErrors::UnexpectedElement: return "unexpected xml element";
-    case AnimStateMachineErrors::MissingAttribute: return "required attribute is missing";
-    case AnimStateMachineErrors::EmptyAttribute: return "attribute value is empty";
-    case AnimStateMachineErrors::InvalidAttribute: return "attribute value is invalid";
-    case AnimStateMachineErrors::DuplicateName: return "name is already in use";
-    case AnimStateMachineErrors::LimitExceeded: return "too many flags, triggers, clips or states";
-    }
-    return "unknown state machine error";
-}
+BEGIN_ASGE_TOSTRING(AnimStateMachineErrors)
+    ASGE_TOSTRING_CASE(StateNotFound, "input state not found")
+    ASGE_TOSTRING_CASE(FlagNotFound, "input flag not found")
+    ASGE_TOSTRING_CASE(TriggerNotFound, "input trigger not found")
+    ASGE_TOSTRING_CASE(ClipNotFound, "input clip not found")
+    ASGE_TOSTRING_CASE(MissingInitialState, "initial state is missing")
+    ASGE_TOSTRING_CASE(UnexpectedElement, "unexpected xml element")
+    ASGE_TOSTRING_CASE(MissingAttribute, "required attribute is missing")
+    ASGE_TOSTRING_CASE(EmptyAttribute, "attribute value is empty")
+    ASGE_TOSTRING_CASE(InvalidAttribute, "attribute value is invalid")
+    ASGE_TOSTRING_CASE(DuplicateName, "name is already in use")
+    ASGE_TOSTRING_CASE(LimitExceeded, "too many flags, triggers, clips or states")
+END_ASGE_TOSTRING
 
 END_ASGE_ERRORS_NS
 

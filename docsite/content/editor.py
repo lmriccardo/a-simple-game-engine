@@ -357,7 +357,121 @@ TASKS = [
     ("Load Asset", "Brings an existing <code>.asgeprefab</code> file into the Assets panel."),
 ], ("Item", "What it does"))}
 <p>The list of prefabs is stored in the <code>.asgeproject</code> file, so save the project (<kbd>Ctrl+P</kbd>) to keep a new prefab listed. The prefab files live in your mounted folders like any other asset. How prefabs work in the engine: <a href="../engine/theory/scenes.html#prefabs">Scenes</a>.</p>
-<p>Previous: <a href="follow-a-path.html">Make an entity follow a path</a>.</p>
+<p>Previous: <a href="follow-a-path.html">Make an entity follow a path</a> &middot; Next: <a href="design-quests.html">Design quests</a>.</p>
+"""),
+    ("design-quests", "Design quests",
+     "Author a quest set: quests, stages, objectives, transitions, conditions and flags, with the game's own events and actions picked from lists.",
+     """
+<h1>Design quests</h1>
+<p class="lede">The quest editor edits a whole quest set in one window: the quests and flags, the stage graph of the selected
+quest, and its stages, objectives, transitions and conditions. It never links your game; it reads the game's quest types from
+a small module instead. For how quests work at run time, see <a href="../engine/theory/quests.html">Quests</a>.</p>
+
+<h2>Let the editor know your quest types</h2>
+<p>Events, actions and conditions are C++ structs the game defines, so the editor has to learn them from your code. Open or
+create a quest set first (next section), then:</p>
+<ol>
+  <li>Choose <strong>Designer &rarr; Quest &rarr; Use as Project Quest Set</strong>. The project now names this set, and the
+  generated C++ project (the <code>code</code> folder next to the project file) gains <code>events/GameEvents.hpp</code>,
+  <code>events/Module.cpp</code> and <code>states/RegisterQuests.cpp</code>. They are created once and are yours to edit.</li>
+  <li>In <code>events/GameEvents.hpp</code>, write your event structs, reflect them with <code>ASGE_REFLECT</code>, and list them in
+  the <code>QuestEvents</code> tuple. Actions and conditions derive from <code>quest::Action</code> or <code>quest::Condition</code>
+  and go in <code>QuestCommands</code>.</li>
+  <li>In <code>states/RegisterQuests.cpp</code>, give each action and condition its behaviour.</li>
+  <li>Build the project's C++ code. The editor watches the <code>game_events</code> module and reloads the types whenever it
+  is rebuilt; the status line under the toolbar says how many events, actions and conditions it found.</li>
+</ol>
+<p>Until a module is built the window still opens, but the Event and Action lists are empty and the status line reads
+<em>No game module</em>. A field marked <code>Hidden</code> in <code>ASGE_REFLECT</code> is not offered.</p>
+
+<h2>Create or open a quest set</h2>
+""" + shot("quest-menu.png", "The Designer menu with the Quest submenu open: New Quest Set, Open Quest Set, Save All, Quest Editor and Use as Project Quest Set") + """
+<ol>
+  <li>Choose <strong>Designer &rarr; Quest &rarr; New Quest Set...</strong> to pick where an empty set file is written, or
+  <strong>Open Quest Set...</strong> to open an existing one.</li>
+  <li>Choose <strong>Designer &rarr; Quest &rarr; Quest Editor</strong> (or press <kbd>Ctrl+Q</kbd>) to show the window.
+  Creating or opening a set also opens it.</li>
+</ol>
+<p>Quest paths inside a set are virtual paths. If the file system does not resolve one, the editor looks for a parent folder of
+the set named like the first part of the path, so a set opened from outside the project still finds its quests.</p>
+
+<h2>The window</h2>
+""" + shot("quest-window.png", "The Quest Editor window: quest list and flags on the left, the stage graph in the middle, the quest inspector on the right and the Problems list below") + """
+<p>Here <code>first_day</code> is marked <code>(!)</code> in the list, and Problems says why.</p>
+""" + kv_table([
+    ("Toolbar", "<strong>Open...</strong> and <strong>Save All</strong>, then the set's path (with <code>*</code> while unsaved) and the latest status message."),
+    ("Left", "The quests of the set (a <code>(!)</code> marks one with a problem), <strong>New quest</strong> and <strong>Remove</strong>, then the set's flags."),
+    ("Centre", "The stage graph of the selected quest."),
+    ("Right", "The selected stage; with no stage selected, the quest itself."),
+    ("Bottom", "<strong>Problems</strong>: what the engine's loader would say about each quest. Click one to select that quest."),
+]) + """
+<h2>Add a quest</h2>
+<ol>
+  <li>Click <strong>New quest</strong>. It appears as <code>new_quest</code> with a title, and its file sits next to the set.</li>
+  <li>With no stage selected (click the empty graph), set its <strong>Id</strong> and <strong>Title</strong> on the right.
+  The set lists a quest by its id, and a quest not yet saved is filed as <code>&lt;id&gt;.xml</code>.</li>
+</ol>
+
+<h2>Build the stage graph</h2>
+<ol>
+  <li>Right-click the empty graph and choose <strong>Add Stage</strong>. The first stage of a quest is its start.</li>
+  <li>Drag a stage to move it; drag the background (or the middle button) to pan.</li>
+  <li>Right-click a stage for its menu: <strong>Set Initial</strong> (makes it the only start), <strong>Next Stage</strong> (pick the stage that follows),
+  <strong>Add Transition To</strong> and <strong>Delete</strong>.</li>
+</ol>
+""" + shot("quest-graph-menu.png", "The right-click menu of a stage: Set Initial, Next Stage, Add Transition To and Delete") + shot("quest-graph.png", "A quest's stage graph: the start stage outlined in green, a grey arrow to the next stage, and a final stage outlined in red") + kv_table([
+    ("Grey arrow", "The stage's <em>next</em>: where the quest goes when its objectives are done."),
+    ("Orange arrow, numbered", "A transition. Numbers show the order they are checked; the first whose conditions hold wins, otherwise the grey arrow is followed."),
+    ("Green outline", "The initial stage (the label says <em>start</em>)."),
+    ("Red inner outline", "A final stage (the label says <em>end</em>). Reaching it completes the quest."),
+], ("On the graph", "Meaning")) + """
+
+<h2>Edit a stage</h2>
+<p>Select a stage to edit it on the right.</p>
+""" + shot("quest-stage-inspector.png", "The stage inspector: id, next stage, Initial and Final, description, and the objectives with an event, a count, Optional and one filter box per event field") + """
+""" + kv_table([
+    ("Id, Next, Initial, Final, Description", "Renaming a stage updates every <em>next</em> and transition that pointed at it. A quest needs exactly one initial stage."),
+    ("Objectives", "<strong>+ Objective</strong>. Pick the <strong>Event</strong>, set the <strong>Count</strong> and tick <strong>Optional</strong> if it should not be required. One box appears per field of the event: a value there is a filter, and an empty one matches anything."),
+    ("On enter", "<strong>+ Set flag</strong> sets a flag when the stage is entered; <strong>+ Action</strong> runs one of your actions, with one box per argument."),
+    ("Transitions", "<strong>+ Transition</strong>. Choose <strong>Go to</strong> a stage and add conditions; all of them must hold. Transitions are checked top to bottom."),
+], ("Section", "What it does")) + """
+
+<h2>Edit the quest itself</h2>
+<p>Click the empty graph to deselect the stage. The right-hand side then edits:</p>
+""" + shot("quest-inspector.png", "The quest inspector: id and title, then Prerequisites, Excludes and Fails if, each with an add button") + """
+""" + kv_table([
+    ("Prerequisites", "Conditions that must hold before the quest can start."),
+    ("Excludes", "Quests that become locked once this one starts."),
+    ("Fails if", "Events that fail the quest while it is active, with filters like an objective's."),
+]) + """
+
+<h2>Conditions</h2>
+<p>Prerequisites and transitions use the same condition editor. <strong>+ Condition</strong> offers:</p>
+""" + kv_table([
+    ("Flag", "A world flag, set or not set."),
+    ("QuestCompleted / QuestStatus", "Another quest of the set, completed or in a chosen state."),
+    ("Condition", "One of your own conditions, with its arguments."),
+    ("Not / AllOf / AnyOf", "Group other conditions. They open as a tree: add conditions inside them, and remove one with its <strong>x</strong> button."),
+]) + """
+
+<h2>Flags</h2>
+<p>The left column lists the set's flags. <strong>+ Flag</strong> adds one and its text box is the flag's name. Flags then appear
+in the lists of <strong>Set flag</strong> and of the <strong>Flag</strong> condition, so you pick them instead of typing. All
+flags start unset.</p>
+
+<h2>Problems and saving</h2>
+<ul>
+  <li><strong>Problems</strong> is the engine's own loader run on each quest, so a quest that lists here would fail to load in the
+  game. Values are also checked against the field's type: a number field rejects text. Names such as
+  <code>target="wolf"</code> are only fully checked when the game loads the quest.</li>
+  <li><strong>Save All</strong> (also under <strong>Designer &rarr; Quest</strong>) always writes, even with problems, so you can
+  save half-finished work. It writes every quest file, a <code>.layout</code> file next to each with the stage positions, and the
+  set file.</li>
+</ul>
+
+<p><strong>Result:</strong> a quest set the game loads with <code>QuestManager::LoadQuestSet</code>, and, with
+<strong>Use as Project Quest Set</strong>, the generated game already does so at startup.</p>
+<p>Previous: <a href="work-with-prefabs.html">Work with prefabs</a>.</p>
 """),
 ]
 
@@ -385,8 +499,17 @@ PAGES = {"editor/index.html": register(Page(
     "editor/index.html", "Editor overview", "editor", "Guide",
     "asge-editor is a native ImGui-based editor for authoring ASGE scenes visually.",
 ))}
+# Submenu of each guide in the sidebar; the overview stays at the top level.
+SUBMENU = {
+    "Getting started": ["create-a-project", "work-with-scenes", "navigate-the-viewport", "configure-the-game-window"],
+    "Building scenes": ["add-entities-and-components", "add-a-collider", "arrange-the-ui", "follow-a-path", "work-with-prefabs"],
+    "Assets and animation": ["import-and-inspect-assets", "animate-a-sprite"],
+    "Gameplay design": ["design-quests"],
+}
+_SUB_OF = {slug: sub for sub, slugs in SUBMENU.items() for slug in slugs}
 for _slug, _title, _summary, _ in TASKS:
-    PAGES[f"editor/{_slug}.html"] = register(Page(f"editor/{_slug}.html", _title, "editor", "Guide", _summary))
+    PAGES[f"editor/{_slug}.html"] = register(Page(
+        f"editor/{_slug}.html", _title, "editor", "Guide", _summary, _SUB_OF.get(_slug, "")))
 
 
 def build() -> dict[str, str]:

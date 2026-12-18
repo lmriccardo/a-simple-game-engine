@@ -38,6 +38,7 @@ struct ProjectData
     std::vector<Mount>       m_Mounts;       // VFS bindings to mount, in file order
     std::vector<filesystem::Path> m_Scenes;    // in file order
     filesystem::Path         m_MainScene;      // the scene a game starts on; empty when the file names none
+    str::String              m_QuestSet;       // virtual path of the quest set; empty when the file names none
     std::vector<ScreenLayers> m_ScreenLayers; // the layers each screen shows; a screen not listed shows none
     std::vector<filesystem::Path> m_OverlayScenes;  // scenes of the Overlay kind (pushed over a screen), in file order
     std::vector<filesystem::Path> m_LayerScenes;    // scenes of the Layer kind (loaded by their owner screen), in file order

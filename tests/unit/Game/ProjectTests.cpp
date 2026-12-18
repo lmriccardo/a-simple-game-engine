@@ -183,6 +183,30 @@ TEST_F(ProjectTest, LoadProjectFile_NoMainScene_LeavesItEmpty)
     EXPECT_TRUE(result.Value().m_MainScene.empty());
 }
 
+TEST_F(ProjectTest, LoadProjectFile_QuestSet_IsKeptAsAVirtualPath)
+{
+    Write("assets", { "a.asgescene" });
+    asge::formats::toml::TOMLBuilder builder;
+    builder.SetArray("Scenes", std::vector<std::string>{ "a.asgescene" });
+    builder.Set("QuestSet", std::string("assets/questset.xml"));
+    ASSERT_TRUE(builder.SaveToFile(m_File).IsOk());
+
+    auto result = LoadProjectFile(m_File);
+
+    ASSERT_TRUE(result.IsOk());
+    EXPECT_EQ(result.Value().m_QuestSet, "assets/questset.xml");
+}
+
+TEST_F(ProjectTest, LoadProjectFile_NoQuestSet_LeavesItEmpty)
+{
+    Write("assets", { "a.asgescene" });
+
+    auto result = LoadProjectFile(m_File);
+
+    ASSERT_TRUE(result.IsOk());
+    EXPECT_TRUE(result.Value().m_QuestSet.empty());
+}
+
 TEST_F(ProjectTest, LoadProjectFile_MissingFile_ReturnsError)
 {
     EXPECT_FALSE(LoadProjectFile(m_Root / "nope.asgeproject").IsOk());

@@ -7,7 +7,7 @@ import html
 
 from _shared import GITHUB_URL, code_card
 from content.theory_animation import ANIMATION_BODY
-from content.diagrams import PHYSICS as PHYSICS_DIAGRAM, SCENES as SCENES_DIAGRAM, RENDERING as RENDERING_DIAGRAM, ASSETS as ASSETS_DIAGRAM, INPUT as INPUT_DIAGRAM, AUDIO as AUDIO_DIAGRAM
+from content.diagrams import PHYSICS as PHYSICS_DIAGRAM, QUEST_EVENT as QUEST_EVENT_DIAGRAM, QUEST_SETUP as QUEST_SETUP_DIAGRAM, QUEST_STATES as QUEST_STATES_DIAGRAM, SCENES as SCENES_DIAGRAM, RENDERING as RENDERING_DIAGRAM, ASSETS as ASSETS_DIAGRAM, INPUT as INPUT_DIAGRAM, AUDIO as AUDIO_DIAGRAM
 
 SRC = f"{GITHUB_URL}/blob/main/src/ASGE"
 
@@ -576,6 +576,167 @@ float x = slide.Value();       // eased value; slide.IsFinished() once the durat
 <a href="../../examples/rotation_demo.html">Rotation demo</a> &middot; <a href="../../examples/path_following_demo.html">Path following demo</a></p>
 """
 
+QUESTS = '''
+<h1>Quests</h1>
+<p class="lede">A quest is a task the player can take on, made of stages that advance when gameplay events happen.
+The quest system watches events; it never polls the world.</p>
+
+<h2>The concept</h2>
+<p>A quest such as "Wolves of the Forest" is a small state machine. It is made of <strong>stages</strong> played in order,
+and each stage has <strong>objectives</strong> (kill five wolves, enter the den). When every required objective of the
+current stage is done, the quest moves on; a stage marked final completes it. A quest is not a level: one level can hold
+many quests and one quest can span levels.</p>
+
+<h3>Definition and progress are separate</h3>
+<p>What a quest <em>is</em> (its stages, objectives and texts) never changes while the game runs, so it can be loaded from a
+data file. What a quest has <em>done so far</em> (its state, its current stage, one counter per objective) is a small
+separate record per quest. Keeping them apart makes saving trivial: a save stores only the records and the definitions are
+reloaded from the files.</p>
+<h3>Why events, not polling</h3>
+<p>The cheap way to track "kill five wolves" is to check a kill counter every frame. It couples the quest code to the combat
+code and scales badly. The alternative is for the game to announce what happened ("an enemy of type wolf was killed") and for
+the quest system to react only then. State-like goals work the same way: the inventory announces when the herb count
+changes, and a timer announces when it runs out.</p>
+<h3>Flags, conditions and branching</h3>
+<p>Quests rarely run in a straight line. A <strong>flag</strong> is a named true/false value shared by every quest ("spared
+the pup"). A <strong>condition</strong> asks a question about the world (a flag, another quest's state, the player's level)
+and gates things: whether a quest may start, or which stage follows. Conditions only read state; changing the world is what
+<strong>actions</strong> are for.</p>
+
+<h2>How ASGE does it</h2>
+<table>
+<thead><tr><th>Piece</th><th>Job</th></tr></thead>
+<tbody>
+<tr><td><code>EventBus</code></td><td>Delivers typed events. It knows nothing about quests (see <a href="events-signals.html">Events &amp; signals</a>).</td></tr>
+<tr><td><code>QuestEventRegistry</code></td><td>The vocabulary quest files can use: the events, filter types, actions and conditions the game registered.</td></tr>
+<tr><td><code>QuestSetLoader</code></td><td>Reads the XML and checks every name and value against the registry. A failed load leaves the current set untouched.</td></tr>
+<tr><td><code>QuestManager</code></td><td>Owns the registry, the loaded quests and their progress. Listens to events and advances stages.</td></tr>
+<tr><td><code>FlagStore</code></td><td>The world flags of the loaded set, shared by all its quests.</td></tr>
+</tbody>
+</table>
+<p>None of these are ECS components: they are engine-level objects the game creates once.</p>
+
+''' + QUEST_SETUP_DIAGRAM + '''
+<h3>1. Describe the events in C++</h3>
+<p>A game event is a plain struct. Reflecting its fields with <code>ASGE_REFLECT</code> is what makes them visible to quest files (the
+<a href="../../editor/index.html">editor</a> reads the same reflection): a field <code>m_Target</code> is filtered as <code>target</code>.
+Fields of an id type are matched by name through a <code>NameTable</code>.</p>
+''' + code_card("quest_setup.cpp", "cpp", '''struct EnemyKilled { EntityTypeId m_Target; };
+ASGE_REFLECT( EnemyKilled, &T::m_Target );
+
+struct GiveReward : asge::game::quest::Action {};
+ASGE_REFLECT_DERIVED( GiveReward, asge::game::quest::Action );
+
+NameTable<EntityTypeId> entityTypes { { "wolf", { 1 } }, { "bear", { 2 } } };
+
+EventBus bus;
+QuestManager quests( vfs, bus );
+QuestEventRegistry& registry = quests.Registry();
+
+registry.RegisterNameFilter( entityTypes );
+registry.Register<EnemyKilled>( "EnemyKilled" );
+registry.RegisterAction<GiveReward>(
+    []( GiveReward const&, QuestContext const& ) { /* give the reward */ } );
+
+quests.LoadQuestSet( "assets/questset.xml" );''') + '''
+<h3>2. Write the quests as data</h3>
+<p>A <em>quest set</em> file declares the world flags and lists one file per quest. Register events and actions before
+loading, because the loader checks the quest files against the registry.</p>
+''' + code_card("questset.xml", "xml", '''<QuestSet>
+    <Flags>
+        <Flag name="spared_pup" />
+    </Flags>
+    <Quest name="wolves_of_the_forest" path="assets/quest_1.xml" />
+    <Quest name="the_hunters_trust"    path="assets/quest_2.xml" />
+</QuestSet>''') + code_card("quest_1.xml", "xml", '''<Quest id="wolves_of_the_forest" title="Wolves of the Forest">
+
+  <Stage id="hunt" next="done" initial="true">
+    <Description>Kill 5 wolves in the forest.</Description>
+    <Objective id="kill_wolves" type="EnemyKilled" target="wolf" count="5"/>
+    <Objective id="find_den" type="AreaEntered" target="wolf_den" optional="true"/>
+  </Stage>
+
+  <Stage id="done" final="true">
+    <Description>The hunter thanks you.</Description>
+    <OnEnter>
+      <SetFlag name="spared_pup" value="true"/>
+      <Action name="GiveReward"/>
+    </OnEnter>
+  </Stage>
+
+</Quest>''') + '''
+<p>In an <code>&lt;Objective&gt;</code>, <code>id</code>, <code>type</code>, <code>count</code> and <code>optional</code> are
+reserved; every other attribute is a <em>filter</em> on the event's fields, and the event matches only when all filters
+match. An objective with no filters matches every event of its type. A quest can also declare
+<code>&lt;Prerequisites&gt;</code> (conditions that must hold to start), <code>&lt;Excludes&gt;</code> (quests it locks when
+it starts) and <code>&lt;FailIf&gt;</code> (events that fail it). Conditions are <code>QuestCompleted</code>,
+<code>QuestStatus</code>, <code>Flag</code>, <code>Condition</code> (a game-registered check), and the combinators
+<code>AllOf</code>, <code>AnyOf</code> and <code>Not</code>. A stage can hold <code>&lt;Transition goto="..."&gt;</code>
+elements whose conditions pick the next stage instead of <code>next</code>.</p>
+
+<h3>3. Start quests and emit events</h3>
+<p>The game decides when a quest starts; the quest system does not know about levels or NPCs. After that, gameplay code just
+emits events.</p>
+''' + code_card("play.cpp", "cpp", '''if ( quests.CanStart( "wolves_of_the_forest" ) )
+    quests.Start( "wolves_of_the_forest" );
+
+bus.Emit( EnemyKilled{ { 1 } } );   // a wolf: counts toward kill_wolves''') + '''
+
+<h3>Quest states</h3>
+<p>Every quest starts <code>Available</code>. <code>Start()</code> makes it <code>Active</code>, and from there it ends
+<code>Completed</code> or <code>Failed</code>. A quest is <code>Locked</code> only when another quest's
+<code>&lt;Excludes&gt;</code> locked it. Starting a <code>Locked</code> quest fails, and starting one that already ran does
+nothing.</p>
+''' + QUEST_STATES_DIAGRAM + '''
+<h3>What happens when an event is emitted</h3>
+<ol>
+  <li>Every <em>active</em> quest looks at the event. If it matches one of the quest's <code>FailIf</code> events, the quest
+  becomes <code>Failed</code> and goes no further.</li>
+  <li>Otherwise each objective of the quest's <em>current</em> stage that the event matches gains one (up to its
+  <code>count</code>). Objectives of other stages are never touched.</li>
+  <li>If that completes the stage (every non-optional objective is at its count), the next stage is chosen: the first
+  <code>Transition</code> whose conditions hold, otherwise <code>next</code>. A final stage completes the quest.</li>
+  <li>Only now, once every quest has seen the event, the hooks run: <code>Failed</code> hooks first, then for each advanced
+  quest its stage-completed hook, the new stage's <code>OnEnter</code> steps in file order, the stage-entered hook and, for a
+  final stage, the quest-completed hook.</li>
+</ol>
+''' + QUEST_EVENT_DIAGRAM + '''
+<p>Running the hooks after the loop is deliberate: an action that emits another event cannot move a quest that has not yet
+handled the first one. One event moves a quest forward by at most one stage. Everything happens synchronously inside
+<code>Emit</code>; nothing runs per frame.</p>
+
+<h3>Lifecycle hooks</h3>
+<p>The manager exposes <code>ConnectOnQuestEntered</code>, <code>ConnectOnQuestStageEntered</code>,
+<code>ConnectOnQuestStageCompleted</code>, <code>ConnectOnQuestCompleted</code> and <code>ConnectOnQuestFailed</code>. Each
+calls back with a <code>QuestContext</code> holding the quest instance, the stage the hook is about and the flags. The context
+refers into the manager, so do not keep it past the call. This is where a game updates its quest log, plays a sound or hands
+out a reward.</p>
+
+<h3>Saving progress</h3>
+<p><code>SaveProgress()</code> returns an XML node with the flags and each quest's state, current stage and objective
+counters; <code>LoadProgress()</code> restores it. Load the quest set first: definitions are not saved. Anything missing from
+the save is reset, <code>OnEnter</code> steps and hooks do not run again, and a bad save changes nothing.</p>
+
+<h3>In the editor</h3>
+<p>The level editor has a quest panel that edits these same files (<a href="../../editor/design-quests.html">Design quests</a>). It loads the game's module to learn which events, actions
+and conditions exist, and checks values by field type with the same rules the loader uses, so most mistakes are caught before
+the game runs. Name values (such as <code>target="wolf"</code>) are only fully checked when the game loads the file.</p>
+
+<h3>What it does not do yet</h3>
+<ul>
+  <li>No <code>&lt;Reward&gt;</code> element and no <code>repeatable</code> attribute: use an <code>&lt;Action&gt;</code> in the
+  final stage's <code>OnEnter</code>.</li>
+  <li>Prerequisites are checked when a quest is started or asked about with <code>CanStart</code>, not re-checked when another
+  quest completes.</li>
+  <li>Every flag starts <code>false</code>, and a load resets missing ones to <code>false</code>.</li>
+</ul>
+
+<h2>See also</h2>
+<p>Source: ''' + src("Game/Design/Quests/QuestManager.hpp") + ", " + src("Game/Design/Quests/QuestEventRegistry.hpp") + ", " + src("Game/Design/Quests/QuestData.hpp") + '''.
+<a href="''' + f"{GITHUB_URL}/tree/main/examples/quest_demo" + '''" target="_blank" rel="noopener">Quest demo</a> &middot;
+<a href="events-signals.html">Events &amp; signals</a> &middot; <a href="scenes.html">Scenes</a></p>
+'''
+
 PAGES = [
     ("input", "Input", "How raw keyboard and mouse events become the questions gameplay code asks, such as whether a key is down, was just pressed or was just released, and how the per-frame input state is kept and queried.", INPUT),
     ("rendering", "Rendering", "The thin rendering layer over SDL3: the VideoSystem and window, the abstract IRenderer, textures and sprites, cameras, and how draw calls reach the backend each frame.", RENDERING),
@@ -586,5 +747,6 @@ PAGES = [
     ("scenes", "Scenes", "How a level's entities are saved to a scene file and loaded back by the SceneSerializer, and how the SceneManager keeps one active scene and caches visited ones for instant switching.", SCENES),
     ("physics", "Physics", "How movement, gravity and collisions work: colliders with layers and masks, a QuadTree broad phase feeding a shape-accurate narrow phase, solid push-out, and trigger enter/stay/exit events.", PHYSICS),
     ("ui", "UI", "How menus and HUDs are built from ordinary entities with UI components, created through the Create* helpers, then laid out and made clickable by the layout and interaction systems.", UI),
+    ("quests", "Quests", "How quests are described as stages and objectives in data files, advance from typed gameplay events instead of polling, branch on flags and conditions, report through lifecycle hooks, and save their progress.", QUESTS),
     ("math", "Math", "The maths toolbox the engine leans on: vectors, Rect and Circle shapes, overlap and penetration tests, plus easing curves, tweens and splines for smooth motion.", MATH),
 ]
