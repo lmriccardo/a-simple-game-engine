@@ -80,9 +80,7 @@ def sync():
 
     p = ROOT / "README.md"
     t, crlf = read(p)
-    now = "".join(f"- 🚧 {meta(d)[0]}\n" for d in docs("now"))
-    nxt = ", ".join(meta(d)[0] for d in docs("next"))
-    body = now + (f"- 📋 Next: {nxt}. See [docs/roadmap](docs/roadmap/README.md) for the full plan.\n" if nxt else "")
+    body = "".join(f"- 🚧 {meta(d)[0]}\n" for d in docs("now"))
     write(p, block(t, "status", body), crlf)
 
 
