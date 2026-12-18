@@ -61,11 +61,57 @@ struct InheritedField
     void* ( *m_Upcast )( void* ) = nullptr; // Derived* -> ancestor*
 };
 
-/** @brief Builds one FieldInfo per member pointer in Tuple. */
+/** @brief A member pointer and the attributes attached to it; built by Field(). */
+template<auto Ptr, typename... As>
+struct AttributedField
+{
+    static constexpr auto k_Ptr = Ptr; // The member
+    std::tuple<As...>     m_Attrs;     // Its attributes
+};
+
+/**
+ * @brief Attaches attributes to a member in ASGE_REFLECT: Field<&T::m_X>( Hidden{} ).
+ *
+ * Attributes are any constexpr-constructible types; consumers define their own.
+ */
+template<auto Ptr, typename... As>
+requires std::is_member_object_pointer_v<decltype( Ptr )>
+[[nodiscard]] constexpr AttributedField<Ptr, As...> Field( As... inAttrs )
+{
+    using Member = std::remove_cvref_t<traits::MemberTypeT<decltype( Ptr )>>;
+    static_assert( ( k_AttributeFits<As, Member> && ... ), "an attribute does not fit the type of this field" );
+    return { { inAttrs... } };
+}
+
+/** @brief One AttrEntry per attribute of inAttrs, pointing into it. */
+template<typename... As>
+constexpr std::array<AttrEntry, sizeof...( As )> AttrEntriesOf( std::tuple<As...> const& inAttrs )
+{
+    return std::apply( []( As const&... inValues )
+    {
+        return std::array<AttrEntry, sizeof...( As )>{ AttrEntry{ rtti::TypeIdOf<As>(), &inValues }... };
+    }, inAttrs );
+}
+
+/** @brief The FieldInfo of entry I of Tuple: a member pointer or a Field(). */
+template<auto const& Tuple, std::size_t I>
+FieldInfo FieldInfoAt()
+{
+    using Entry = std::remove_cvref_t<std::tuple_element_t<I, std::remove_cvref_t<decltype( Tuple )>>>;
+    if constexpr ( std::is_member_object_pointer_v<Entry> )
+        return FieldInfo::Make<std::get<I>( Tuple )>();
+    else
+    {
+        static constexpr auto k_Attrs = AttrEntriesOf( std::get<I>( Tuple ).m_Attrs );
+        return FieldInfo::Make<Entry::k_Ptr>( std::span<AttrEntry const>{ k_Attrs } );
+    }
+}
+
+/** @brief Builds one FieldInfo per entry in Tuple. */
 template<auto const& Tuple, std::size_t... Is>
 auto FieldInfoArrayOf( std::index_sequence<Is...> )
 {
-    return std::array<FieldInfo, sizeof...( Is )>{ FieldInfo::Make<std::get<Is>( Tuple )>()... };
+    return std::array<FieldInfo, sizeof...( Is )>{ FieldInfoAt<Tuple, Is>()... };
 }
 
 /** @brief T's own fields, in k_Fields order. Static lifetime. */

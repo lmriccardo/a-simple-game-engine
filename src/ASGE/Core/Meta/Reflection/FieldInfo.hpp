@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <span>
 #include <type_traits>
 
 #include <ASGE/Core/Meta/RTTI/RTTI.hpp>
@@ -42,6 +43,36 @@ template<typename T>
     return BasicObjectRef<VoidT>{ std::addressof( inObj ), rtti::TypeIdOf<T>() };
 }
 
+/** @brief One attribute attached to a field: its type and a pointer to its static value. */
+struct AttrEntry
+{
+    rtti::TypeId m_Type;  // TypeIdOf the attribute
+    void const*  m_Value; // The attribute; static lifetime
+};
+
+/** @brief Stock attribute: tools should not offer the field. */
+struct Hidden {};
+
+/**
+ * @brief Stock attribute: the field holds a number between m_Min and m_Max.
+ *
+ * T must be the field's exact type; Field() rejects any other at compile time.
+ */
+template<typename T>
+requires ( std::is_arithmetic_v<T> && !std::is_same_v<T, bool> )
+struct Range
+{
+    T m_Min; // Lowest allowed value
+    T m_Max; // Highest allowed value
+};
+
+/** @brief Whether attribute A may be attached to a member of type Member; true unless specialized. */
+template<typename A, typename Member>
+inline constexpr bool k_AttributeFits = true;
+
+template<typename T, typename Member>
+inline constexpr bool k_AttributeFits<Range<T>, Member> = std::is_same_v<T, Member>;
+
 /** @brief Type-erased descriptor of one data member of a class. */
 class FieldInfo
 {
@@ -50,6 +81,7 @@ class FieldInfo
     rtti::TypeId m_Type;          // Field type, cv stripped
     std::size_t  m_Size;          // sizeof the field
     void* ( *m_Get )( void* );    // Resolves the member on an owner object
+    std::span<AttrEntry const> m_Attrs {}; // Attached attributes
 
     /** @brief Stores the parts Make() derived from a member pointer. */
     FieldInfo( str::StringView inName, rtti::TypeId inOwner, rtti::TypeId inType,
@@ -83,6 +115,33 @@ public:
             }
         };
     }
+
+    /**
+     * @brief Describes the data member Ptr with attributes attached.
+     *
+     * inAttrs must outlive the field; ASGE_REFLECT passes static ones.
+     */
+    template<auto Ptr>
+    [[nodiscard]] static FieldInfo Make(
+        std::span<AttrEntry const> inAttrs, str::StringView inName = rtti::MemberName<Ptr>() )
+    {
+        FieldInfo info = Make<Ptr>( inName );
+        info.m_Attrs = inAttrs;
+        return info;
+    }
+
+    /** @brief The attribute of type A attached to the field; nullptr if none. */
+    template<typename A>
+    [[nodiscard]] A const* Attribute() const noexcept
+    {
+        for ( AttrEntry const& entry : m_Attrs )
+            if ( entry.m_Type == rtti::TypeIdOf<A>() ) return static_cast<A const*>( entry.m_Value );
+        return nullptr;
+    }
+
+    /** @brief True if an attribute of type A is attached. */
+    template<typename A>
+    [[nodiscard]] bool Has() const noexcept { return Attribute<A>() != nullptr; }
 
     /**
      * @brief Untyped address of the field inside inRef.

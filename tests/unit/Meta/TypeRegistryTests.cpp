@@ -14,9 +14,17 @@ struct Leaf : Mid, Tag { std::string m_Name { "leaf" }; };
 struct Empty {};
 struct Plain { int m_A{}; };
 struct Child : Plain { int m_B{}; };
+struct Alias { char const* m_Name; };
+struct Marker {};
+struct Mixed { int m_A{}; int m_B{}; int m_C{}; };
+struct Ranged { float m_Speed{}; int m_Level{}; };
 
 }
 
+ASGE_REFLECT( reflect_test::Ranged, Field<&T::m_Speed>( Range<float>{ 0.f, 10.f } ),
+              Field<&T::m_Level>( Range<int>{ 1, 99 } ) );
+ASGE_REFLECT( reflect_test::Mixed, &T::m_A, Field<&T::m_B>( reflect_test::Alias{ "b" } ),
+              Field<&T::m_C>( reflect_test::Marker{}, Hidden{} ) );
 ASGE_REFLECT( reflect_test::Plain, &T::m_A );
 ASGE_REFLECT_DERIVED( reflect_test::Child, reflect_test::Plain, &T::m_B );
 
@@ -68,6 +76,29 @@ TEST(TypeInfoTest, MakeTypeInfo_ListsOwnThenInheritedFields)
     ASSERT_EQ( info.FieldCount(), 4u );
     EXPECT_EQ( info.FieldAt( 0 ).m_Info->Name(), "m_Name" );
     EXPECT_FALSE( info.FieldAt( 4 ) );
+}
+
+TEST(TypeInfoTest, Fields_CarryTheirAttributes)
+{
+    auto const info = MakeTypeInfo<Mixed>();
+    ASSERT_EQ( info.FieldCount(), 3u );
+    EXPECT_FALSE( info.FieldAt( 0 ).m_Info->Has<Hidden>() );
+    ASSERT_NE( info.FieldAt( 1 ).m_Info->Attribute<Alias>(), nullptr );
+    EXPECT_STREQ( info.FieldAt( 1 ).m_Info->Attribute<Alias>()->m_Name, "b" );
+    EXPECT_FALSE( info.FieldAt( 1 ).m_Info->Has<Marker>() );
+    EXPECT_TRUE( info.FieldAt( 2 ).m_Info->Has<Marker>() );
+    EXPECT_TRUE( info.FieldAt( 2 ).m_Info->Has<Hidden>() );
+}
+
+TEST(TypeInfoTest, Fields_CarryTheirRanges)
+{
+    auto const info = MakeTypeInfo<Ranged>();
+    auto const* speed = info.FieldAt( 0 ).m_Info->Attribute<Range<float>>();
+    auto const* level = info.FieldAt( 1 ).m_Info->Attribute<Range<int>>();
+    ASSERT_TRUE( speed && level );
+    EXPECT_FLOAT_EQ( speed->m_Max, 10.f );
+    EXPECT_EQ( level->m_Min, 1 );
+    EXPECT_EQ( info.FieldAt( 0 ).m_Info->Attribute<Range<int>>(), nullptr );
 }
 
 TEST(TypeInfoTest, MakeTypeInfo_TypeWithoutFieldsIsEmpty)

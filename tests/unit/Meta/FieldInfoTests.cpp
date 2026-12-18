@@ -21,6 +21,9 @@ struct Player
 
 struct Enemy { int m_Health = 30; };
 
+struct Note   { int m_V; };
+struct Absent {};
+
 struct Base    { int m_Id = 1; };
 struct Derived : Base { int m_Extra = 2; };
 
@@ -65,6 +68,41 @@ TEST_F(FieldInfoTest, Make_WithoutNameUsesMemberName)
 TEST_F(FieldInfoTest, Make_SizeMatchesMemberSize)
 {
     EXPECT_EQ( FieldInfo::Make<&Player::m_Name>().Size(), sizeof( std::string ) );
+}
+
+TEST_F(FieldInfoTest, Attribute_FindsByTypeAndIsNullWhenMissing)
+{
+    static constexpr Note note{ 5 };
+    static constexpr AttrEntry entries[] = { { TypeIdOf<Note>(), &note } };
+    auto const field = FieldInfo::Make<&Player::m_Health>( entries );
+
+    ASSERT_NE( field.Attribute<Note>(), nullptr );
+    EXPECT_EQ( field.Attribute<Note>()->m_V, 5 );
+    EXPECT_EQ( field.Attribute<Absent>(), nullptr );
+    EXPECT_TRUE( field.Has<Note>() );
+    EXPECT_EQ( field.Name(), "m_Health" );
+}
+
+static_assert( k_AttributeFits<Range<float>, float> );
+static_assert( !k_AttributeFits<Range<float>, double> );
+static_assert( !k_AttributeFits<Range<float>, bool> );
+static_assert( !k_AttributeFits<Range<int>, std::string> );
+static_assert( k_AttributeFits<Hidden, std::string> );
+
+TEST_F(FieldInfoTest, Range_IsReadBackWithItsBounds)
+{
+    static constexpr Range<float> range{ 0.f, 10.f };
+    static constexpr AttrEntry entries[] = { { TypeIdOf<Range<float>>(), &range } };
+    auto const field = FieldInfo::Make<&Player::m_Speed>( entries );
+
+    ASSERT_NE( field.Attribute<Range<float>>(), nullptr );
+    EXPECT_FLOAT_EQ( field.Attribute<Range<float>>()->m_Max, 10.f );
+    EXPECT_EQ( field.Attribute<Range<int>>(), nullptr );
+}
+
+TEST_F(FieldInfoTest, Make_WithoutAttributesHasNone)
+{
+    EXPECT_FALSE( FieldInfo::Make<&Player::m_Speed>().Has<Note>() );
 }
 
 // ─── Address ──────────────────────────────────────────
