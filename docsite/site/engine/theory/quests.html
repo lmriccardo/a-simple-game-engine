@@ -90,6 +90,20 @@ and gates things: whether a quest may start, or which stage follows. Conditions 
 </table>
 <p>None of these are ECS components: they are engine-level objects the game creates once.</p>
 
+<figure class="diagram">
+<div class="diagram-scroll">
+<svg viewBox="0 0 760 300" role="img" aria-labelledby="qs-title qs-desc" style="min-width:640px">
+<title id="qs-title">How the quest system is put together</title>
+<desc id="qs-desc">The loader reads the quest XML files and checks their names against the registry the game filled in. The registry and the loaded quests belong to the QuestManager.</desc>
+<defs>
+<marker id="qs-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="d-head"/></marker>
+<marker id="qs-arrow-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="d-head-b"/></marker>
+</defs>
+<rect x="14" y="56" width="140" height="64" rx="6" class="d-node"/><text x="84" y="84" text-anchor="middle" class="d-name">Quest files</text><text x="84" y="104" text-anchor="middle" class="d-sub">XML</text><path class="d-arrow" d="M154 88H216" marker-end="url(#qs-arrow)"/><rect x="216" y="56" width="170" height="64" rx="6" class="d-node"/><text x="301" y="84" text-anchor="middle" class="d-name">QuestSetLoader</text><text x="301" y="104" text-anchor="middle" class="d-sub">checks every name</text><path class="d-arrow" d="M386 88H438" marker-end="url(#qs-arrow)"/><rect x="438" y="56" width="308" height="64" rx="6" class="d-node d-focal"/><text x="592" y="84" text-anchor="middle" class="d-name">QuestManager</text><text x="592" y="104" text-anchor="middle" class="d-sub">quests, progress, flags</text><rect x="14" y="176" width="140" height="64" rx="6" class="d-node"/><text x="84" y="204" text-anchor="middle" class="d-name">Your game</text><text x="84" y="224" text-anchor="middle" class="d-sub">events, actions</text><path class="d-arrow" d="M154 208H216" marker-end="url(#qs-arrow)"/><rect x="216" y="176" width="170" height="64" rx="6" class="d-node"/><text x="301" y="204" text-anchor="middle" class="d-name">QuestEventRegistry</text><text x="301" y="224" text-anchor="middle" class="d-sub">the vocabulary</text><path class="d-arrow d-b d-dash" d="M301 176V120" marker-end="url(#qs-arrow-b)"/><text x="311" y="152" class="d-sub">checks against</text><path class="d-arrow" d="M386 208H592V120" marker-end="url(#qs-arrow)"/><text x="604" y="178" class="d-sub">owned by</text><rect x="14" y="272" width="14" height="14" rx="2" class="d-node d-focal"/><text x="36" y="284" class="d-sub">runs the quests</text>
+</svg>
+</div>
+<figcaption>The game registers its events and actions first; the loader then rejects any quest file that uses a name the registry does not know.</figcaption>
+</figure>
 <h3 id="1-describe-the-events-in-c">1. Describe the events in C++</h3>
 <p>A game event is a plain struct. Reflecting its fields with <code>ASGE_REFLECT</code> is what makes them visible to quest files (the
 <a href="../../editor/index.html">editor</a> reads the same reflection): a field <code>m_Target</code> is filtered as <code>target</code>.
@@ -167,6 +181,25 @@ emits events.</p>
 bus.Emit( EnemyKilled{ { 1 } } );   // a wolf: counts toward kill_wolves</code></pre>
 </div>
 
+<h3 id="quest-states">Quest states</h3>
+<p>Every quest starts <code>Available</code>. <code>Start()</code> makes it <code>Active</code>, and from there it ends
+<code>Completed</code> or <code>Failed</code>. A quest is <code>Locked</code> only when another quest's
+<code>&lt;Excludes&gt;</code> locked it. Starting a <code>Locked</code> quest fails, and starting one that already ran does
+nothing.</p>
+<figure class="diagram">
+<div class="diagram-scroll">
+<svg viewBox="0 0 760 268" role="img" aria-labelledby="qt-title qt-desc" style="min-width:640px">
+<title id="qt-title">The states of a quest</title>
+<desc id="qt-desc">Every quest starts Available. Starting it makes it Active. An Active quest becomes Completed when its final stage is entered, or Failed when a FailIf event matches. Another quest's Excludes can lock an Available quest.</desc>
+<defs>
+<marker id="qt-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="d-head"/></marker>
+<marker id="qt-arrow-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="d-head-b"/></marker>
+</defs>
+<rect x="200" y="56" width="130" height="64" rx="6" class="d-node"/><text x="265" y="84" text-anchor="middle" class="d-name">Available</text><text x="265" y="104" text-anchor="middle" class="d-sub">CanStart()</text><rect x="400" y="56" width="130" height="64" rx="6" class="d-node d-focal"/><text x="465" y="84" text-anchor="middle" class="d-name">Active</text><text x="465" y="104" text-anchor="middle" class="d-sub">counts events</text><rect x="650" y="20" width="96" height="60" rx="6" class="d-node"/><text x="698" y="55" text-anchor="middle" class="d-name">Completed</text><rect x="650" y="128" width="96" height="60" rx="6" class="d-node"/><text x="698" y="163" text-anchor="middle" class="d-name">Failed</text><rect x="14" y="168" width="116" height="64" rx="6" class="d-node"/><text x="72" y="205" text-anchor="middle" class="d-name">Locked</text><path class="d-arrow" d="M330 88H400" marker-end="url(#qt-arrow)"/><text x="365" y="80" text-anchor="middle" class="d-sub">Start()</text><path class="d-arrow" d="M530 80H610Q618 80 618 72V58Q618 50 626 50H650" marker-end="url(#qt-arrow)"/><text x="600" y="44" text-anchor="end" class="d-sub">final stage entered</text><path class="d-arrow" d="M530 96H610Q618 96 618 104V150Q618 158 626 158H650" marker-end="url(#qt-arrow)"/><text x="600" y="140" text-anchor="end" class="d-sub">FailIf event matches</text><path class="d-arrow d-b d-dash" d="M265 120V192Q265 200 257 200H130" marker-end="url(#qt-arrow-b)"/><text x="280" y="204" class="d-sub">another quest's Excludes starts</text><rect x="14" y="244" width="14" height="14" rx="2" class="d-node d-focal"/><text x="36" y="256" class="d-sub">running</text>
+</svg>
+</div>
+<figcaption>A Locked quest cannot be started; Completed and Failed are final.</figcaption>
+</figure>
 <h3 id="what-happens-when-an-event-is-emitted">What happens when an event is emitted</h3>
 <ol>
   <li>Every <em>active</em> quest looks at the event. If it matches one of the quest's <code>FailIf</code> events, the quest
@@ -179,6 +212,20 @@ bus.Emit( EnemyKilled{ { 1 } } );   // a wolf: counts toward kill_wolves</code><
   quest its stage-completed hook, the new stage's <code>OnEnter</code> steps in file order, the stage-entered hook and, for a
   final stage, the quest-completed hook.</li>
 </ol>
+<figure class="diagram">
+<div class="diagram-scroll">
+<svg viewBox="0 0 760 332" role="img" aria-labelledby="qe-title qe-desc" style="min-width:640px">
+<title id="qe-title">What happens when a quest event is emitted</title>
+<desc id="qe-desc">The event reaches the registry, which hands it to the manager. For each active quest the manager checks the FailIf events, counts matching objectives, and when the stage is done picks the next stage. After every quest has seen the event, the hooks and OnEnter steps run.</desc>
+<defs>
+<marker id="qe-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="d-head"/></marker>
+<marker id="qe-arrow-b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0 0L10 5L0 10z" class="d-head-b"/></marker>
+</defs>
+<rect x="14" y="72" width="124" height="72" rx="6" class="d-node"/><text x="76" y="104" text-anchor="middle" class="d-name">Emit</text><text x="76" y="124" text-anchor="middle" class="d-sub">bus.Emit(T)</text><path class="d-arrow" d="M138 108H166" marker-end="url(#qe-arrow)"/><rect x="166" y="72" width="124" height="72" rx="6" class="d-node"/><text x="228" y="104" text-anchor="middle" class="d-name">Registry</text><text x="228" y="124" text-anchor="middle" class="d-sub">OnEvent</text><path class="d-arrow" d="M290 108H318" marker-end="url(#qe-arrow)"/><rect x="308" y="44" width="446" height="112" rx="10" class="d-node d-ghost"/><text x="320" y="62" class="d-sub">for each active quest</text><rect x="318" y="72" width="124" height="72" rx="6" class="d-node"/><text x="380" y="104" text-anchor="middle" class="d-name">FailIf?</text><text x="380" y="124" text-anchor="middle" class="d-sub">event matches</text><path class="d-arrow" d="M442 108H470" marker-end="url(#qe-arrow)"/><text x="456" y="100" text-anchor="middle" class="d-sub">no</text><rect x="470" y="72" width="124" height="72" rx="6" class="d-node"/><text x="532" y="104" text-anchor="middle" class="d-name">Count</text><text x="532" y="124" text-anchor="middle" class="d-sub">per objective</text><path class="d-arrow" d="M594 108H622" marker-end="url(#qe-arrow)"/><rect x="622" y="72" width="124" height="72" rx="6" class="d-node"/><text x="684" y="104" text-anchor="middle" class="d-name">Stage done?</text><text x="684" y="124" text-anchor="middle" class="d-sub">all at count</text><path class="d-arrow d-b" d="M380 144V204" marker-end="url(#qe-arrow-b)"/><text x="392" y="180" class="d-sub">yes</text><rect x="318" y="204" width="124" height="72" rx="6" class="d-node"/><text x="380" y="236" text-anchor="middle" class="d-name">Failed</text><text x="380" y="256" text-anchor="middle" class="d-sub">state set</text><path class="d-arrow d-b" d="M684 144V204" marker-end="url(#qe-arrow-b)"/><text x="696" y="180" class="d-sub">yes</text><rect x="622" y="204" width="124" height="72" rx="6" class="d-node"/><text x="684" y="236" text-anchor="middle" class="d-name">Next stage</text><text x="684" y="256" text-anchor="middle" class="d-sub">goto or next</text><path class="d-arrow" d="M442 240H470" marker-end="url(#qe-arrow)"/><path class="d-arrow" d="M622 240H594" marker-end="url(#qe-arrow)"/><rect x="470" y="204" width="124" height="72" rx="6" class="d-node d-focal"/><text x="532" y="236" text-anchor="middle" class="d-name">Hooks</text><text x="532" y="256" text-anchor="middle" class="d-sub">and OnEnter</text><rect x="14" y="308" width="14" height="14" rx="2" class="d-node d-focal"/><text x="36" y="320" class="d-sub">your callbacks run here</text>
+</svg>
+</div>
+<figcaption>Hooks run only after every quest has seen the event, so an action that emits another event cannot move a quest early. A stage that is not done just waits for the next event.</figcaption>
+</figure>
 <p>Running the hooks after the loop is deliberate: an action that emits another event cannot move a quest that has not yet
 handled the first one. One event moves a quest forward by at most one stage. Everything happens synchronously inside
 <code>Emit</code>; nothing runs per frame.</p>
@@ -214,7 +261,7 @@ the game runs. Name values (such as <code>target="wolf"</code>) are only fully c
 <a href="https://github.com/lmriccardo/a-simple-game-engine/tree/main/examples/quest_demo" target="_blank" rel="noopener">Quest demo</a> &middot;
 <a href="events-signals.html">Events &amp; signals</a> &middot; <a href="scenes.html">Scenes</a></p>
 </article>
-<aside class="toc-wrap"><nav class="toc" aria-label="On this page"><h4>On this page</h4><ul><li class="l2"><a href="#the-concept">The concept</a></li><li class="l3"><a href="#definition-and-progress-are-separate">Definition and progress are separate</a></li><li class="l3"><a href="#why-events-not-polling">Why events, not polling</a></li><li class="l3"><a href="#flags-conditions-and-branching">Flags, conditions and branching</a></li><li class="l2"><a href="#how-asge-does-it">How ASGE does it</a></li><li class="l3"><a href="#1-describe-the-events-in-c">1. Describe the events in C++</a></li><li class="l3"><a href="#2-write-the-quests-as-data">2. Write the quests as data</a></li><li class="l3"><a href="#3-start-quests-and-emit-events">3. Start quests and emit events</a></li><li class="l3"><a href="#what-happens-when-an-event-is-emitted">What happens when an event is emitted</a></li><li class="l3"><a href="#lifecycle-hooks">Lifecycle hooks</a></li><li class="l3"><a href="#saving-progress">Saving progress</a></li><li class="l3"><a href="#in-the-editor">In the editor</a></li><li class="l3"><a href="#what-it-does-not-do-yet">What it does not do yet</a></li><li class="l2"><a href="#see-also">See also</a></li></ul></nav></aside>
+<aside class="toc-wrap"><nav class="toc" aria-label="On this page"><h4>On this page</h4><ul><li class="l2"><a href="#the-concept">The concept</a></li><li class="l3"><a href="#definition-and-progress-are-separate">Definition and progress are separate</a></li><li class="l3"><a href="#why-events-not-polling">Why events, not polling</a></li><li class="l3"><a href="#flags-conditions-and-branching">Flags, conditions and branching</a></li><li class="l2"><a href="#how-asge-does-it">How ASGE does it</a></li><li class="l3"><a href="#1-describe-the-events-in-c">1. Describe the events in C++</a></li><li class="l3"><a href="#2-write-the-quests-as-data">2. Write the quests as data</a></li><li class="l3"><a href="#3-start-quests-and-emit-events">3. Start quests and emit events</a></li><li class="l3"><a href="#quest-states">Quest states</a></li><li class="l3"><a href="#what-happens-when-an-event-is-emitted">What happens when an event is emitted</a></li><li class="l3"><a href="#lifecycle-hooks">Lifecycle hooks</a></li><li class="l3"><a href="#saving-progress">Saving progress</a></li><li class="l3"><a href="#in-the-editor">In the editor</a></li><li class="l3"><a href="#what-it-does-not-do-yet">What it does not do yet</a></li><li class="l2"><a href="#see-also">See also</a></li></ul></nav></aside>
 </div>
 </main>
 <footer class="site-footer">

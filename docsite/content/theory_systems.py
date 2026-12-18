@@ -7,7 +7,7 @@ import html
 
 from _shared import GITHUB_URL, code_card
 from content.theory_animation import ANIMATION_BODY
-from content.diagrams import PHYSICS as PHYSICS_DIAGRAM, SCENES as SCENES_DIAGRAM, RENDERING as RENDERING_DIAGRAM, ASSETS as ASSETS_DIAGRAM, INPUT as INPUT_DIAGRAM, AUDIO as AUDIO_DIAGRAM
+from content.diagrams import PHYSICS as PHYSICS_DIAGRAM, QUEST_EVENT as QUEST_EVENT_DIAGRAM, QUEST_SETUP as QUEST_SETUP_DIAGRAM, QUEST_STATES as QUEST_STATES_DIAGRAM, SCENES as SCENES_DIAGRAM, RENDERING as RENDERING_DIAGRAM, ASSETS as ASSETS_DIAGRAM, INPUT as INPUT_DIAGRAM, AUDIO as AUDIO_DIAGRAM
 
 SRC = f"{GITHUB_URL}/blob/main/src/ASGE"
 
@@ -616,6 +616,7 @@ and gates things: whether a quest may start, or which stage follows. Conditions 
 </table>
 <p>None of these are ECS components: they are engine-level objects the game creates once.</p>
 
+''' + QUEST_SETUP_DIAGRAM + '''
 <h3>1. Describe the events in C++</h3>
 <p>A game event is a plain struct. Reflecting its fields with <code>ASGE_REFLECT</code> is what makes them visible to quest files (the
 <a href="../../editor/index.html">editor</a> reads the same reflection): a field <code>m_Target</code> is filtered as <code>target</code>.
@@ -681,6 +682,12 @@ emits events.</p>
 
 bus.Emit( EnemyKilled{ { 1 } } );   // a wolf: counts toward kill_wolves''') + '''
 
+<h3>Quest states</h3>
+<p>Every quest starts <code>Available</code>. <code>Start()</code> makes it <code>Active</code>, and from there it ends
+<code>Completed</code> or <code>Failed</code>. A quest is <code>Locked</code> only when another quest's
+<code>&lt;Excludes&gt;</code> locked it. Starting a <code>Locked</code> quest fails, and starting one that already ran does
+nothing.</p>
+''' + QUEST_STATES_DIAGRAM + '''
 <h3>What happens when an event is emitted</h3>
 <ol>
   <li>Every <em>active</em> quest looks at the event. If it matches one of the quest's <code>FailIf</code> events, the quest
@@ -693,6 +700,7 @@ bus.Emit( EnemyKilled{ { 1 } } );   // a wolf: counts toward kill_wolves''') + '
   quest its stage-completed hook, the new stage's <code>OnEnter</code> steps in file order, the stage-entered hook and, for a
   final stage, the quest-completed hook.</li>
 </ol>
+''' + QUEST_EVENT_DIAGRAM + '''
 <p>Running the hooks after the loop is deliberate: an action that emits another event cannot move a quest that has not yet
 handled the first one. One event moves a quest forward by at most one stage. Everything happens synchronously inside
 <code>Emit</code>; nothing runs per frame.</p>

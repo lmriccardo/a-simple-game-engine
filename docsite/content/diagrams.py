@@ -407,3 +407,77 @@ BUILD_KINDS = _figure(
     + _legend(340, "the base of every screen", "extends"),
     "The kind is chosen when the scene is created. Layers are attached to screens in the editor; the generated <code>Game.cpp</code> calls <code>AddLayer()</code> for you.",
 )
+
+
+# --- Quests: how the pieces connect, the states, one emitted event ----------------
+
+QUEST_SETUP = _figure(
+    "qs", "How the quest system is put together",
+    "The loader reads the quest XML files and checks their names against the registry the game filled in. The registry and the loaded quests belong to the QuestManager.",
+    300,
+    _node(14, 56, 140, 64, "Quest files", "XML")
+    + _arrow("qs", "M154 88H216")
+    + _node(216, 56, 170, 64, "QuestSetLoader", "checks every name")
+    + _arrow("qs", "M386 88H438")
+    + _node(438, 56, 308, 64, "QuestManager", "quests, progress, flags", focal=True)
+    + _node(14, 176, 140, 64, "Your game", "events, actions")
+    + _arrow("qs", "M154 208H216")
+    + _node(216, 176, 170, 64, "QuestEventRegistry", "the vocabulary")
+    + _arrow("qs", "M301 176V120", dash=True, teal=True)
+    + '<text x="311" y="152" class="d-sub">checks against</text>'
+    + _arrow("qs", "M386 208H592V120")
+    + '<text x="604" y="178" class="d-sub">owned by</text>'
+    + _legend(272, "runs the quests"),
+    "The game registers its events and actions first; the loader then rejects any quest file that uses a name the registry does not know.",
+)
+
+QUEST_STATES = _figure(
+    "qt", "The states of a quest",
+    "Every quest starts Available. Starting it makes it Active. An Active quest becomes Completed when its final stage is entered, or Failed when a FailIf event matches. Another quest's Excludes can lock an Available quest.",
+    268,
+    _node(200, 56, 130, 64, "Available", "CanStart()")
+    + _node(400, 56, 130, 64, "Active", "counts events", focal=True)
+    + _node(650, 20, 96, 60, "Completed")
+    + _node(650, 128, 96, 60, "Failed")
+    + _node(14, 168, 116, 64, "Locked")
+    + _arrow("qt", "M330 88H400")
+    + '<text x="365" y="80" text-anchor="middle" class="d-sub">Start()</text>'
+    + _arrow("qt", "M530 80H610Q618 80 618 72V58Q618 50 626 50H650")
+    + '<text x="600" y="44" text-anchor="end" class="d-sub">final stage entered</text>'
+    + _arrow("qt", "M530 96H610Q618 96 618 104V150Q618 158 626 158H650")
+    + '<text x="600" y="140" text-anchor="end" class="d-sub">FailIf event matches</text>'
+    + _arrow("qt", "M265 120V192Q265 200 257 200H130", dash=True, teal=True)
+    + '<text x="280" y="204" class="d-sub">another quest\'s Excludes starts</text>'
+    + _legend(244, "running"),
+    "A Locked quest cannot be started; Completed and Failed are final.",
+)
+
+QUEST_EVENT = _figure(
+    "qe", "What happens when a quest event is emitted",
+    "The event reaches the registry, which hands it to the manager. For each active quest the manager checks the FailIf events, counts matching objectives, and when the stage is done picks the next stage. After every quest has seen the event, the hooks and OnEnter steps run.",
+    332,
+    _node(14, 72, 124, 72, "Emit", "bus.Emit(T)")
+    + _arrow("qe", "M138 108H166")
+    + _node(166, 72, 124, 72, "Registry", "OnEvent")
+    + _arrow("qe", "M290 108H318")
+    + '<rect x="308" y="44" width="446" height="112" rx="10" class="d-node d-ghost"/>'
+    + '<text x="320" y="62" class="d-sub">for each active quest</text>'
+    + _node(318, 72, 124, 72, "FailIf?", "event matches")
+    + _arrow("qe", "M442 108H470")
+    + '<text x="456" y="100" text-anchor="middle" class="d-sub">no</text>'
+    + _node(470, 72, 124, 72, "Count", "per objective")
+    + _arrow("qe", "M594 108H622")
+    + _node(622, 72, 124, 72, "Stage done?", "all at count")
+    + _arrow("qe", "M380 144V204", teal=True)
+    + '<text x="392" y="180" class="d-sub">yes</text>'
+    + _node(318, 204, 124, 72, "Failed", "state set")
+    + _arrow("qe", "M684 144V204", teal=True)
+    + '<text x="696" y="180" class="d-sub">yes</text>'
+    + _node(622, 204, 124, 72, "Next stage", "goto or next")
+    + _arrow("qe", "M442 240H470")
+    + _arrow("qe", "M622 240H594")
+    + _node(470, 204, 124, 72, "Hooks", "and OnEnter", focal=True)
+    + _legend(308, "your callbacks run here"),
+    "Hooks run only after every quest has seen the event, so an action that emits another event cannot move a quest early. A stage that is not done just waits for the next event.",
+)
+
