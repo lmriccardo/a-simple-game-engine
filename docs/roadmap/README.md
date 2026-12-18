@@ -12,8 +12,7 @@ Where a doc lives says where the work stands. Vision and target platforms are in
 
 ## Now
 <!-- roadmap:now -->
-- [Quest Management System](now/quest-system.md): Events, actions and conditions from reflected types, the quest editor, and value checks by field type.
-- [Reflection and game modules](now/reflection.md): Quest events from reflected types loaded from a game DLL; field attributes are done.
+- Nothing.
 <!-- /roadmap:now -->
 
 ## Next, in this order
@@ -62,6 +61,8 @@ managed scripting, rollback, full manual), [beyond-the-roadmap.md](later/beyond-
 - [Input System](done/input-system.md)
 - [Physics System](done/physics-system.md)
 - [Prefabs and additive scenes](done/prefabs-and-additive-scenes.md)
+- [Quest Management System](done/quest-system.md)
+- [Reflection and game modules](done/reflection.md)
 - [Rendering Primitives](done/rendering-primitives.md)
 - [Rendering System (2D)](done/rendering-system.md)
 - [Scene Management](done/scene-management.md)

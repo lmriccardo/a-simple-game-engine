@@ -9,7 +9,7 @@ quest editor each keep their own copy today.
 editor's last gap (checking name and custom values).
 
 ## Depends on
-Field attributes, done (see [reflection](../now/reflection.md)). Own branch and PR: it
+Field attributes, done (see [reflection](../done/reflection.md)). Own branch and PR: it
 changes the engine's reflection layer, not only quests.
 
 ## Design
