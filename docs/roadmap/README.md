@@ -12,13 +12,12 @@ Where a doc lives says where the work stands. Vision and target platforms are in
 
 ## Now
 <!-- roadmap:now -->
-- Nothing.
+- [Reflection-driven serialization](now/reflection-driven-serialization.md): Write and read reflected structs by walking their fields, so a plain-data component needs no hand-written `Serializer<T>`.
 <!-- /roadmap:now -->
 
 ## Next, in this order
 <!-- roadmap:next -->
-1. [Reflection-driven serialization](next/01-reflection-driven-serialization.md): Write and read reflected structs by walking their fields, so a plain-data component needs no hand-written `Serializer<T>`.
-2. [Level editor](next/02-level-editor.md): Carry on with the editor's own phased roadmap.
+1. [Level editor](next/02-level-editor.md): Carry on with the editor's own phased roadmap.
 <!-- /roadmap:next -->
 
 ## Later
