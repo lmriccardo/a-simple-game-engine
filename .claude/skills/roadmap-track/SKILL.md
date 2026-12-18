@@ -30,8 +30,13 @@ commit as the code. Update the doc if the design changed.
 
 ## 2. Open the PR
 
+Before opening it, run `python scripts/version.py check` (add `--minor` when the work is
+a new system, which the roadmap doc tells you). Put its proposal in the PR body, e.g.
+`Version: engine 0.10.2 -> 0.10.3, editor 2.0 -> 2.1 (applied at release)`. Never edit
+`CMakeLists.txt` in the feature PR: versions are bumped at release, not per PR.
+
 Open the PR only when the user asks (it is outward-facing). The PR body links the
-roadmap doc. Then start the background watch, which re-invokes you when it exits:
+roadmap doc and carries the version proposal. Then start the background watch, which re-invokes you when it exits:
 
 ```bash
 # run with run_in_background: true
@@ -54,3 +59,10 @@ the session ends, `/roadmap-track done <slug>` finishes the job by hand.
   5. Report the PR link. Never merge it yourself.
 
 Never force-push, and never work on the stale `docs/gh-pages-site` branch.
+
+## 4. Release
+
+Only when the user says "release": on a clean, up-to-date `main`, run
+`python scripts/version.py apply` (same `--minor` choice), commit `CMakeLists.txt` as
+`build(versioning): :bookmark: version <engine>e<editor>`, and stop. Pushing the commit
+and the `v<engine>e<editor>` tag is the user's call: the tag triggers the release workflow.
