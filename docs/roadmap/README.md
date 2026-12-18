@@ -29,8 +29,10 @@ Roughly in the order to promote them. Each is an initiative, not a system.
 - [Physics follow-ons](later/physics-follow-ons.md): spatial grid and dynamic AABB tree
   broad phase, raycasts, CCD, character controller. The broad phase goes first: scenes
   slow down silently as colliders grow.
-- [AI](later/ai.md): pathfinding (navigation grid, A*) and behaviour trees; steps 0 to 6
-  of the tree plan are the usable minimum.
+- [Pathfinding](later/pathfinding.md): a navigation grid, A*, smoothing, dynamic
+  obstacles and steering; steps 0 to 4 are the usable minimum. A navmesh is the last step.
+- [Behaviour trees](later/behaviour-trees.md): the decision layer for NPCs; steps 0 to 6
+  are the usable minimum.
 - [Retained UI and animation](later/retained-ui-and-animation.md): widget animation
   (retained-mode widgets are in).
 - [Scripting and events](later/scripting-and-events.md): the `Script` component (the

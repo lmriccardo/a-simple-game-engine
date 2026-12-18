@@ -1,25 +1,22 @@
-# AI — Phase 2
-
-**Status:** In progress. Path following is in; pathfinding and behaviour trees are open.
+# Behaviour trees
 
 *Priority: Tier 3 — worth doing once there are NPCs to drive. Not MVP (no
 `phase-1` doc: an MVP game can move NPCs with plain system code). See
 [README](../README.md). Design notes: `docs/theory/Behaviour Tree Roadmap for
-ASGE.pdf`. Related: [Physics Phase 2](physics-follow-ons.md) (ray casts),
+ASGE.pdf`. Related: [Pathfinding](pathfinding.md) (the movement a tree leaf requests),
+[Physics follow-ons](physics-follow-ons.md) (ray casts),
 [Scripting & Events](scripting-and-events.md) (the event bus a perception
 system can publish on).*
 
 ## Goals
-Reusable building blocks for non-player behaviour: following a route, finding
-one, and deciding what to do next. The deciding part is a behaviour tree (BT):
-a shared, data-driven tree that each agent ticks to pick its current action.
+The deciding part of non-player behaviour: a behaviour tree (BT), a shared,
+data-driven tree that each agent ticks to pick its current action. Moving along
+a route is [pathfinding](pathfinding.md)'s job; a tree only asks for it.
 
 ## Current state
-**Path following exists.** `Path` (Catmull-Rom or linear waypoints, see
-[beyond the roadmap](beyond-the-roadmap.md) item 10), `PathFollow` and
-`PathFollowingSystem` move an entity along its parent's route, expose a heading
-for animation, and can pause and resume. There is no graph-search pathfinding,
-no steering, and no decision layer yet.
+**There is no decision layer yet.** Movement along an authored route exists
+(`Path`, `PathFollow`, `PathFollowingSystem`; see [pathfinding](pathfinding.md)),
+and that is all an NPC can do without game-specific system code.
 
 ## Design notes
 - **A BT is a policy, not a plan.** Every node returns `Success`, `Failure` or
@@ -49,8 +46,7 @@ no steering, and no decision layer yet.
   multi-step planning fit an outer FSM, a utility layer or a planner around it.
 
 ## Tasks
-Behaviour trees, each step ending in something testable and built only on proven
-pieces. A usable minimum is steps 0 to 6.
+Each step ends in something testable and is built only on proven pieces. A usable minimum is steps 0 to 6.
 - [ ] 0. Settle the design decisions above (engine/game boundary, representation,
       parser, memory vs. reactive)
 - [ ] 1. Core tick semantics with no ECS: `Status`, `Sequence`, `Selector` over a
@@ -72,10 +68,7 @@ pieces. A usable minimum is steps 0 to 6.
 - [ ] 10. Scaling: a lower, staggered AI tick rate; event-driven aborts only if
       profiling justifies them
 
-Generic AI building blocks around it:
-- [x] Path following along an authored route (`Path`, `PathFollow`)
-- [ ] Graph-search pathfinding: a navigation grid and A* for NPC movement
-      (tracked in Vikunja, ASGE > Engine)
+Around the tree:
 - [ ] A perception system that writes the blackboard (sight and hearing), kept
       separate from the tree
 - [ ] Optional hybrids, only if a game needs them: a utility-scored selector, an
