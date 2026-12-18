@@ -17,7 +17,7 @@ git log -1 <new-tag> --format=%ai            # release date
 git log <prev-tag>..<new-tag> --format=%an | sort -u   # contributors (usually just lmriccardo)
 ```
 
-Also check `docs/roadmap/*.md` for a milestone that just flipped to
+Also check `docs/roadmap/done/` for a milestone that just flipped to
 **Done** — that's what the overview paragraph should name.
 
 ## Altitude — the one rule that matters

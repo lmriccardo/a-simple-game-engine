@@ -24,7 +24,8 @@ SDL3, with OpenGL/Vulkan/DirectX backends being considered for the future.
 ## Current status
 
 ASGE is under active development, worked through a
-[roadmap](docs/roadmap/README.md) split into phases. As of now:
+[roadmap](docs/roadmap/README.md) that sorts every plan into now, next,
+later and done. As of now:
 
 - ✅ Core engine (application loop, logging, timing, math, memory, concurrency, filesystem)
 - ✅ Rendering primitives (shapes, textures, text)
@@ -38,7 +39,9 @@ ASGE is under active development, worked through a
 - ✅ Rendering system (2D camera, layer ordering, sprite animation, tint, glow, fade)
 - ✅ UI styling (sprite-driven widgets with nine-slice, per-state looks for buttons
   and checkboxes, authored in the editor)
-- 📋 Planned: a collision broad phase (spatial grid, dynamic AABB tree), AI
+- 🚧 Quest Management System
+- 📋 Next: a shared leaf codec and reflection-driven serialization, then the level
+  editor. Later: a collision broad phase (spatial grid, dynamic AABB tree), AI
   (behaviour trees, pathfinding) and a GPU rendering backend — see
   [docs/roadmap](docs/roadmap/README.md) for the full plan.
 
@@ -53,7 +56,7 @@ src/ASGE/       Engine source (Application, Core, Events, Game, Input, Video)
 examples/       Small standalone programs demonstrating each subsystem
 editor/         In-development Dear ImGui level editor (asge-editor)
 tests/          GoogleTest unit test suite
-docs/roadmap/   Design docs and the phased implementation roadmap
+docs/roadmap/   Design docs and the roadmap (now / next / later / done)
 scripts/        Dependency-fetching scripts (SDL3, stb, Dear ImGui) for each platform
 third-party/    Vendored dependencies (fetched by the scripts above)
 cmake/          CMake package config used when ASGE is installed

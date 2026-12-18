@@ -14,11 +14,10 @@ currently goes through SDL3, with other backends (OpenGL/Vulkan/DirectX)
 only a future possibility.
 
 Development follows a roadmap under `docs/roadmap/` — see
-`docs/roadmap/README.md` for the current focus, the status of every system and
-the plans for work that cuts across systems (quests, reflection, the level
-editor), and `docs/roadmap/00-overview.md` for the high-level vision. The MVP
-systems are done; what is left is follow-on phases and those cross-cutting
-streams, so check the README for what is current instead of assuming.
+`docs/roadmap/README.md`: its `now/`, `next/`, `later/` and `done/` folders say
+what is in flight, what is ready to start (each with a full spec), what is only
+an idea and what has shipped. `docs/roadmap/00-overview.md` has the high-level
+vision. Check the README for what is current instead of assuming.
 
 ### Repository layout
 
@@ -26,7 +25,7 @@ streams, so check the README for what is current instead of assuming.
 src/ASGE/       Engine source (Application, Core, Events, Game, Input, Video)
 examples/       Small standalone programs demonstrating each subsystem
 tests/          GoogleTest unit test suite
-docs/roadmap/   Design docs and the phased implementation roadmap
+docs/roadmap/   Design docs and the roadmap (now / next / later / done)
 scripts/        Dependency-fetching scripts (SDL3, stb) for each platform
 third-party/    Vendored dependencies (fetched by the scripts above)
 cmake/          CMake package config used when ASGE is installed
