@@ -563,6 +563,29 @@ th { color: var(--text-muted); font-weight: 600; }
   background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
+/* Collapsible submenus inside a sidebar group */
+.side-sub { margin: 6px 0 0; }
+.side-sub summary {
+  cursor: pointer;
+  list-style: none;
+  padding: 6px 12px;
+  border-left: 2px solid var(--border);
+  color: var(--text);
+  font-weight: 600;
+}
+.side-sub summary::-webkit-details-marker { display: none; }
+.side-sub summary::before {
+  content: "\25B8";
+  display: inline-block;
+  width: 14px;
+  color: var(--text-muted);
+  transition: transform 0.12s ease;
+}
+.side-sub[open] > summary::before { transform: rotate(90deg); }
+.side-sub summary:hover { background: var(--surface-2); }
+.side-sub ul { margin-left: 12px; }
+.side-sub a { padding-left: 12px; }
+
 .toc li a {
   display: block;
   padding: 4px 0 4px 12px;

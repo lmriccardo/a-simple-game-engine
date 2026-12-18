@@ -5,6 +5,8 @@ examples/file_watching/files
 docsite/xml/
 docsite/_site/
 docsite/site/engine/api/
+docsite/site/**/*.html
+docsite/site/assets/search-index.json
 docsite/site/playable/
 __pycache__/
 editor/assets/imgui.ini

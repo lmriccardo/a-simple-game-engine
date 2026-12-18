@@ -499,8 +499,17 @@ PAGES = {"editor/index.html": register(Page(
     "editor/index.html", "Editor overview", "editor", "Guide",
     "asge-editor is a native ImGui-based editor for authoring ASGE scenes visually.",
 ))}
+# Submenu of each guide in the sidebar; the overview stays at the top level.
+SUBMENU = {
+    "Getting started": ["create-a-project", "work-with-scenes", "navigate-the-viewport", "configure-the-game-window"],
+    "Building scenes": ["add-entities-and-components", "add-a-collider", "arrange-the-ui", "follow-a-path", "work-with-prefabs"],
+    "Assets and animation": ["import-and-inspect-assets", "animate-a-sprite"],
+    "Gameplay design": ["design-quests"],
+}
+_SUB_OF = {slug: sub for sub, slugs in SUBMENU.items() for slug in slugs}
 for _slug, _title, _summary, _ in TASKS:
-    PAGES[f"editor/{_slug}.html"] = register(Page(f"editor/{_slug}.html", _title, "editor", "Guide", _summary))
+    PAGES[f"editor/{_slug}.html"] = register(Page(
+        f"editor/{_slug}.html", _title, "editor", "Guide", _summary, _SUB_OF.get(_slug, "")))
 
 
 def build() -> dict[str, str]:

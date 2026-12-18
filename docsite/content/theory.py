@@ -461,9 +461,17 @@ PAGES ={"engine/theory/index.html": register(Page(
     "engine/theory/index.html", "Engine theory", "engine", "Theory",
     "What the main parts of a game engine do, and how ASGE implements them.",
 ))}
+# Submenu of each theory page in the sidebar; the index stays at the top level.
+SUBMENU = {
+    "Foundations": ["ecs", "game-loop", "building-a-game", "events-signals", "memory-threading", "math"],
+    "Input and data": ["input", "filesystem", "assets", "scenes"],
+    "Rendering and media": ["rendering", "animation", "audio", "ui"],
+    "Gameplay": ["physics", "quests"],
+}
+_SUB_OF = {slug: sub for sub, slugs in SUBMENU.items() for slug in slugs}
 for _slug, _title, _summary, _ in FULL_PAGES:
     PAGES[f"engine/theory/{_slug}.html"] = register(Page(
-        f"engine/theory/{_slug}.html", _title, "engine", "Theory", _summary))
+        f"engine/theory/{_slug}.html", _title, "engine", "Theory", _summary, _SUB_OF.get(_slug, "")))
 
 
 def build() -> dict[str, str]:
