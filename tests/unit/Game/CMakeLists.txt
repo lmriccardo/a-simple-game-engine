@@ -11,6 +11,7 @@ add_executable(ASGE_GameTests
     ProjectTests.cpp
     QuestLoaderTests.cpp
     QuestEventRegistryTests.cpp
+    QuestFilterTypesTests.cpp
     QuestManagerTests.cpp
 )
 

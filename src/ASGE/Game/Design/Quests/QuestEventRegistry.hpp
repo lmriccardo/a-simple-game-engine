@@ -13,6 +13,7 @@
 #include "QuestErrors.hpp"
 #include "NameTable.hpp"
 #include "QuestCatalog.hpp"
+#include "QuestFilterTypes.hpp"
 #include "QuestTypes.hpp"
 
 namespace asge::game::quest
@@ -34,17 +35,6 @@ concept ReflectedAs = reflection::HasReflector<T> && std::derived_from<T, Base>
  */
 class QuestEventRegistry : public QuestCatalog
 {
-public:
-    /**
-     * @brief How quest filters compare against fields of one C++ type.
-     */
-    struct FilterType
-    {
-        std::function<bool( void const*, str::StringView )> m_Match;    // (field value, filter text) -> matches
-        std::function<bool( str::StringView )>              m_Validate; // Filter text is usable; empty: any text
-        std::function<bool( void*, str::StringView )>       m_Parse;    // Writes the text into a field; empty: no arguments
-    };
-
 private:
     /** @brief One quest-visible field of an event. */
     struct EventField
@@ -67,7 +57,7 @@ private:
     };
     asge::events::EventBus&                         m_EventBus;    // The event bus on which registers quest events
     std::unordered_map<str::String, EntryFields>    m_Entries;     // Event name -> its quest-visible fields
-    std::unordered_map<rtti::TypeId, FilterType>    m_FilterTypes; // Field type -> how filters match it
+    QuestFilterTypes                                m_FilterTypes; // Field type -> how filters match it
     std::vector<Command<ActionCallback>>            m_Actions;     // Action id -> action
     str::StringMapLookup<std::size_t>               m_ActionNames; // Action names -> action id
     std::vector<Command<ConditionCallback>>         m_Conditions;     // Condition id -> condition
@@ -102,7 +92,7 @@ public:
     /**
      * @brief Returns how filters match fields of type inType; nullptr if it has no filter type.
      */
-    FilterType const* FindFilterType( rtti::TypeId inType ) const noexcept;
+    FilterType const* FindFilterType( rtti::TypeId inType ) const noexcept { return m_FilterTypes.Find( inType ); }
 
     /**
      * @brief Makes fields of type T filterable.
@@ -116,13 +106,7 @@ public:
         Match&& inMatch, std::function<bool( str::StringView )> inValidate = {},
         std::function<bool( void*, str::StringView )> inParse = {}
     ) {
-        m_FilterTypes[ rtti::TypeIdOf<T>() ] = FilterType{
-            [ match = std::forward<Match>( inMatch ) ]( void const* inValue, str::StringView inFilter ) {
-                return match( *static_cast<T const*>( inValue ), inFilter );
-            },
-            std::move( inValidate ),
-            std::move( inParse )
-        };
+        m_FilterTypes.Register<T>( std::forward<Match>( inMatch ), std::move( inValidate ), std::move( inParse ) );
     }
 
     /**
@@ -133,18 +117,7 @@ public:
     template< NameId Id >
     void RegisterNameFilter( NameTable<Id> const& inTable )
     {
-        RegisterFilterType<Id>(
-            [ &inTable ]( Id const& inValue, str::StringView inFilter ) 
-            { return inTable.NameOf( inValue ) == inFilter; },
-            [ &inTable ]( str::StringView inFilter )
-            { return inTable.Contains( inFilter ); },
-            [ &inTable ]( void* outValue, str::StringView inText )
-            {
-                auto const id = inTable.Find( inText );
-                if ( id ) *static_cast<Id*>( outValue ) = *id;
-                return id.has_value();
-            }
-        );
+        m_FilterTypes.RegisterNames( inTable );
     }
 
     /**

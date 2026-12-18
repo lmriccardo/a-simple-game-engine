@@ -8,11 +8,10 @@
 #include <vector>
 
 #include <ASGE/Core/Errors.hpp>
-#include <ASGE/Core/Events/EventBus.hpp>
 #include <ASGE/Core/Formats/XML/XML.hpp>
 #include <ASGE/Core/Meta/RTTI/RTTI.hpp>
 #include <ASGE/Game/Design/Quests/QuestCatalog.hpp>
-#include <ASGE/Game/Design/Quests/QuestEventRegistry.hpp>
+#include <ASGE/Game/Design/Quests/QuestFilterTypes.hpp>
 
 /** @brief Attribute (name, value) pairs of an element that the editor does not interpret. */
 using QuestAttrs = std::vector<std::pair<std::string, std::string>>;
@@ -131,15 +130,14 @@ struct QuestTypesDoc
  */
 class DocCatalog : public asge::game::quest::QuestCatalog
 {
-    QuestTypesDoc const&                  m_Types;   // The types answered from
-    asge::events::EventBus                m_Bus;     // Only so the registry can exist
-    asge::game::quest::QuestEventRegistry m_Filters; // Built-in filter types only
+    QuestTypesDoc const&                m_Types;   // The types answered from
+    asge::game::quest::QuestFilterTypes m_Filters; // Built-in filter types only
 
     bool FieldAccepts( std::vector<QuestTypeDoc> const& inTypes, std::size_t inId,
                        std::string_view inName, std::string_view inValue ) const;
 
 public:
-    explicit DocCatalog( QuestTypesDoc const& inTypes ) : m_Types( inTypes ), m_Filters( m_Bus ) {}
+    explicit DocCatalog( QuestTypesDoc const& inTypes ) : m_Types( inTypes ) {}
 
     bool HasEvent( std::string const& inEventName ) const noexcept override;
     bool HasEventField( std::string const& inEventName, std::string_view inField ) const noexcept override;

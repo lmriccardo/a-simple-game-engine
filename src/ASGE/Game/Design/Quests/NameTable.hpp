@@ -1,6 +1,13 @@
 #pragma once
 
+#include <cassert>
+#include <concepts>
+#include <cstdint>
+#include <initializer_list>
 #include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 #include <unordered_map>
 #include <type_traits>
 #include <ASGE/Core/Strings.hpp>

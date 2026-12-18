@@ -212,7 +212,7 @@ bool DocCatalog::FieldAccepts( std::vector<QuestTypeDoc> const& inTypes, std::si
     auto const index = static_cast<std::size_t>( it - type.m_Fields.begin() );
     if ( index >= type.m_FieldTypes.size() ) return true;
 
-    auto const* filter = m_Filters.FindFilterType( type.m_FieldTypes[index] );
+    auto const* filter = m_Filters.Find( type.m_FieldTypes[index] );
     return !filter || !filter->m_Validate || filter->m_Validate( inValue );
 }
 

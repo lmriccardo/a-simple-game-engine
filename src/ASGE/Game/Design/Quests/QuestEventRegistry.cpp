@@ -2,51 +2,6 @@
 
 #include <algorithm>
 #include <cctype>
-#include <charconv>
-#include <optional>
-
-namespace
-{
-
-/**
- * @brief Parses the whole of inText as a T with std::from_chars.
- *
- * nullopt when the text is not a T or has trailing characters.
- */
-template<typename T>
-std::optional<T> ParseNumber( asge::str::StringView inText )
-{
-    T value{};
-    auto const end = inText.data() + inText.size();
-    auto const [ ptr, ec ] = std::from_chars( inText.data(), end, value );
-    if ( ec != std::errc{} || ptr != end ) return std::nullopt;
-    return value;
-}
-
-/**
- * @brief Registers T as a filter type that parses the filter text and compares with ==.
- *
- * The text is validated at load time, so a filter like level="abc" fails to load.
- */
-template<typename T>
-void RegisterNumber( asge::game::quest::QuestEventRegistry& ioRegistry )
-{
-    // ponytail: re-parses the filter text on every match; cache the parsed value if it shows up in profiles
-    ioRegistry.RegisterFilterType<T>(
-        []( T const& inValue, asge::str::StringView inFilter ) {
-            auto const parsed = ParseNumber<T>( inFilter );
-            return parsed && *parsed == inValue;
-        },
-        []( asge::str::StringView inFilter ) { return ParseNumber<T>( inFilter ).has_value(); },
-        []( void* outValue, asge::str::StringView inText ) {
-            auto const parsed = ParseNumber<T>( inText );
-            if ( parsed ) *static_cast<T*>( outValue ) = *parsed;
-            return parsed.has_value();
-        }
-    );
-}
-
-}
 
 asge::str::String asge::game::quest::QuestTypeName( str::StringView inTypeName )
 {
@@ -67,29 +22,6 @@ asge::str::String asge::game::quest::QuestFieldName( str::StringView inMember )
 asge::game::quest::QuestEventRegistry::QuestEventRegistry(asge::events::EventBus &inBus)
 : m_EventBus( inBus ), m_Alive( std::make_shared<char>() )
 {
-    RegisterFilterType<str::String>(
-        []( str::String const& inValue, str::StringView inFilter ) { return inValue == inFilter; },
-        {},
-        []( void* outValue, str::StringView inText ) { *static_cast<str::String*>( outValue ) = inText; return true; } );
-
-    RegisterFilterType<bool>(
-        []( bool const& inValue, str::StringView inFilter ) { return inFilter == ( inValue ? "true" : "false" ); },
-        []( str::StringView inFilter ) { return inFilter == "true" || inFilter == "false"; },
-        []( void* outValue, str::StringView inText ) {
-            *static_cast<bool*>( outValue ) = inText == "true";
-            return inText == "true" || inText == "false";
-        } );
-
-    RegisterNumber<short>( *this );
-    RegisterNumber<unsigned short>( *this );
-    RegisterNumber<int>( *this );
-    RegisterNumber<unsigned int>( *this );
-    RegisterNumber<long>( *this );
-    RegisterNumber<unsigned long>( *this );
-    RegisterNumber<long long>( *this );
-    RegisterNumber<unsigned long long>( *this );
-    RegisterNumber<float>( *this );
-    RegisterNumber<double>( *this );
 }
 
 asge::Result<asge::str::String const*> asge::game::quest::QuestEventRegistry::AddEvent(
@@ -122,13 +54,6 @@ asge::game::quest::QuestEventRegistry::Fields(str::String const &inEventName) co
 {
     auto it = m_Entries.find( inEventName );
     return it == m_Entries.end() ? nullptr : &it->second;
-}
-
-asge::game::quest::QuestEventRegistry::FilterType const *
-asge::game::quest::QuestEventRegistry::FindFilterType(rtti::TypeId inType) const noexcept
-{
-    auto it = m_FilterTypes.find( inType );
-    return it == m_FilterTypes.end() ? nullptr : &it->second;
 }
 
 asge::game::quest::QuestEventRegistry::ActionCallback const *
