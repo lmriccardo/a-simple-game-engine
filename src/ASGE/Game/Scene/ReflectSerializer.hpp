@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <tuple>
 #include <utility>
 
@@ -24,8 +25,14 @@ struct Transient {};
 /** @brief Field attribute: a reflected class field whose own fields go in the parent table. */
 struct Inline {};
 
+/** @brief Field attribute: a reflected enum stored as its number, not its name. */
+struct AsNumber {};
+
 namespace reflect_details
 {
+
+template<typename T> inline constexpr bool k_IsOptional = false;
+template<typename T> inline constexpr bool k_IsOptional<std::optional<T>> = true;
 
 template<typename T>
 concept IntLeaf = std::is_integral_v<T> && !std::is_same_v<T, bool>;
@@ -38,7 +45,7 @@ concept Leaf = IntLeaf<T> || std::is_floating_point_v<T> || std::is_same_v<T, bo
     || reflection::HasEnumReflector<T>;
 
 template<typename T>
-void WriteLeaf( formats::toml::TOMLTableView& ioTable, str::String const& inKey, T const& inValue )
+void WriteLeaf( formats::toml::TOMLTableView& ioTable, str::String const& inKey, T const& inValue, bool inAsNumber )
 {
     if constexpr ( IntLeaf<T> ) ioTable.Set<std::int64_t>( inKey, static_cast<std::int64_t>( inValue ) );
     else if constexpr ( std::is_same_v<T, math::Float2> )
@@ -50,13 +57,14 @@ void WriteLeaf( formats::toml::TOMLTableView& ioTable, str::String const& inKey,
         ioTable.Set<std::int64_t>( inKey, static_cast<std::int64_t>( graphics::RGBATo32A( inValue ) ) );
     else if constexpr ( std::is_enum_v<T> )
     {
-        if ( auto const name = reflection::EnumName( inValue ) ) ioTable.Set( inKey, str::String( *name ) );
+        if ( inAsNumber ) ioTable.Set<std::int64_t>( inKey, static_cast<std::int64_t>( inValue ) );
+        else if ( auto const name = reflection::EnumName( inValue ) ) ioTable.Set( inKey, str::String( *name ) );
     }
     else ioTable.Set( inKey, inValue );
 }
 
 template<typename T>
-void ReadLeaf( formats::toml::TOMLTableView const& inTable, str::String const& inKey, T& ioValue )
+void ReadLeaf( formats::toml::TOMLTableView const& inTable, str::String const& inKey, T& ioValue, bool inAsNumber )
 {
     if constexpr ( IntLeaf<T> )
     {
@@ -73,6 +81,15 @@ void ReadLeaf( formats::toml::TOMLTableView const& inTable, str::String const& i
     }
     else if constexpr ( std::is_enum_v<T> )
     {
+        if ( inAsNumber )
+        {
+            // Only a number that matches an enumerator is taken
+            auto const number = inTable.Get( inKey, static_cast<std::int64_t>( ioValue ) );
+            for ( auto const& entry : reflection::EnumEntries<T>() )
+                if ( static_cast<std::int64_t>( entry.m_Value ) == number ) ioValue = entry.m_Value;
+            return;
+        }
+
         // An unknown or missing name keeps the current value
         auto const current = reflection::EnumName( ioValue );
         auto const name = inTable.Get<str::String>( inKey, current ? str::String( *current ) : str::String{} );
@@ -113,7 +130,17 @@ void WriteField( T const& inValue, formats::toml::TOMLTableView& ioTable )
     auto const& value = inValue.*MemberAt<T, I>();
     using F = std::remove_cvref_t<decltype( value )>;
 
-    if constexpr ( reflection::HasReflectorFields<F> )
+    if constexpr ( k_IsOptional<F> )
+    {
+        // An optional class is a subtable that exists only while it holds a value
+        static_assert( reflection::HasReflectorFields<typename F::value_type>, "optional of a non-reflected type" );
+        if ( value )
+        {
+            auto child = ioTable.Table( KeyOf( info ) );
+            WriteFields( *value, child );
+        }
+    }
+    else if constexpr ( reflection::HasReflectorFields<F> )
     {
         if ( info.Has<Inline>() ) WriteFields( value, ioTable );
         else
@@ -125,7 +152,7 @@ void WriteField( T const& inValue, formats::toml::TOMLTableView& ioTable )
     else
     {
         static_assert( Leaf<F>, "field type has no reflection serialization: use a hand-written Serializer" );
-        WriteLeaf( ioTable, KeyOf( info ), value );
+        WriteLeaf( ioTable, KeyOf( info ), value, info.Has<AsNumber>() );
     }
 }
 
@@ -138,7 +165,17 @@ void ReadField( T& ioValue, formats::toml::TOMLTableView const& inTable )
     auto& value = ioValue.*MemberAt<T, I>();
     using F = std::remove_cvref_t<decltype( value )>;
 
-    if constexpr ( reflection::HasReflectorFields<F> )
+    if constexpr ( k_IsOptional<F> )
+    {
+        static_assert( reflection::HasReflectorFields<typename F::value_type>, "optional of a non-reflected type" );
+        if ( auto child = inTable.GetTable( KeyOf( info ) ) )
+        {
+            typename F::value_type inner{};
+            ReadFields( inner, child.Value() );
+            value = inner;
+        }
+    }
+    else if constexpr ( reflection::HasReflectorFields<F> )
     {
         if ( info.Has<Inline>() ) ReadFields( value, inTable );
         else if ( auto child = inTable.GetTable( KeyOf( info ) ) ) ReadFields( value, child.Value() );
@@ -146,7 +183,7 @@ void ReadField( T& ioValue, formats::toml::TOMLTableView const& inTable )
     else
     {
         static_assert( Leaf<F>, "field type has no reflection serialization: use a hand-written Serializer" );
-        ReadLeaf( inTable, KeyOf( info ), value );
+        ReadLeaf( inTable, KeyOf( info ), value, info.Has<AsNumber>() );
     }
 }
 

@@ -20,12 +20,12 @@ conversion is an `ASGE_REFLECT` in its header plus deleting its serializer.
 Once `Float2` and colour leaves existed, `Transform`, `UIRect`, `Interactable`,
 `UIButton`, `UICheckbox` and `UISlider` converted too (`Interactable` was only
 overlooked in the first count): 14 in all. Reflected enums then unblocked `UILabel`,
-`UILayoutItem` and `UIProgressBar`: 17 in all.
+`UILayoutItem` and `UIProgressBar`, and optional sub-tables with `AsNumber` unblocked
+`Sprite`: 18 in all.
 
-The other 7 stay hand-written for now: `Sprite` (blend mode saved as a number, optional
-sub-tables), `Collider`, `Hierarchy` (entity references), `Path` (arrays), `Disable`
-(marker), `UIPanel` (a layout variant, shorthand keys) and `UIStateAppearance`
-(per-state sub-tables, optional values).
+The other 6 stay hand-written for now: `Collider`, `Hierarchy` (entity references),
+`Path` (arrays), `Disable` (marker), `UIPanel` (a layout variant, shorthand keys) and
+`UIStateAppearance` (per-state sub-tables, optional values).
 
 ## Design
 The walk writes straight into the TOML table, with no intermediate value and no
@@ -65,6 +65,13 @@ Write(obj, table):
   keeps the field's default for a missing or unknown name, and writes nothing for an
   enumerator with no name, so name every one (`TextAlign::None` included). An enum
   that is not reflected fails to compile.
+- **Optional classes:** a `std::optional<T>` of a reflected class is a subtable that
+  exists only while the optional holds a value (`Sprite`'s `SourceRect` and `Slice`).
+- **`scene::AsNumber{}`** stores an enum as its number, for files that already did
+  (`Sprite`'s blend mode). A read takes only a number that matches a reflected
+  enumerator.
+- `math::Rect` is reflected in `Serialize.hpp` with the keys `x`, `y`, `w` and `h`. A
+  `Collider` keeps its own `m_OffsetX` layout through `Serializer<math::Rect>`.
 - A component with `void AfterLoad()` has it called after a read, for state derived from
   what was loaded (`Transform` sets `m_Dirty`, `UIProgressBar` resets its value).
 - Not needed yet: a `TypeId` table of leaf functions, which only matters for a type not
@@ -86,6 +93,7 @@ Write(obj, table):
 - [x] Convert the 8 plain-data components, deleting their serializers (medium)
 - [x] Reflect enums and store them by name; convert `UILabel`, `UILayoutItem` and
       `UIProgressBar` (medium)
+- [x] Optional classes and `AsNumber`; convert `Sprite` (small)
 - [x] Leaf entries for `Float2` and packed colours, `Inline` and `AfterLoad`, then
       convert `Transform` and the colour-based UI components (medium)
 - [ ] The same walk for XML, once the container question below is answered (medium)

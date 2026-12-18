@@ -163,3 +163,11 @@ struct Serializer<ecs::markers::Disable>
 };
 
 }
+
+// A Rect inside a reflected component is stored as x, y, w and h. A Collider keeps
+// its own m_OffsetX layout through the Serializer<math::Rect> specialization above.
+ASGE_REFLECT( asge::math::Rect,
+    asge::reflection::Field<&T::m_X>( asge::game::scene::Key{ "x" } ),
+    asge::reflection::Field<&T::m_Y>( asge::game::scene::Key{ "y" } ),
+    asge::reflection::Field<&T::m_Width>( asge::game::scene::Key{ "w" } ),
+    asge::reflection::Field<&T::m_Height>( asge::game::scene::Key{ "h" } ) );

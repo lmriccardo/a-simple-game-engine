@@ -4,6 +4,7 @@
 #include <gtest/gtest.h>
 
 #include <cstdint>
+#include <optional>
 #include <string>
 
 namespace reflect_ser_test
@@ -36,6 +37,12 @@ struct Sided
     Side m_Side { Side::Right }; // Stored under its reflected name
 };
 
+struct Optioned
+{
+    std::optional<Inner> m_Maybe {};            // A subtable that exists only while engaged
+    Side                 m_Number { Side::Left }; // Stored as its number
+};
+
 struct Packed
 {
     asge::math::Float2         m_Pos  { 1.0f, 2.0f };       // Stored as m_PosX and m_PosY
@@ -58,6 +65,9 @@ ASGE_REFLECT( reflect_ser_test::Sample,
 ASGE_REFLECT_ENUM( reflect_ser_test::Side,
     asge::reflection::Named( "left", T::Left ), asge::reflection::Named( "right", T::Right ) );
 ASGE_REFLECT( reflect_ser_test::Sided, &T::m_Side );
+ASGE_REFLECT( reflect_ser_test::Optioned,
+    asge::reflection::Field<&T::m_Maybe>( asge::game::scene::Key{ "Maybe" } ),
+    asge::reflection::Field<&T::m_Number>( asge::game::scene::AsNumber{} ) );
 ASGE_REFLECT( reflect_ser_test::Packed,
     &T::m_Pos, &T::m_Tint, asge::reflection::Field<&T::m_Flat>( asge::game::scene::Inline{} ) );
 
@@ -281,6 +291,64 @@ TEST(ReflectSerializerTest, UILabelNoneAlignmentRoundTrips)
     label.m_Align = asge::str::TextAlign::None;
     Serializer<UILabel>::ToToml( label, builder, k_Save() );
     EXPECT_EQ( Serializer<UILabel>::FromToml( builder, k_Load() ).m_Align, asge::str::TextAlign::None );
+}
+
+TEST(ReflectSerializerTest, OptionalIsASubtableOnlyWhileEngaged)
+{
+    using reflect_ser_test::Optioned;
+    TOMLBuilder none;
+    Serializer<Optioned>::ToToml( Optioned{}, none, k_Save() );
+    EXPECT_EQ( none.ToString().find( "Maybe" ), std::string::npos );
+    EXPECT_FALSE( Serializer<Optioned>::FromToml( none, k_Load() ).m_Maybe.has_value() );
+
+    Optioned engaged;
+    engaged.m_Maybe = reflect_ser_test::Inner{ .m_A = 8.0f, .m_B = false };
+    TOMLBuilder some;
+    Serializer<Optioned>::ToToml( engaged, some, k_Save() );
+    EXPECT_NE( some.ToString().find( "[Optioned.Maybe]" ), std::string::npos );
+
+    auto const back = Serializer<Optioned>::FromToml( some, k_Load() ).m_Maybe;
+    ASSERT_TRUE( back.has_value() );
+    EXPECT_FLOAT_EQ( back->m_A, 8.0f );
+    EXPECT_FALSE( back->m_B );
+}
+
+TEST(ReflectSerializerTest, AsNumberStoresTheNumberAndOnlyTakesAnEnumerator)
+{
+    using reflect_ser_test::Optioned;
+    using reflect_ser_test::Side;
+    TOMLBuilder builder;
+    Serializer<Optioned>::ToToml( Optioned{ .m_Number = Side::Right }, builder, k_Save() );
+    EXPECT_NE( builder.ToString().find( "m_Number = 1" ), std::string::npos );
+    EXPECT_EQ( Serializer<Optioned>::FromToml( builder, k_Load() ).m_Number, Side::Right );
+
+    TOMLBuilder outOfRange;
+    outOfRange.Table( "Optioned" ).Set( "m_Number", 9 );
+    EXPECT_EQ( Serializer<Optioned>::FromToml( outOfRange, k_Load() ).m_Number, Side::Left );
+}
+
+TEST(ReflectSerializerTest, SpriteKeepsItsFileLayout)
+{
+    using asge::game::components::Sprite;
+    using asge::game::components::SliceBorders;
+    Sprite sprite;
+    sprite.m_VirtualPath = "a/b.png";
+    sprite.m_BlendMode = asge::video::BlendMode::Additive;
+    sprite.m_SourceRect = asge::math::Rect{ 1.0f, 2.0f, 3.0f, 4.0f };
+    sprite.m_Slice = SliceBorders{ 5.0f, 6.0f, 7.0f, 8.0f };
+
+    TOMLBuilder builder;
+    Serializer<Sprite>::ToToml( sprite, builder, k_Save() );
+    auto const dump = builder.ToString();
+    for ( char const* key : { "m_BlendMode = 2", "[Sprite.SourceRect]", "w = 3.0", "[Sprite.Slice]", "b = 8.0" } )
+        EXPECT_NE( dump.find( key ), std::string::npos ) << key;
+
+    Sprite const back = Serializer<Sprite>::FromToml( builder, k_Load() );
+    EXPECT_EQ( back.m_BlendMode, asge::video::BlendMode::Additive );
+    ASSERT_TRUE( back.m_SourceRect.has_value() );
+    EXPECT_FLOAT_EQ( back.m_SourceRect->m_Height, 4.0f );
+    ASSERT_TRUE( back.m_Slice.has_value() );
+    EXPECT_FLOAT_EQ( back.m_Slice->m_Left, 5.0f );
 }
 
 }
