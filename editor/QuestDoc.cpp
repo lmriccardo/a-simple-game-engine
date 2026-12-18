@@ -200,10 +200,26 @@ bool DocCatalog::HasEventField( std::string const& inEventName, std::string_view
     return HasField( m_Types.m_Events, IdOf( m_Types.m_Events, inEventName ), inField );
 }
 
-bool DocCatalog::IsValidFilter( std::string const& inEventName, std::string_view inField,
-                                std::string_view ) const
+bool DocCatalog::FieldAccepts( std::vector<QuestTypeDoc> const& inTypes, std::size_t inId,
+                               std::string_view inName, std::string_view inValue ) const
 {
-    return HasEventField( inEventName, inField );
+    if ( inId >= inTypes.size() ) return false;
+
+    auto const& type = inTypes[inId];
+    auto const  it   = std::ranges::find( type.m_Fields, inName );
+    if ( it == type.m_Fields.end() ) return false;
+
+    auto const index = static_cast<std::size_t>( it - type.m_Fields.begin() );
+    if ( index >= type.m_FieldTypes.size() ) return true;
+
+    auto const* filter = m_Filters.FindFilterType( type.m_FieldTypes[index] );
+    return !filter || !filter->m_Validate || filter->m_Validate( inValue );
+}
+
+bool DocCatalog::IsValidFilter( std::string const& inEventName, std::string_view inField,
+                                std::string_view inValue ) const
+{
+    return FieldAccepts( m_Types.m_Events, IdOf( m_Types.m_Events, inEventName ), inField, inValue );
 }
 
 std::size_t DocCatalog::FindActionId( std::string_view inName ) const noexcept
@@ -216,14 +232,14 @@ std::size_t DocCatalog::FindConditionId( std::string_view inName ) const noexcep
     return IdOf( m_Types.m_Conditions, inName );
 }
 
-bool DocCatalog::IsValidActionArg( std::size_t inId, std::string_view inName, std::string_view ) const
+bool DocCatalog::IsValidActionArg( std::size_t inId, std::string_view inName, std::string_view inValue ) const
 {
-    return HasField( m_Types.m_Actions, inId, inName );
+    return FieldAccepts( m_Types.m_Actions, inId, inName, inValue );
 }
 
-bool DocCatalog::IsValidConditionArg( std::size_t inId, std::string_view inName, std::string_view ) const
+bool DocCatalog::IsValidConditionArg( std::size_t inId, std::string_view inName, std::string_view inValue ) const
 {
-    return HasField( m_Types.m_Conditions, inId, inName );
+    return FieldAccepts( m_Types.m_Conditions, inId, inName, inValue );
 }
 
 asge::Result<QuestSetDoc> ReadQuestSet( std::filesystem::path const& inPath )
@@ -291,7 +307,10 @@ asge::Result<QuestTypesDoc> ReadModuleTypes( std::filesystem::path const& inPath
         auto const* type = types.Find( id );
         QuestTypeDoc out{ .m_Name = QuestTypeName( type->m_Name ) };
         for ( std::size_t i = 0; i < type->FieldCount(); ++i )
+        {
             out.m_Fields.push_back( QuestFieldName( type->FieldAt( i ).m_Info->Name() ) );
+            out.m_FieldTypes.push_back( type->FieldAt( i ).m_Info->Type() );
+        }
 
         auto& list = type->IsA( asge::rtti::TypeIdOf<Action>() )    ? doc.m_Actions
                    : type->IsA( asge::rtti::TypeIdOf<Condition>() ) ? doc.m_Conditions

@@ -244,6 +244,37 @@ TEST_F( QuestDocTest, ReadModuleTypes_SortsByBaseAndNamesAsQuestFilesDo )
     EXPECT_TRUE( types.Value().m_Conditions[0].m_Fields.empty() );
 }
 
+TEST_F( QuestDocTest, Catalog_ChecksValuesAgainstTheFieldType )
+{
+    auto types = ReadModuleTypes( ASGE_MODULE_QUEST );
+    ASSERT_TRUE( types ) << types.Error().s_Detail;
+    DocCatalog catalog( types.Value() );
+
+    EXPECT_TRUE( catalog.IsValidFilter( "Quest", "reward", "50" ) );
+    EXPECT_FALSE( catalog.IsValidFilter( "Quest", "reward", "abc" ) );
+    EXPECT_FALSE( catalog.IsValidFilter( "Quest", "reward", "5x" ) );
+    EXPECT_TRUE( catalog.IsValidFilter( "Quest", "title", "anything at all" ) );
+    EXPECT_FALSE( catalog.IsValidFilter( "Quest", "missing", "1" ) );
+
+    auto const reward = catalog.FindActionId( "Reward" );
+    EXPECT_TRUE( catalog.IsValidActionArg( reward, "amount", "3" ) );
+    EXPECT_FALSE( catalog.IsValidActionArg( reward, "amount", "three" ) );
+}
+
+TEST_F( QuestDocTest, Catalog_BoolFieldsTakeTrueOrFalseAndUnknownTypesAnything )
+{
+    struct Custom {};
+    QuestTypesDoc const types{
+        .m_Events = { { "Toggled", { "on", "who" },
+                        { asge::rtti::TypeIdOf<bool>(), asge::rtti::TypeIdOf<Custom>() } } },
+    };
+    DocCatalog catalog( types );
+
+    EXPECT_TRUE( catalog.IsValidFilter( "Toggled", "on", "false" ) );
+    EXPECT_FALSE( catalog.IsValidFilter( "Toggled", "on", "yes" ) );
+    EXPECT_TRUE( catalog.IsValidFilter( "Toggled", "who", "whatever" ) );
+}
+
 TEST_F( QuestDocTest, ReadModuleTypes_MissingModuleFails )
 {
     auto types = ReadModuleTypes( m_Dir / "none.dll" );

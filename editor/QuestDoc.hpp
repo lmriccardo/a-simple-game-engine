@@ -8,8 +8,11 @@
 #include <vector>
 
 #include <ASGE/Core/Errors.hpp>
+#include <ASGE/Core/Events/EventBus.hpp>
 #include <ASGE/Core/Formats/XML/XML.hpp>
+#include <ASGE/Core/Meta/RTTI/RTTI.hpp>
 #include <ASGE/Game/Design/Quests/QuestCatalog.hpp>
+#include <ASGE/Game/Design/Quests/QuestEventRegistry.hpp>
 
 /** @brief Attribute (name, value) pairs of an element that the editor does not interpret. */
 using QuestAttrs = std::vector<std::pair<std::string, std::string>>;
@@ -101,6 +104,7 @@ struct QuestTypeDoc
 {
     std::string              m_Name;   // Type name, without namespaces
     std::vector<std::string> m_Fields; // Event filters, or action/condition arguments
+    std::vector<asge::rtti::TypeId> m_FieldTypes = {}; // Type of each field; may be shorter, then unchecked
 };
 
 /** @brief The quest types the game module registers. */
@@ -119,16 +123,23 @@ struct QuestTypesDoc
 [[nodiscard]] asge::Result<QuestTypesDoc> ReadModuleTypes( std::filesystem::path const& inPath );
 
 /**
- * @brief Answers the loader's questions from the module's types; values are not checked.
+ * @brief Answers the loader's questions from the module's types.
  *
- * Action and condition ids are positions in the lists. inTypes must outlive it.
+ * Values are checked against the engine's built-in filter types; fields of any
+ * other type accept any text. Action and condition ids are positions in the
+ * lists. inTypes must outlive it.
  */
 class DocCatalog : public asge::game::quest::QuestCatalog
 {
-    QuestTypesDoc const& m_Types; // The types answered from
+    QuestTypesDoc const&                  m_Types;   // The types answered from
+    asge::events::EventBus                m_Bus;     // Only so the registry can exist
+    asge::game::quest::QuestEventRegistry m_Filters; // Built-in filter types only
+
+    bool FieldAccepts( std::vector<QuestTypeDoc> const& inTypes, std::size_t inId,
+                       std::string_view inName, std::string_view inValue ) const;
 
 public:
-    explicit DocCatalog( QuestTypesDoc const& inTypes ) noexcept : m_Types( inTypes ) {}
+    explicit DocCatalog( QuestTypesDoc const& inTypes ) : m_Types( inTypes ), m_Filters( m_Bus ) {}
 
     bool HasEvent( std::string const& inEventName ) const noexcept override;
     bool HasEventField( std::string const& inEventName, std::string_view inField ) const noexcept override;
