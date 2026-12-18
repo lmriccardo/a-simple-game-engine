@@ -30,8 +30,12 @@ commit as the code. Update the doc if the design changed.
 
 ## 2. Open the PR
 
-Before opening it, run `python scripts/version.py check` (add `--minor` when the work is
-a new system, which the roadmap doc tells you). Put its proposal in the PR body, e.g.
+Before opening it, decide whether the work is big enough for a **minor**: a new system,
+a refactor, a breaking change, or a behavioural change in the engine or the editor.
+Small features and fixes are patches. The script cannot judge size, so you do: read the
+roadmap doc and the diff, state your reasoning in one line, and ask the user when it is
+borderline. Then run `python scripts/version.py check`, adding `--minor` for a minor
+(an editor-only behavioural change counts: the tag carries both numbers). Put its proposal in the PR body, e.g.
 `Version: engine 0.10.2 -> 0.10.3, editor 2.0 -> 2.1 (applied at release)`. Never edit
 `CMakeLists.txt` in the feature PR: versions are bumped at release, not per PR.
 
