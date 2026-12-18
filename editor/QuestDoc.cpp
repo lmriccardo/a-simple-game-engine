@@ -308,8 +308,11 @@ asge::Result<QuestTypesDoc> ReadModuleTypes( std::filesystem::path const& inPath
         QuestTypeDoc out{ .m_Name = QuestTypeName( type->m_Name ) };
         for ( std::size_t i = 0; i < type->FieldCount(); ++i )
         {
-            out.m_Fields.push_back( QuestFieldName( type->FieldAt( i ).m_Info->Name() ) );
-            out.m_FieldTypes.push_back( type->FieldAt( i ).m_Info->Type() );
+            auto const* field = type->FieldAt( i ).m_Info;
+            if ( field->Has<asge::reflection::Hidden>() ) continue;
+
+            out.m_Fields.push_back( QuestFieldName( field->Name() ) );
+            out.m_FieldTypes.push_back( field->Type() );
         }
 
         auto& list = type->IsA( asge::rtti::TypeIdOf<Action>() )    ? doc.m_Actions

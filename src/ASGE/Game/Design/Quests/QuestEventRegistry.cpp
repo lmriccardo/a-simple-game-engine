@@ -104,7 +104,7 @@ asge::Result<asge::str::String const*> asge::game::quest::QuestEventRegistry::Ad
     EntryFields fields;
     for ( reflection::FieldRef const& ref : inFields )
     {
-        if ( !FindFilterType( ref.m_Info->Type() ) ) continue;
+        if ( !FindFilterType( ref.m_Info->Type() ) || ref.m_Info->Has<reflection::Hidden>() ) continue;
 
         str::String name = QuestFieldName( ref.m_Info->Name() );
         if ( std::ranges::contains( fields, name, &EventField::m_Name ) ) return RetType::Err(
@@ -215,7 +215,7 @@ asge::game::quest::QuestEventRegistry::ArgFields(
     for ( reflection::FieldRef const& ref : inFields )
     {
         auto const* type = FindFilterType( ref.m_Info->Type() );
-        if ( !type || !type->m_Parse ) continue;
+        if ( !type || !type->m_Parse || ref.m_Info->Has<reflection::Hidden>() ) continue;
 
         str::String name = QuestFieldName( ref.m_Info->Name() );
         if ( std::ranges::contains( fields, name, &EventField::m_Name ) ) return RetType::Err(

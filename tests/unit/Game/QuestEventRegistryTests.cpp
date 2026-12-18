@@ -49,7 +49,22 @@ struct Clash
     int value{};
 };
 
+struct Tracked
+{
+    std::string m_Id;
+    int         m_Secret{};
+};
+
+struct Tuned : asge::game::quest::Action
+{
+    int m_Count{};
+    int m_Cache{};
+};
+
 }
+
+ASGE_REFLECT( Tracked, &T::m_Id, Field<&T::m_Secret>( Hidden{} ) );
+ASGE_REFLECT_DERIVED( Tuned, asge::game::quest::Action, &T::m_Count, Field<&T::m_Cache>( Hidden{} ) );
 
 ASGE_REFLECT_DERIVED(SpawnWave, asge::game::quest::Action, &T::m_Count, &T::m_Kind, &T::m_Boss);
 ASGE_REFLECT( EnemyKilled, &T::m_Kind, &T::m_Level, &T::m_Entity );
@@ -140,6 +155,23 @@ TEST_F(QuestEventRegistryTest, Register_IncludesFieldOnceItsTypeHasAFilterType)
 
     RegisterEnemyKilled();
     EXPECT_TRUE(m_Registry.HasEventField("EnemyKilled", "entity"));
+}
+
+TEST_F(QuestEventRegistryTest, Register_LeavesOutHiddenFields)
+{
+    ASSERT_TRUE(m_Registry.Register<Tracked>("Tracked"));
+    EXPECT_TRUE(m_Registry.HasEventField("Tracked", "id"));
+    EXPECT_FALSE(m_Registry.HasEventField("Tracked", "secret"));
+}
+
+TEST_F(QuestEventRegistryTest, Actions_LeaveOutHiddenArguments)
+{
+    ASSERT_TRUE(m_Registry.RegisterAction<Tuned>([](Tuned const&, QuestContext const&) {}));
+
+    auto const id = m_Registry.FindActionId("Tuned");
+    ASSERT_NE(id, k_InvalidIndex);
+    EXPECT_TRUE(m_Registry.IsValidActionArg(id, "count", "3"));
+    EXPECT_FALSE(m_Registry.IsValidActionArg(id, "cache", "3"));
 }
 
 TEST_F(QuestEventRegistryTest, Register_InheritedFieldIsFilterable)

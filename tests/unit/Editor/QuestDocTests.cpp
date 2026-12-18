@@ -239,7 +239,9 @@ TEST_F( QuestDocTest, ReadModuleTypes_SortsByBaseAndNamesAsQuestFilesDo )
     EXPECT_EQ( types.Value().m_Events[0].m_Fields, ( std::vector<std::string>{ "reward", "title" } ) );
     ASSERT_EQ( types.Value().m_Actions.size(), 1u );
     EXPECT_EQ( types.Value().m_Actions[0].m_Name, "Reward" );
+    // m_Internal is Hidden, so it is not offered
     EXPECT_EQ( types.Value().m_Actions[0].m_Fields, std::vector<std::string>{ "amount" } );
+    EXPECT_EQ( types.Value().m_Actions[0].m_FieldTypes.size(), 1u );
     ASSERT_EQ( types.Value().m_Conditions.size(), 1u );
     EXPECT_TRUE( types.Value().m_Conditions[0].m_Fields.empty() );
 }
