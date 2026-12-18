@@ -17,9 +17,8 @@ Where a doc lives says where the work stands. Vision and target platforms are in
 
 ## Next, in this order
 <!-- roadmap:next -->
-1. [Leaf codec](next/01-leaf-codec.md): One place that knows how a leaf type (bool, integers, floats, string, name ids) turns into a format-neutral value and back.
-2. [Reflection-driven serialization](next/02-reflection-driven-serialization.md): Write and read reflected structs by walking their fields, so a plain-data component needs no hand-written `Serializer<T>`.
-3. [Level editor](next/03-level-editor.md): Carry on with the editor's own phased roadmap.
+1. [Reflection-driven serialization](next/01-reflection-driven-serialization.md): Write and read reflected structs by walking their fields, so a plain-data component needs no hand-written `Serializer<T>`.
+2. [Level editor](next/02-level-editor.md): Carry on with the editor's own phased roadmap.
 <!-- /roadmap:next -->
 
 ## Later

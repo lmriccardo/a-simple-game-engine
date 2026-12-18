@@ -21,7 +21,7 @@ guessed. Note the `owner/repo` via `gh repo view --json nameWithOwner`.
   (`gh api repos/{owner}/{repo}/milestones -f state=all`). Roadmap files no longer
   carry a system number, so ask if more than one minor could fit.
 - **Title**: Title Case of the filename without its `NN-` prefix, e.g.
-  `01-leaf-codec.md` → `Leaf Codec`.
+  `01-reflection-driven-serialization.md` → `Reflection Driven Serialization`.
 - **Milestone title**: `"0.<N>.0 - <Title>"`, matching the existing convention
   on this repo's milestones (e.g. `0.4.0 - Input System Phase 1`).
 - **Branch name**: `mils/0.<N>.0-<kebab-title>`, e.g. `mils/0.5.0-asset-pipeline`

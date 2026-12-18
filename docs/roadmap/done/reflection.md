@@ -37,8 +37,7 @@ Follows `docs/theory/Dynamic loading of game modules (DLL plugins).md`. ECS and 
 - Quests skip `Hidden` fields: they are not filters or action and condition arguments, and the editor does not list them.
 - Plain `&T::m_X` entries keep working. `FieldInfo` grew, so every game module must be rebuilt.
 
-**Later, each with its own plan and PR**
-- **Leaf codec:** one format-neutral conversion between a leaf type (bool, numbers, string, name ids) and a value, shared by TOML, XML, the inspector and quests.
+**Later, with its own plan and PR**
 - **Reflection-driven serialization:** write and read reflected structs by walking their fields, with the hand-written serializers kept for what reflection cannot express (references, markers, tagged types).
 
 **Each phase** ships with its tests and can be merged on its own.
