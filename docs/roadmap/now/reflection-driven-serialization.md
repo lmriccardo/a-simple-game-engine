@@ -2,7 +2,7 @@
 
 ## Goal
 Write and read reflected structs by walking their fields, so a plain-data component
-needs no hand-written `Serializer<T>`. Today every component has a hand-written
+needs no hand-written `Serializer<T>`. Today most components have a hand-written
 `ToToml` / `FromToml` (see `Game/Scene/Serialize.hpp`).
 
 **Why it is next:** reflection with field attributes is done (see
@@ -12,35 +12,48 @@ needs no hand-written `Serializer<T>`. Today every component has a hand-written
 Nothing open. Own branch and PR.
 
 ## First step
-Count how many components are plain data and write the number here. If most carry
-references or renamed keys, the gain is smaller than it looks and this plan shrinks.
+**Counted: 8 of the 24 serialized components are plain data** and are converted:
+`Velocity`, `Rigidbody`, `Camera`, `Name`, `RenderInfo`, `PathFollow`, `AudioSource`
+and `Animator`. None of the engine's components was reflected before this, so each
+conversion is an `ASGE_REFLECT` in its header plus deleting its serializer.
+
+The other 16 stay hand-written for now: `Transform` (renamed keys, `Float2`, sets
+`m_Dirty` after load), `Sprite` (packed colour, enum, optional sub-tables), `Collider`,
+`Hierarchy` (entity references), `Path` (arrays), `Disable` (marker), and the UI
+components (arrays, enums, and the colour and `StateColors` values that need a leaf
+entry first).
 
 ## Design
-The walk writes straight into the format, with no intermediate value and no allocation.
-It is a template over an `Archive` (TOML first, XML later) that offers
-`Write(key, value)`, `Read(key, value&)` and `BeginTable(key)`.
+The walk writes straight into the TOML table, with no intermediate value and no
+allocation. It is static: the component type is known where `Serializer<T>` is used, so
+the walk iterates `Reflect<T>::k_Fields` and dispatches leaves with `if constexpr`.
+`FieldInfo` supplies the member name and the attributes.
 
 ```
-Write(obj, archive):
-  for each field of the object's TypeInfo:
-    leaf type       -> leaf table: write(archive, key, field ptr)
-    reflected class -> archive.BeginTable(key), recurse
-    container       -> format-specific code
-    else            -> skip or report
+Write(obj, table):
+  for each field of the object's reflected type:
+    Transient       -> skip
+    leaf type       -> table.Set(key, value)
+    reflected class -> recurse into table.Table(key)
+    else            -> compile error: keep a hand-written Serializer
 ```
 
-- **Leaf table:** `TypeId` to a pair of plain function pointers, `write` and `read`, for
-  bool, every integer width, float, double and string. A value type such as `Float2` or
-  a name id registers one pair. No `std::function`, no text parsing path.
+- **Leaf types:** bool, every integer width (stored as int64, range-checked on read),
+  float, double and string. A value type such as `Float2` or a packed colour needs a
+  leaf entry; add one when the first component that uses it converts.
 - **Reading** is the same walk over a default-constructed object, so a missing key keeps
   the field's default (this replaces today's `Get(key, default)` fallbacks). Floats
   accept int values (TOML `y = 528` reads as `528.0`).
-- `Serializer<T>` stays as an **override**: used when a specialization exists,
-  otherwise the walk runs. Components migrate one at a time.
+- `Serializer<T>` stays as an **override**: a constrained partial specialization covers
+  every reflected `T`, and a full specialization still wins. `kTableName` is the
+  unqualified type name.
 - The serializer layer defines its own attributes, `scene::Key{ "m_OffsetX" }` (file
   key differs from the member name) and `scene::Transient{}` (not saved). Reflection
-  stays generic, and `Hidden` is not about saving.
-- A module's leaf entries are dropped on unload, as `RecordingRegistry` does for types.
+  stays generic, and `Hidden` is not about saving. Runtime-only fields are simply left
+  out of `ASGE_REFLECT`.
+- Not needed yet: a `TypeId` table of leaf functions, which only matters for a type not
+  known at compile time (a module's component loaded by the editor), and a format
+  `Archive`, which waits for the XML walk.
 
 ## Stays hand-written
 - Entity and asset references (need `SaveContext` / `LoadContext`, `IdContext`).
@@ -50,19 +63,19 @@ Write(obj, archive):
   `Key` attributes or a migration. Existing scene files must keep loading.
 
 ## Tasks
-- [ ] Count plain-data components, record the number (small)
-- [ ] `Archive` concept and the TOML archive over `TOMLTableView` (small)
-- [ ] Leaf table with the built-in types, plus module unload cleanup (small)
-- [ ] The field walk, write and read, including recursion into reflected classes (medium)
-- [ ] `scene::Key` and `scene::Transient` attributes (small)
-- [ ] Fall back to the walk when no `Serializer<T>` exists (small)
-- [ ] Convert plain-data components one at a time, deleting their serializers (medium)
+- [x] Count plain-data components, record the number (small)
+- [x] The TOML field walk, write and read, including recursion into reflected classes (medium)
+- [x] `scene::Key` and `scene::Transient` attributes (small)
+- [x] Fall back to the walk when no `Serializer<T>` exists (small)
+- [x] Convert the 8 plain-data components, deleting their serializers (medium)
+- [ ] Leaf entries for `Float2` and packed colours, then convert `Transform` and the
+      colour-only UI components (medium)
 - [ ] The same walk for XML, once the container question below is answered (medium)
 
 ## Tests
-Round trip per leaf type; a missing key keeps the default; float read from an int. Per
-converted component: the output equals the old serializer's output on an existing scene
-file, and old files still load.
+Round trip per leaf type; a missing key keeps the default; float read from an int; an
+out-of-range integer keeps the default; `Key` and `Transient`; a converted component
+writes the same keys as before. The existing scene round trip tests still pass.
 
 ## Risks and open questions
 - XML has no arrays: how are containers written?
@@ -71,8 +84,8 @@ file, and old files still load.
 
 ## Out of scope
 References, tagged types and presence markers stay as they are. The quest filter types
-and the editor's check of name and custom values do not use this yet; they can read the
-same leaf table later, as their own item.
+and the editor's check of name and custom values do not use this yet; they can reuse
+the same leaf handling later, as their own item.
 
 ## Done when
 The counted plain-data components have no hand-written serializer, and the scene round

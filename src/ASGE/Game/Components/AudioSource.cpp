@@ -29,19 +29,3 @@ void asge::game::components::SetVolume( AudioSource& inAudioSource, float inVolu
 {
     inAudioSource.m_Volume = inVolume;
 }
-
-void asge::game::scene::Serializer<asge::game::components::AudioSource>::ToToml(
-    T inValue, asge::formats::toml::TOMLTableView inTview, SaveContext const& inCtx ) noexcept
-{
-    inTview.Table( str::String( kTableName ) )
-           .Set<str::String>( "m_VirtualClipPath", inValue.m_VirtualClipPath );
-}
-
-asge::game::components::AudioSource asge::game::scene::Serializer<asge::game::components::AudioSource>::FromToml(
-    asge::formats::toml::TOMLTableView inTview, LoadContext const& inCtx ) noexcept
-{
-    auto table = inTview.Table( str::String( kTableName ) );
-    T result;
-    result.m_VirtualClipPath = table.Get("m_VirtualClipPath", str::String{});
-    return result;
-}

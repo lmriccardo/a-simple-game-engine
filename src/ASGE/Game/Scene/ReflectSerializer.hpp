@@ -1,0 +1,134 @@
+#pragma once
+
+#include <cstdint>
+#include <tuple>
+#include <utility>
+
+#include <ASGE/Core/Meta/Reflection/Reflect.hpp>
+#include <ASGE/Core/Formats/TOML/TOML_TableView.hpp>
+
+namespace asge::game::scene
+{
+
+/** @brief Field attribute: the key in the file, when it differs from the member name. */
+struct Key
+{
+    str::StringView m_Name; // Key written to and read from the file
+};
+
+/** @brief Field attribute: reflected, but never saved. */
+struct Transient {};
+
+namespace reflect_details
+{
+
+template<typename T>
+concept IntLeaf = std::is_integral_v<T> && !std::is_same_v<T, bool>;
+
+template<typename T>
+concept Leaf = IntLeaf<T> || std::is_floating_point_v<T> || std::is_same_v<T, bool> || std::is_same_v<T, str::String>;
+
+template<typename T>
+void WriteLeaf( formats::toml::TOMLTableView& ioTable, str::String const& inKey, T const& inValue )
+{
+    if constexpr ( IntLeaf<T> ) ioTable.Set<std::int64_t>( inKey, static_cast<std::int64_t>( inValue ) );
+    else ioTable.Set( inKey, inValue );
+}
+
+template<typename T>
+void ReadLeaf( formats::toml::TOMLTableView const& inTable, str::String const& inKey, T& ioValue )
+{
+    if constexpr ( IntLeaf<T> )
+    {
+        auto const read = inTable.Get( inKey, static_cast<std::int64_t>( ioValue ) );
+        if ( std::in_range<T>( read ) ) ioValue = static_cast<T>( read );
+    }
+    else if constexpr ( std::is_same_v<T, float> ) ioValue = inTable.Get( inKey, ioValue );
+    else ioValue = inTable.Get<T>( inKey, ioValue );
+}
+
+/** @brief The member pointer of entry I of T's field list. */
+template<typename T, std::size_t I>
+constexpr auto MemberAt() noexcept
+{
+    constexpr auto const& fields = reflection::Reflect<T>::k_Fields;
+    using Entry = std::remove_cvref_t<std::tuple_element_t<I, std::remove_cvref_t<decltype( fields )>>>;
+    if constexpr ( std::is_member_object_pointer_v<Entry> ) return std::get<I>( fields );
+    else return Entry::k_Ptr;
+}
+
+/** @brief The key the field is stored under. */
+inline str::String KeyOf( reflection::FieldInfo const& inInfo )
+{
+    auto const* key = inInfo.Attribute<Key>();
+    return key ? str::String( key->m_Name ) : inInfo.Name();
+}
+
+template<typename T>
+void WriteFields( T const& inValue, formats::toml::TOMLTableView& ioTable );
+
+template<typename T>
+void ReadFields( T& ioValue, formats::toml::TOMLTableView const& inTable );
+
+template<typename T, std::size_t I>
+void WriteField( T const& inValue, formats::toml::TOMLTableView& ioTable )
+{
+    auto const& info = reflection::FieldInfoOf<T>()[I];
+    if ( info.Has<Transient>() ) return;
+
+    auto const& value = inValue.*MemberAt<T, I>();
+    using F = std::remove_cvref_t<decltype( value )>;
+
+    if constexpr ( reflection::HasReflectorFields<F> )
+    {
+        auto child = ioTable.Table( KeyOf( info ) );
+        WriteFields( value, child );
+    }
+    else
+    {
+        static_assert( Leaf<F>, "field type has no reflection serialization: use a hand-written Serializer" );
+        WriteLeaf( ioTable, KeyOf( info ), value );
+    }
+}
+
+template<typename T, std::size_t I>
+void ReadField( T& ioValue, formats::toml::TOMLTableView const& inTable )
+{
+    auto const& info = reflection::FieldInfoOf<T>()[I];
+    if ( info.Has<Transient>() ) return;
+
+    auto& value = ioValue.*MemberAt<T, I>();
+    using F = std::remove_cvref_t<decltype( value )>;
+
+    if constexpr ( reflection::HasReflectorFields<F> )
+    {
+        if ( auto child = inTable.GetTable( KeyOf( info ) ) ) ReadFields( value, child.Value() );
+    }
+    else
+    {
+        static_assert( Leaf<F>, "field type has no reflection serialization: use a hand-written Serializer" );
+        ReadLeaf( inTable, KeyOf( info ), value );
+    }
+}
+
+template<typename T>
+void WriteFields( T const& inValue, formats::toml::TOMLTableView& ioTable )
+{
+    [&]<std::size_t... Is>( std::index_sequence<Is...> )
+    {
+        ( WriteField<T, Is>( inValue, ioTable ), ... );
+    }( std::make_index_sequence<reflection::k_OwnFieldCount<T>>{} );
+}
+
+template<typename T>
+void ReadFields( T& ioValue, formats::toml::TOMLTableView const& inTable )
+{
+    [&]<std::size_t... Is>( std::index_sequence<Is...> )
+    {
+        ( ReadField<T, Is>( ioValue, inTable ), ... );
+    }( std::make_index_sequence<reflection::k_OwnFieldCount<T>>{} );
+}
+
+} // namespace reflect_details
+
+} // namespace asge::game::scene

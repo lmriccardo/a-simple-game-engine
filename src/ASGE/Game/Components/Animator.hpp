@@ -99,24 +99,8 @@ bool IsFinished( Animator const& inAnimator ) noexcept;
 
 }
 
-namespace asge::game::scene
-{
-
-template<>
-struct Serializer<components::Animator>
-{
-    static constexpr str::StringView kTableName = "Animator";
-
-    using T = components::Animator;
-
-    static void ToToml(
-                            T inValue,
-                            asge::formats::toml::TOMLTableView inTview,
-        [[maybe_unused]]    SaveContext const& inCtx ) noexcept;
-
-    static T FromToml(
-                            asge::formats::toml::TOMLTableView inTview,
-        [[maybe_unused]]    LoadContext const& inCtx ) noexcept;
-};
-
-}
+// Persisted fields only; the rest is runtime state.
+ASGE_REFLECT( asge::game::components::Animator,
+    &T::m_ClipSetPath,
+    &T::m_PlaybackSpeed,
+    &T::m_StartPlaying );
