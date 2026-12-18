@@ -100,5 +100,5 @@ native link for a shared branch.
 
 List the branch, the milestone URL, and each issue URL back to the user.
 
-After the branch exists, `git mv` the doc from `next/` to `now/` and update the
-roadmap README, so the folder matches the work.
+After the branch exists, run `python scripts/roadmap.py start <slug>` (the
+`roadmap-track` skill) so the folder and the READMEs match the work.

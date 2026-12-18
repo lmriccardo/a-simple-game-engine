@@ -1,4 +1,6 @@
 # Plan: reflected quest events, loaded from a game DLL
+<!-- name: Reflection and game modules -->
+<!-- summary: Quest events from reflected types loaded from a game DLL; field attributes are done. -->
 
 **Goal:** the editor loads the game's module and learns its quest events from reflection, with no hand-written field list.
 Follows `docs/theory/Dynamic loading of game modules (DLL plugins).md`. ECS and serialization are out of scope.

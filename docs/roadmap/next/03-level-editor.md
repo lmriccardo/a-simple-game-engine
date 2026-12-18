@@ -1,4 +1,5 @@
 # Level editor
+<!-- summary: Carry on with the editor's own phased roadmap. -->
 
 The editor has its own roadmap, which stays where it is:
 [level_editor_roadmap/roadmap.md](../../level_editor_roadmap/roadmap.md).

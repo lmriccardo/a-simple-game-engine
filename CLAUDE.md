@@ -17,7 +17,8 @@ Development follows a roadmap under `docs/roadmap/` — see
 `docs/roadmap/README.md`: its `now/`, `next/`, `later/` and `done/` folders say
 what is in flight, what is ready to start (each with a full spec), what is only
 an idea and what has shipped. `docs/roadmap/00-overview.md` has the high-level
-vision. Check the README for what is current instead of assuming.
+vision. Check the README for what is current instead of assuming. When you start building a roadmap item or its PR merges, use the
+`roadmap-track` skill to keep the folders and the README in step.
 
 ### Repository layout
 

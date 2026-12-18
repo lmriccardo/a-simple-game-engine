@@ -11,19 +11,17 @@ Where a doc lives says where the work stands. Vision and target platforms are in
 | [`done/`](done/) | Shipped. Kept as the record of what was built and why. |
 
 ## Now
-- **Quest system**, on its way to a PR: events, actions and conditions from reflected
-  types, the quest editor, value checks by field type.
-  [now/quest-system.md](now/quest-system.md)
-- **Reflection**: field attributes are done; the rest moved to Next.
-  [now/reflection.md](now/reflection.md)
+<!-- roadmap:now -->
+- [Quest Management System](now/quest-system.md): Events, actions and conditions from reflected types, the quest editor, and value checks by field type.
+- [Reflection and game modules](now/reflection.md): Quest events from reflected types loaded from a game DLL; field attributes are done.
+<!-- /roadmap:now -->
 
 ## Next, in this order
-1. [Leaf codec](next/01-leaf-codec.md): one conversion between a leaf type and a
-   format-neutral value, shared by TOML, XML, the inspector and quests.
-2. [Reflection-driven serialization](next/02-reflection-driven-serialization.md):
-   serialize plain-data components by walking their reflected fields.
-3. [Level editor](next/03-level-editor.md): carry on with its
-   [own roadmap](../level_editor_roadmap/roadmap.md).
+<!-- roadmap:next -->
+1. [Leaf codec](next/01-leaf-codec.md): One place that knows how a leaf type (bool, integers, floats, string, name ids) turns into a format-neutral value and back.
+2. [Reflection-driven serialization](next/02-reflection-driven-serialization.md): Write and read reflected structs by walking their fields, so a plain-data component needs no hand-written `Serializer<T>`.
+3. [Level editor](next/03-level-editor.md): Carry on with the editor's own phased roadmap.
+<!-- /roadmap:next -->
 
 ## Later
 Roughly in the order to promote them. Each is an initiative, not a system.
@@ -53,21 +51,29 @@ managed scripting, rollback, full manual), [beyond-the-roadmap.md](later/beyond-
 (known costs, none measured yet).
 
 ## Done
-[Core engine](done/core-engine.md),
-[rendering primitives](done/rendering-primitives.md),
-[ECS](done/entity-component-system.md), [input](done/input-system.md),
-[asset pipeline](done/asset-pipeline.md), [scene management](done/scene-management.md),
-[physics](done/physics-system.md), [audio](done/audio-system.md),
-[UI framework](done/ui-framework.md), [2D rendering system](done/rendering-system.md),
-[documentation](done/documentation.md),
-[prefabs and additive scenes](done/prefabs-and-additive-scenes.md),
-[UI styling](done/ui-styling.md).
+<!-- roadmap:done -->
+- [Asset Pipeline](done/asset-pipeline.md)
+- [Audio System](done/audio-system.md)
+- [Core Engine](done/core-engine.md)
+- [Documentation](done/documentation.md)
+- [ECS (Entity Component System)](done/entity-component-system.md)
+- [Input System](done/input-system.md)
+- [Physics System](done/physics-system.md)
+- [Prefabs and additive scenes](done/prefabs-and-additive-scenes.md)
+- [Rendering Primitives](done/rendering-primitives.md)
+- [Rendering System (2D)](done/rendering-system.md)
+- [Scene Management](done/scene-management.md)
+- [UI Framework](done/ui-framework.md)
+- [UI Styling and States](done/ui-styling.md)
+<!-- /roadmap:done -->
 
 ## How a doc moves
 `later/` to `next/` when it gets a full spec. `next/` to `now/` when its branch opens.
 `now/` to `done/` when it merges, trimmed to what shipped and where it lives in the
-code. Move it with `git mv`, then update its line in this file: moving is the status
-change, so docs carry no status line of their own.
+code. Moving is the status change, so docs carry no status line of their own.
+`scripts/roadmap.py start|done <slug>` does the move, rewrites links and regenerates
+the Now, Next and Done lists here and the status lines in the root README; the
+`roadmap-track` skill runs it. Only Later is edited by hand.
 
 Every `next/` doc follows one template: Goal and why it is next; Depends on; Design;
 Tasks (a checklist, each with a rough size); Tests; Risks and open questions; Out of

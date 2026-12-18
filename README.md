@@ -39,11 +39,11 @@ later and done. As of now:
 - ✅ Rendering system (2D camera, layer ordering, sprite animation, tint, glow, fade)
 - ✅ UI styling (sprite-driven widgets with nine-slice, per-state looks for buttons
   and checkboxes, authored in the editor)
+<!-- roadmap:status -->
 - 🚧 Quest Management System
-- 📋 Next: a shared leaf codec and reflection-driven serialization, then the level
-  editor. Later: a collision broad phase (spatial grid, dynamic AABB tree), AI
-  (behaviour trees, pathfinding) and a GPU rendering backend — see
-  [docs/roadmap](docs/roadmap/README.md) for the full plan.
+- 🚧 Reflection and game modules
+- 📋 Next: Leaf codec, Reflection-driven serialization, Level editor. See [docs/roadmap](docs/roadmap/README.md) for the full plan.
+<!-- /roadmap:status -->
 
 Separately, an in-development [level editor](docs/level_editor_roadmap/roadmap.md)
 (`asge-editor`, Dear ImGui-based) is being built on top of the engine —

@@ -1,5 +1,7 @@
 """Overview (home) page."""
 import html
+import sys
+from pathlib import Path
 
 from _shared import GITHUB_URL, SITE, Page, code_card, register, render_page
 from content.examples_data import EXAMPLES
@@ -16,28 +18,19 @@ FEATURES = [
     ("Tooling", "A debug logger, timing/profiling utilities (<code>ScopedTimer</code>), a virtual filesystem, and a growing set of runnable examples."),
 ]
 
-ROADMAP = [
-    ("Core Engine", "done", "done/core-engine.md"),
-    ("Rendering Primitives", "done", "done/rendering-primitives.md"),
-    ("Entity-Component-System", "done", "done/entity-component-system.md"),
-    ("Input System", "done", "done/input-system.md"),
-    ("Asset Pipeline", "done", "done/asset-pipeline.md"),
-    ("Scene Management", "done", "done/scene-management.md"),
-    ("Physics", "done", "done/physics-system.md"),
-    ("Audio", "done", "done/audio-system.md"),
-    ("UI Framework", "done", "done/ui-framework.md"),
-    ("Rendering System (2D camera, compositing)", "done", "done/rendering-system.md"),
-    ("UI Styling and States", "done", "done/ui-styling.md"),
-    ("Quest System", "progress", "now/quest-system.md"),
-    ("Optimization (CPU profiling in, more open)", "progress", "later/profiling.md"),
-    ("Leaf Codec and Reflection-driven Serialization", "todo", "next/01-leaf-codec.md"),
-    ("Documentation", "done", "done/documentation.md"),
-    ("GPU Rendering (SDL_GPU, shaders)", "todo", "later/gpu-rendering.md"),
-    ("Broad Phase (spatial grid, dynamic AABB tree)", "todo", "later/physics-follow-ons.md"),
-    ("AI (behaviour trees, pathfinding)", "todo", "later/ai.md"),
-    ("Scripting & Events", "todo", "later/scripting-and-events.md"),
-    ("Networking", "todo", "later/networking.md"),
-]
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+import roadmap  # noqa: E402  (scripts/roadmap.py: the folders are the status)
+
+
+def _roadmap():
+    out = []
+    for folder, status in (("done", "done"), ("now", "progress"), ("next", "todo")):
+        for p in roadmap.docs(folder):
+            out.append((roadmap.meta(p)[0], status, f"{folder}/{p.name}"))
+    return out
+
+
+ROADMAP = _roadmap()
 
 BADGE_LABEL = {"done": "Done", "progress": "In progress", "todo": "Planned"}
 

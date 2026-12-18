@@ -1,4 +1,5 @@
 # Scene Management — Phase 2
+<!-- name: Prefabs and additive scenes -->
 
 
 *See [README](../README.md). Other phases:

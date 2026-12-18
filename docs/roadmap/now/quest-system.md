@@ -1,4 +1,6 @@
 # Quest system plan (ASGE)
+<!-- name: Quest Management System -->
+<!-- summary: Events, actions and conditions from reflected types, the quest editor, and value checks by field type. -->
 
 ## Implementation status
 The sections after this one are the original design. Where they disagree with this section, this section describes the code (`src/ASGE/Game/Design/Quests`).
