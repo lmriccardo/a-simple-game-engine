@@ -52,7 +52,7 @@ The sections after this one are the original design. Where they disagree with th
 ## Possible improvements
 In the order worth doing them:
 
-1. **Check values in the editor.** It checks names and fields, but `level="abc"` is only caught when the game loads. It can also offer a field whose type the game cannot filter on.
+1. **Check name and custom values in the editor.** Values are checked against the field's type, but a field of a name-table or custom filter type accepts any text until the game loads the quest. Needs the leaf codec, or the game exporting its name tables to the editor.
 2. **Parse several XML elements on one line** (`Core/Formats/XML`). `<Not><Flag name="x"/></Not>` on one line fails to load today.
 3. **`<Reward>`**, if an `<Action>` with arguments turns out to be too limited.
 4. **Flag default values** in `<Flags>`. Loading a save resets every missing flag to `false`, so it must then use the declared default.
@@ -80,7 +80,7 @@ In the order worth doing them:
 
 ### Functionality (belongs to a class, not a component)
 - **Save / load**: done by `QuestManager`. It writes and restores `QuestInstance`s only; definitions are reloaded from XML. Becomes its own class only if serialization grows.
-- **Filter conversion** (XML text to value): done by the registry, using converters registered per field type.
+- **Filter conversion** (XML text to value): done by `QuestFilterTypes`, which the registry owns and the editor uses on its own, with converters registered per field type.
 - **Matching**: done by the registry's per-event matching function, called by the manager.
 
 None of these are ECS components. They are engine-level systems and data types outside the ECS.
@@ -383,6 +383,8 @@ Node positions go in a `.layout` file next to each quest file, as Animation Grap
 - Quest paths in a set are virtual. When the file system does not resolve one, the editor looks for a parent folder of the set named like the first path segment.
 - A quest created in the editor is saved as `<id>.xml`; a quest already on disk keeps its file name.
 - A `.asgeproject` names its quest set with a top-level `QuestSet` (virtual path), set from **Designer > Quest > Use as Project Quest Set**. Only then does the generated C++ project get a `QuestManager`, a user-owned `states/RegisterQuests.cpp`, `events/` and `Quests()` in its states.
+- Filter and action arguments are checked against the field's type. A field of a type the editor does not know, such as a name id, accepts any text.
+- A field marked `Hidden` in `ASGE_REFLECT` is not offered.
 
 ## Future steps (add only when a specific problem appears)
 

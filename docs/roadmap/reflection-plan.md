@@ -28,5 +28,16 @@ Follows `docs/theory/Dynamic loading of game modules (DLL plugins).md`. ECS and 
 - The quest editor reads events, actions, conditions and their fields from the loaded types, and reloads after a build.
 - Actions and conditions are types too, derived from `quest::Action` or `quest::Condition`; their fields are the arguments. There is no vocabulary file.
 
+**Phase 5: field attributes (done)**
+- A reflected field can carry attributes: any constexpr type attached in `ASGE_REFLECT` with `Field<&T::m_X>( attrs... )`, read back with `FieldInfo::Attribute<A>()` or `Has<A>()`. Reflection stores them and never interprets them, so each system (quests, serializers, the editor) defines its own.
+- Two stock attributes: `Hidden` (tools should not offer the field) and `Range<T>` (numeric bounds).
+- An attribute that does not fit its field, such as a `Range<float>` on a `bool` or a string, fails to compile.
+- Quests skip `Hidden` fields: they are not filters or action and condition arguments, and the editor does not list them.
+- Plain `&T::m_X` entries keep working. `FieldInfo` grew, so every game module must be rebuilt.
+
+**Later, each with its own plan and PR**
+- **Leaf codec:** one format-neutral conversion between a leaf type (bool, numbers, string, name ids) and a value, shared by TOML, XML, the inspector and quests.
+- **Reflection-driven serialization:** write and read reflected structs by walking their fields, with the hand-written serializers kept for what reflection cannot express (references, markers, tagged types).
+
 **Each phase** ships with its tests and can be merged on its own.
 **Not yet verified:** module loading in Release and on Linux.
