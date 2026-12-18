@@ -243,7 +243,7 @@ counters; <code>LoadProgress()</code> restores it. Load the quest set first: def
 the save is reset, <code>OnEnter</code> steps and hooks do not run again, and a bad save changes nothing.</p>
 
 <h3 id="in-the-editor">In the editor</h3>
-<p>The level editor has a quest panel that edits these same files. It loads the game's module to learn which events, actions
+<p>The level editor has a quest panel that edits these same files (<a href="../../editor/design-quests.html">Design quests</a>). It loads the game's module to learn which events, actions
 and conditions exist, and checks values by field type with the same rules the loader uses, so most mistakes are caught before
 the game runs. Name values (such as <code>target="wolf"</code>) are only fully checked when the game loads the file.</p>
 
