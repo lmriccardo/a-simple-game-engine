@@ -14,6 +14,44 @@ is ECS's Phase 2 doc. A system whose entire scope is one phase still gets a
 - Deliverables
 - Explicitly out of scope (pointing at whichever phase picks it up)
 
+## Current focus
+
+The MVP tiers below are done. This section is what is being worked on now, in
+order; update it when the focus changes. Individual tasks are tracked outside
+this repo, so only the order and the plan documents are kept here.
+
+**Now**
+- **Quest system**, on its way to a PR: events, actions and conditions from
+  reflected types, the quest editor, and value checks by field type. See
+  [quest-system-plan.md](quest-system-plan.md).
+- **Reflection**: field attributes are done. See
+  [reflection-plan.md](reflection-plan.md).
+
+**Next**, in this order
+1. **Leaf codec**: one conversion between a leaf type (bool, numbers, string,
+   name ids) and a format-neutral value, shared by TOML, XML, the inspector
+   and quests. First because everything after it needs it, and it closes the
+   quest editor's last gap (name and custom values).
+2. **Reflection-driven serialization**: write and read reflected structs by
+   walking their fields instead of one hand-written `Serializer<T>` per
+   component. Needs the codec, and starts by counting how many components are
+   plain data.
+3. **Level editor**: carry on with its own
+   [roadmap](../level_editor_roadmap/roadmap.md).
+
+**Later**, in this order
+1. **Collision broad phase follow-ons**: a spatial grid benchmarked against the
+   QuadTree, sizing the QuadTree from the camera, then a dynamic AABB tree. A
+   scene gets slower silently as colliders grow, so this goes before features.
+   See [beyond-the-roadmap.md](beyond-the-roadmap.md) item 9.
+2. **Pathfinding** (navigation grid and A*) for NPC AI:
+   [15.2-ai.md](phase-2/15.2-ai.md).
+3. **Sprite pivot and PathFollow velocity profiles**: polish for animation
+   and movement.
+4. **Profiling tooling**: timing API, benchmark support, hardening. Last,
+   because it only pays once there is content worth profiling; see
+   [optimization-backlog.md](optimization-backlog.md).
+
 ## Recommended implementation order
 
 Reordered 2026-08-19, restructured into `phase-N/` folders with
@@ -109,5 +147,8 @@ docs/roadmap/
   phase-1/10.1-rendering-system.md              - camera, fixed-function effects
   phase-2/10.2-rendering-system.md              - SDL_GPU decision gate onward
   phase-2/15.2-ai.md                            - behaviour trees, pathfinding
+  quest-system-plan.md, reflection-plan.md      - post-MVP plans, in progress
+  beyond-the-roadmap.md, optimization-backlog.md - gaps found after the MVP
+  ../level_editor_roadmap/                      - the editor's own roadmap
   ... one phase-N/<system-number>.<N>-<name>.md per system per phase it has
 ```
