@@ -1,4 +1,5 @@
 #include "ConfigurationManager.hpp"
+#include <ASGE/Core/Filesystem/FileIO.hpp>
 
 #include <sstream>
 

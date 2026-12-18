@@ -1,4 +1,5 @@
 #include "AssetResolver.hpp"
+#include <ASGE/Game/Scene/SerializableComponents.hpp>
 
 #include <ASGE/Core/Math/Interpolation/CatmullRomSpline.hpp>
 #include <ASGE/Core/Functools.hpp>

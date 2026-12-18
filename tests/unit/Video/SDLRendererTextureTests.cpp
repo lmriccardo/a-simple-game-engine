@@ -4,7 +4,8 @@
 #include <ASGE/Video/Graphics/Rendering/RenderError.hpp>
 #include <ASGE/Core/Media/Image.hpp>
 #include <ASGE/Core/Media/Font.hpp>
-#include <ASGE/Core/Math/Math.hpp>
+#include <ASGE/Core/Math/Geometry/Rect.hpp>
+#include <ASGE/Core/Math/LinearAlgebra/Vector2.hpp>
 
 #include <gtest/gtest.h>
 

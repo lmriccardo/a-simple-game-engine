@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <ASGE/Game/Components/Velocity.hpp>
 
 namespace
 {

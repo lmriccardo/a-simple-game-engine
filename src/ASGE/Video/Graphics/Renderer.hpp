@@ -3,7 +3,8 @@
 #include <ASGE/Core/Graphics/Color.hpp>
 #include <ASGE/Core/Media/Image.hpp>
 #include <ASGE/Core/Media/Font.hpp>
-#include <ASGE/Core/Math/Math.hpp>
+#include <ASGE/Core/Math/Geometry/Rect.hpp>
+#include <ASGE/Core/Math/LinearAlgebra/Vector2.hpp>
 #include <ASGE/Core/Errors.hpp>
 #include "Texture.hpp"
 #include "Camera.hpp"

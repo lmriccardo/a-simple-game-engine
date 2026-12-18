@@ -2,7 +2,12 @@
 
 #include <optional>
 #include <vector>
-#include <ASGE/Game/Components.hpp>
+#include <ASGE/Game/Components/Animator.hpp>
+#include <ASGE/Game/Components/AudioSource.hpp>
+#include <ASGE/Game/Components/Path.hpp>
+#include <ASGE/Game/Components/Sprite.hpp>
+#include <ASGE/Game/Components/UI/UILabel.hpp>
+#include <ASGE/Game/Components/UI/UIStateAppearance.hpp>
 #include <ASGE/Video/Graphics/Renderer.hpp>
 #include <ASGE/Core/ECS/Registry.hpp>
 #include <ASGE/Core/Strings.hpp>

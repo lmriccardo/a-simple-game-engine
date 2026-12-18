@@ -1,4 +1,4 @@
-#include <ASGE/Game/Components.hpp>
+#include <ASGE/Game/Scene/SerializableComponents.hpp>
 #include <ASGE/Game/Components/Name.hpp>
 #include <ASGE/Game/Components/UI/UIButton.hpp>
 #include <ASGE/Game/Components/UI/UIProgressBar.hpp>

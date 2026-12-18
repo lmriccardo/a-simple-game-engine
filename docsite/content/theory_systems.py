@@ -610,7 +610,7 @@ asge::math::Tween<float> slide( 0.0f, 100.0f, /* seconds */ 2.0f, Easing::OutQua
 slide.Update( dt );
 float x = slide.Value();       // eased value; slide.IsFinished() once the duration has elapsed""") + """
 <h2>See also</h2>
-<p>Source: """ + src("Core/Math/Math.hpp") + ", " + src("Core/Math/Geometry/Collision.hpp") + ", " + src("Core/Math/Interpolation/Tween.hpp") + """.
+<p>Source: """ + src("Core/Math/Scalar.hpp") + ", " + src("Core/Math/Geometry/Collision.hpp") + ", " + src("Core/Math/Interpolation/Tween.hpp") + """.
 <a href="../../examples/rotation_demo.html">Rotation demo</a> &middot; <a href="../../examples/path_following_demo.html">Path following demo</a></p>
 """
 

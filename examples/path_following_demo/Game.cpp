@@ -1,6 +1,9 @@
 #include "Game.hpp"
 
 #include <algorithm>
+#include <ASGE/Game/Components/Path.hpp>
+#include <ASGE/Game/Components/PathFollow.hpp>
+#include <ASGE/Game/Components/Hierarchy.hpp>
 
 namespace
 {

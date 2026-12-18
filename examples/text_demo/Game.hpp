@@ -1,6 +1,6 @@
 #pragma once
 
-#include <ASGE/ASGE.hpp>
+#include <ASGE/Game/Game.hpp>
 
 class TextDemoState final : public asge::game::state::IGameState<int>
 {

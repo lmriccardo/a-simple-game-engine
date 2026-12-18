@@ -1,4 +1,5 @@
 #include "AssetManager.hpp"
+#include <ASGE/Game/Scene/SerializableComponents.hpp>
 
 #include <ASGE/Game/Components/Sprite.hpp>
 #include <ASGE/Game/Components/AudioSource.hpp>

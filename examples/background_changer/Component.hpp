@@ -1,7 +1,7 @@
 #pragma once
 
 #include <random>
-#include <ASGE/ASGE.hpp>
+#include <ASGE/Core/Graphics/Color.hpp>
 
 namespace asge_g = asge::graphics;
 

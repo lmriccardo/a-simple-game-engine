@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <ASGE/Game/Components/Animator.hpp>
 
 namespace
 {

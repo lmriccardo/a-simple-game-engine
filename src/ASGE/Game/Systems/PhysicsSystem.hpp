@@ -4,7 +4,6 @@
 #include <set>
 #include <ASGE/Core/ECS/Entity.hpp>
 #include <ASGE/Core/ECS/Registry.hpp>
-#include <ASGE/Core/Math/Math.hpp>
 #include <ASGE/Game/Components/Transform.hpp>
 #include <ASGE/Game/Components/Collider.hpp>
 

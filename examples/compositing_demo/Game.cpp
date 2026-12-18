@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <ASGE/Game/Components/Velocity.hpp>
+#include <ASGE/Game/Resources/ScreenFade.hpp>
 
 namespace
 {

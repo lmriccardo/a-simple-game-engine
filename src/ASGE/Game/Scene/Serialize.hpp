@@ -18,7 +18,7 @@ namespace asge::game::scene
  * static_assert fires if some other component is used here before it has one.
  * A specialization is also expected to declare `static constexpr
  * std::string_view kTableName` naming the subtable ToToml/FromToml agree on
- * — that's what lets a generic per-entity walker (see Components.hpp's
+ * — that's what lets a generic per-entity walker (see SerializableComponents.hpp's
  * SerializableComponents) ask "does this entity have a T?" via
  * TOMLTableView::HasTable without hardcoding the name a second time.
  */

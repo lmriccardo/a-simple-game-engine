@@ -4,6 +4,9 @@
 #include <cstddef>
 #include <iterator>
 #include <type_traits>
+#include <ASGE/Game/Components/Velocity.hpp>
+#include <ASGE/Game/Components/Rigidbody.hpp>
+#include <ASGE/Game/Signals.hpp>
 
 namespace
 {

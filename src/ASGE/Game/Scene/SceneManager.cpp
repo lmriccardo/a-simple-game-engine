@@ -5,7 +5,7 @@
 #include <utility>
 
 #include <ASGE/Core/ECS/Hierarchy.hpp>
-#include <ASGE/Game/Components.hpp>
+#include <ASGE/Game/Scene/SerializableComponents.hpp>
 
 void asge::game::scene::SceneManager::CopyEntityComponents(
     ecs::Registry const &inSrc, ecs::Entity inSrcEntity,

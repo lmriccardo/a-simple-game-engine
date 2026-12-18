@@ -1,4 +1,6 @@
-#include <ASGE/Core/Math/Math.hpp>
+#include <ASGE/Core/Math/Interpolation/Easing.hpp>
+#include <ASGE/Core/Math/Interpolation/Tween.hpp>
+#include <ASGE/Core/Math/LinearAlgebra/Vector2.hpp>
 
 #include <gtest/gtest.h>
 

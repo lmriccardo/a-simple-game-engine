@@ -1,9 +1,12 @@
+#include <ASGE/Game/Components/Hierarchy.hpp>
 #include <ASGE/Game/Scene/SceneSerializer.hpp>
 #include <ASGE/Core/Formats/TOML/TOML_Builder.hpp>
 #include <ASGE/Core/ECS/Registry.hpp>
 #include <ASGE/Core/Filesystem/FileIO.hpp>
 #include <ASGE/Core/Filesystem/VirtualFileSystem.hpp>
-#include <ASGE/Game/Components.hpp>
+#include <ASGE/Game/Components/Sprite.hpp>
+#include <ASGE/Game/Components/Transform.hpp>
+#include <ASGE/Game/Components/Velocity.hpp>
 
 #include <gtest/gtest.h>
 

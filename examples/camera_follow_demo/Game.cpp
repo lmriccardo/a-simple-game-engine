@@ -2,6 +2,9 @@
 
 #include <algorithm>
 #include <array>
+#include <ASGE/Game/Components/Velocity.hpp>
+#include <ASGE/Game/Components/Camera.hpp>
+#include <ASGE/Game/Resources/ActiveCamera.hpp>
 
 namespace
 {

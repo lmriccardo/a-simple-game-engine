@@ -1,3 +1,4 @@
+#include <ASGE/Core/ECS/Hierarchy.hpp>
 #include <ASGE/Game/Scene/SceneSerializer.hpp>
 #include <ASGE/Game/Assets/ScenePrefab.hpp>
 #include <ASGE/Game/Assets/AssetErrors.hpp>
@@ -5,7 +6,7 @@
 #include <ASGE/Core/ECS/Registry.hpp>
 #include <ASGE/Core/Filesystem/FileIO.hpp>
 #include <ASGE/Core/Filesystem/VirtualFileSystem.hpp>
-#include <ASGE/Game/Components.hpp>
+#include <ASGE/Game/Components/Transform.hpp>
 
 #include <gtest/gtest.h>
 

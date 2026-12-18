@@ -26,7 +26,7 @@
  * inLayer/inMask parameters and components::LayersCanCollide.
  */
 
-#include <ASGE/ASGE.hpp>
+#include <ASGE/Game/Game.hpp>
 #include <random>
 #include <vector>
 

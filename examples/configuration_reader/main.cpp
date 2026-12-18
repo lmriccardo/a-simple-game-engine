@@ -1,7 +1,8 @@
 #include <iostream>
 #include <filesystem>
 #include <ASGE/Core/Configuration/ConfigurationManager.hpp>
-#include <ASGE/Core/Filesystem/Filesystem.hpp>
+#include <ASGE/Core/Filesystem/FileData.hpp>
+#include <ASGE/Core/Filesystem/FileIO.hpp>
 
 using namespace asge::config;
 
