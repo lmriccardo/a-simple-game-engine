@@ -328,9 +328,47 @@ what happens to it when the main scene changes, and whether the scene underneath
 """ + SCENES_DIAGRAM + """
 <h3>SceneSerializer</h3>
 <p><code>SceneSerializer</code> writes every alive entity of a <code>Registry</code> to a TOML scene file
-(<code>.asgescene</code>) and populates a registry from one. Each component type has its own
-<code>Serializer&lt;T&gt;</code> specialization. Asset references are stored as virtual paths, which is why scenes survive
-being moved: see <a href="filesystem.html">Filesystem &amp; VFS</a>.</p>
+(<code>.asgescene</code>) and populates a registry from one. Most component types save themselves: reflect the fields and
+the serializer walks them. A component whose file layout reflection cannot describe has its own
+<code>Serializer&lt;T&gt;</code> specialization instead. Asset references are stored as virtual paths, which is why scenes
+survive being moved: see <a href="filesystem.html">Filesystem &amp; VFS</a>.</p>
+
+<h3>Saving a component</h3>
+<p>Reflect a component with <code>ASGE_REFLECT</code>, list it in <code>SerializableComponents</code>, and it is written to
+and read from a scene file with no serializer of its own. A field left out of the list is runtime state and is not saved.
+The component is stored in a table named after its type. Reading starts from a default-constructed component, so a key
+missing from the file keeps the field's default value, and an old scene still loads after you add a field.</p>
+""" + code_card("component.hpp", "cpp", """struct Health
+{
+    int          m_Max    { 100 };           // saved
+    float        m_Regen  { 1.0f };          // saved
+    asge::graphics::RGBA_Color m_Bar {};     // saved, as one packed integer
+    float        m_Shown  { 100.0f };        // runtime only: not in the list below
+};
+
+ASGE_REFLECT( Health, &T::m_Max, &T::m_Regen, &T::m_Bar );""") + """
+<p>The walk saves these field types:</p>
+<ul>
+  <li><code>bool</code>, integers, <code>float</code>, <code>double</code> and <code>std::string</code>.
+  An integer outside the field's range is ignored on read.</li>
+  <li><code>Float2</code>, as two numbers under <code>&lt;key&gt;X</code> and <code>&lt;key&gt;Y</code>, and a colour, as one
+  packed integer.</li>
+  <li>An enum reflected with <code>ASGE_REFLECT_ENUM</code>, under the name you gave each value. A name that is unknown, or
+  missing from the file, keeps the default. Name every value, because one without a name is not written.</li>
+  <li>A reflected struct, as a subtable. A <code>std::optional</code> of one is a subtable that exists only while it holds a
+  value.</li>
+  <li>A list: a <code>std::vector</code> of numbers or strings is a TOML array, a list of <code>Float2</code> is two parallel
+  arrays, and a list of reflected structs is an array of tables. An empty list keeps the default.</li>
+</ul>
+<p>A field that is none of these does not compile, which is the cue to write a <code>Serializer&lt;T&gt;</code> by hand.
+Field attributes adjust the file, and a component may define <code>AfterLoad()</code> to fix up derived state after a
+read:</p>
+<ul>
+  <li><code>scene::Key{ "name" }</code> stores the field under another key, so a renamed member keeps reading old files.</li>
+  <li><code>scene::Transient{}</code> keeps a field reflected, for tools, but never saves it.</li>
+  <li><code>scene::Inline{}</code> writes a nested struct's fields into the parent table, and
+  <code>scene::AsNumber{}</code> stores an enum as its number.</li>
+</ul>
 
 <h3>Prefabs</h3>
 <p>A prefab is a saved entity, with its children, that can be spawned many times. It is an ordinary scene file with exactly
