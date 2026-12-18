@@ -29,6 +29,13 @@ struct Sample
 };
 
 
+enum class Side { Left, Right, Hidden };
+
+struct Sided
+{
+    Side m_Side { Side::Right }; // Stored under its reflected name
+};
+
 struct Packed
 {
     asge::math::Float2         m_Pos  { 1.0f, 2.0f };       // Stored as m_PosX and m_PosY
@@ -48,6 +55,9 @@ ASGE_REFLECT( reflect_ser_test::Sample,
     asge::reflection::Field<&T::m_Runtime>( asge::game::scene::Transient{} ),
     &T::m_Inner );
 
+ASGE_REFLECT_ENUM( reflect_ser_test::Side,
+    asge::reflection::Named( "left", T::Left ), asge::reflection::Named( "right", T::Right ) );
+ASGE_REFLECT( reflect_ser_test::Sided, &T::m_Side );
 ASGE_REFLECT( reflect_ser_test::Packed,
     &T::m_Pos, &T::m_Tint, asge::reflection::Field<&T::m_Flat>( asge::game::scene::Inline{} ) );
 
@@ -196,6 +206,81 @@ TEST(ReflectSerializerTest, TransformKeepsItsFileLayoutAndRequestsPropagation)
         EXPECT_NE( dump.find( key ), std::string::npos ) << key;
 
     EXPECT_TRUE( Serializer<Transform>::FromToml( builder, k_Load() ).m_Dirty );
+}
+
+TEST(ReflectSerializerTest, EnumNamesLookUpBothWays)
+{
+    using reflect_ser_test::Side;
+    namespace refl = asge::reflection;
+    EXPECT_EQ( refl::EnumName( Side::Left ), "left" );
+    EXPECT_FALSE( refl::EnumName( Side::Hidden ).has_value() );
+    EXPECT_EQ( refl::EnumFromName<Side>( "right" ), Side::Right );
+    EXPECT_FALSE( refl::EnumFromName<Side>( "nope" ).has_value() );
+    EXPECT_EQ( refl::EnumEntries<Side>().size(), 2u );
+}
+
+TEST(ReflectSerializerTest, EnumIsSavedByNameAndReadBack)
+{
+    using reflect_ser_test::Side;
+    using reflect_ser_test::Sided;
+    TOMLBuilder builder;
+    Serializer<Sided>::ToToml( Sided{ .m_Side = Side::Left }, builder, k_Save() );
+    EXPECT_NE( builder.ToString().find( "m_Side = \"left\"" ), std::string::npos );
+    EXPECT_EQ( Serializer<Sided>::FromToml( builder, k_Load() ).m_Side, Side::Left );
+}
+
+TEST(ReflectSerializerTest, UnknownOrMissingEnumNameKeepsTheDefault)
+{
+    using reflect_ser_test::Side;
+    using reflect_ser_test::Sided;
+    TOMLBuilder unknown;
+    unknown.Table( "Sided" ).Set<std::string>( "m_Side", "sideways" );
+    EXPECT_EQ( Serializer<Sided>::FromToml( unknown, k_Load() ).m_Side, Side::Right );
+
+    TOMLBuilder missing;
+    missing.Table( "Sided" );
+    EXPECT_EQ( Serializer<Sided>::FromToml( missing, k_Load() ).m_Side, Side::Right );
+}
+
+TEST(ReflectSerializerTest, UnnamedEnumeratorIsNotWritten)
+{
+    using reflect_ser_test::Side;
+    using reflect_ser_test::Sided;
+    TOMLBuilder builder;
+    Serializer<Sided>::ToToml( Sided{ .m_Side = Side::Hidden }, builder, k_Save() );
+    EXPECT_EQ( builder.ToString().find( "m_Side" ), std::string::npos );
+}
+
+TEST(ReflectSerializerTest, UILabelKeepsItsFileLayout)
+{
+    using asge::game::components::UILabel;
+    using asge::game::components::VerticalAlign;
+    TOMLBuilder builder;
+    UILabel label;
+    label.m_Align = asge::str::TextAlign::Right;
+    label.m_VerticalAlign = VerticalAlign::Bottom;
+    label.m_Color = { 1, 2, 3, 4 };
+    Serializer<UILabel>::ToToml( label, builder, k_Save() );
+
+    auto const dump = builder.ToString();
+    EXPECT_NE( dump.find( "m_Align = \"right\"" ), std::string::npos );
+    EXPECT_NE( dump.find( "m_VerticalAlign = \"bottom\"" ), std::string::npos );
+    EXPECT_NE( dump.find( "m_FontColor" ), std::string::npos );
+
+    UILabel const back = Serializer<UILabel>::FromToml( builder, k_Load() );
+    EXPECT_EQ( back.m_Align, asge::str::TextAlign::Right );
+    EXPECT_EQ( back.m_VerticalAlign, VerticalAlign::Bottom );
+    EXPECT_EQ( back.m_Color.b, 3 );
+}
+
+TEST(ReflectSerializerTest, UILabelNoneAlignmentRoundTrips)
+{
+    using asge::game::components::UILabel;
+    TOMLBuilder builder;
+    UILabel label;
+    label.m_Align = asge::str::TextAlign::None;
+    Serializer<UILabel>::ToToml( label, builder, k_Save() );
+    EXPECT_EQ( Serializer<UILabel>::FromToml( builder, k_Load() ).m_Align, asge::str::TextAlign::None );
 }
 
 }

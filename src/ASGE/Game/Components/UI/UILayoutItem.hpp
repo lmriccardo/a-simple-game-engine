@@ -38,35 +38,10 @@ struct UILayoutItem
 
 }
 
-namespace asge::game::scene
-{
+ASGE_REFLECT_ENUM( asge::game::components::SlotAlign,
+    asge::reflection::Named( "Start", T::Start ),
+    asge::reflection::Named( "Center", T::Center ),
+    asge::reflection::Named( "End", T::End ) );
 
-template<>
-struct Serializer<components::UILayoutItem>
-{
-    static constexpr str::StringView kTableName = "UILayoutItem"; // Name of the TOML subtable (de)serialization uses
-    using T = components::UILayoutItem;
-
-    /**
-     * @brief Writes the component's persisted fields into its TOML subtable.
-     *
-     * Part of the Serializer contract; the struct's own comment lists exactly
-     * which fields are saved.
-     */
-    static void ToToml(
-                            T inValue,
-                            asge::formats::toml::TOMLTableView inTview,
-        [[maybe_unused]]    SaveContext const& inCtx ) noexcept;
-
-    /**
-     * @brief Rebuilds the component from its TOML subtable.
-     *
-     * Fields that are runtime-only are left at their defaults; see the
-     * struct's own comment for which ones are read.
-     */
-    static T FromToml(
-                            asge::formats::toml::TOMLTableView inTview,
-        [[maybe_unused]]    LoadContext const& inCtx ) noexcept;
-};
-
-}
+ASGE_REFLECT( asge::game::components::UILayoutItem,
+    &T::m_FillX, &T::m_FillY, &T::m_AlignX, &T::m_AlignY );

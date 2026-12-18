@@ -30,10 +30,12 @@ namespace reflect_details
 template<typename T>
 concept IntLeaf = std::is_integral_v<T> && !std::is_same_v<T, bool>;
 
+// An enum is stored under its reflected name; an enumerator without one is not written.
 // A Float2 is stored as two floats, keys "<key>X" and "<key>Y"; a color as its packed RGBATo32A value.
 template<typename T>
 concept Leaf = IntLeaf<T> || std::is_floating_point_v<T> || std::is_same_v<T, bool>
-    || std::is_same_v<T, str::String> || std::is_same_v<T, math::Float2> || std::is_same_v<T, graphics::RGBA_Color>;
+    || std::is_same_v<T, str::String> || std::is_same_v<T, math::Float2> || std::is_same_v<T, graphics::RGBA_Color>
+    || reflection::HasEnumReflector<T>;
 
 template<typename T>
 void WriteLeaf( formats::toml::TOMLTableView& ioTable, str::String const& inKey, T const& inValue )
@@ -46,6 +48,10 @@ void WriteLeaf( formats::toml::TOMLTableView& ioTable, str::String const& inKey,
     }
     else if constexpr ( std::is_same_v<T, graphics::RGBA_Color> )
         ioTable.Set<std::int64_t>( inKey, static_cast<std::int64_t>( graphics::RGBATo32A( inValue ) ) );
+    else if constexpr ( std::is_enum_v<T> )
+    {
+        if ( auto const name = reflection::EnumName( inValue ) ) ioTable.Set( inKey, str::String( *name ) );
+    }
     else ioTable.Set( inKey, inValue );
 }
 
@@ -64,6 +70,13 @@ void ReadLeaf( formats::toml::TOMLTableView const& inTable, str::String const& i
     {
         auto const packed = inTable.Get( inKey, static_cast<std::int64_t>( graphics::RGBATo32A( ioValue ) ) );
         ioValue = graphics::C32AToRGBA( static_cast<graphics::Color32A>( packed ) );
+    }
+    else if constexpr ( std::is_enum_v<T> )
+    {
+        // An unknown or missing name keeps the current value
+        auto const current = reflection::EnumName( ioValue );
+        auto const name = inTable.Get<str::String>( inKey, current ? str::String( *current ) : str::String{} );
+        if ( auto const value = reflection::EnumFromName<T>( name ) ) ioValue = *value;
     }
     else ioValue = inTable.Get<T>( inKey, ioValue );
 }

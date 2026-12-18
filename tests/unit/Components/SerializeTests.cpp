@@ -1091,22 +1091,22 @@ TEST(UILabelSerializerTest, FromToml_MissingKeysFallBackToStructDefaults)
     EXPECT_EQ(restored.m_Color.r, defaults.m_Color.r);
 }
 
-TEST(UILabelSerializerTest, FromToml_UnrecognizedTextAlignValueBecomesNone)
+TEST(UILabelSerializerTest, FromToml_UnrecognizedTextAlignValueKeepsTheDefault)
 {
     TOMLBuilder builder;
     builder.Table("UILabel").Set<std::string>( "m_Align", "diagonal" );
 
     UILabel const restored = Serializer<UILabel>::FromToml( builder, asge::game::scene::LoadContext{} );
-    EXPECT_EQ(restored.m_Align, asge::str::TextAlign::None);
+    EXPECT_EQ(restored.m_Align, asge::str::TextAlign::Left);
 }
 
-TEST(UILabelSerializerTest, FromToml_UnrecognizedVerticalAlignValueBecomesTop)
+TEST(UILabelSerializerTest, FromToml_UnrecognizedVerticalAlignValueKeepsTheDefault)
 {
     TOMLBuilder builder;
     builder.Table("UILabel").Set<std::string>( "m_VerticalAlign", "diagonal" );
 
     UILabel const restored = Serializer<UILabel>::FromToml( builder, asge::game::scene::LoadContext{} );
-    EXPECT_EQ(restored.m_VerticalAlign, VerticalAlign::Top);
+    EXPECT_EQ(restored.m_VerticalAlign, VerticalAlign::Center);
 }
 
 TEST(UILabelSerializerTest, FromToml_FontAndResolvedPathNeverReconstructed)

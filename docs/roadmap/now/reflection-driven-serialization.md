@@ -19,12 +19,13 @@ conversion is an `ASGE_REFLECT` in its header plus deleting its serializer.
 
 Once `Float2` and colour leaves existed, `Transform`, `UIRect`, `Interactable`,
 `UIButton`, `UICheckbox` and `UISlider` converted too (`Interactable` was only
-overlooked in the first count): 14 in all.
+overlooked in the first count): 14 in all. Reflected enums then unblocked `UILabel`,
+`UILayoutItem` and `UIProgressBar`: 17 in all.
 
-The other 10 stay hand-written for now: `Sprite` (enum, optional sub-tables), `Collider`,
-`Hierarchy` (entity references), `Path` (arrays), `Disable` (marker), and the UI
-components with arrays, enums or per-state tables (`UILabel`, `UIPanel`,
-`UILayoutItem`, `UIProgressBar`, `UIStateAppearance`).
+The other 7 stay hand-written for now: `Sprite` (blend mode saved as a number, optional
+sub-tables), `Collider`, `Hierarchy` (entity references), `Path` (arrays), `Disable`
+(marker), `UIPanel` (a layout variant, shorthand keys) and `UIStateAppearance`
+(per-state sub-tables, optional values).
 
 ## Design
 The walk writes straight into the TOML table, with no intermediate value and no
@@ -44,7 +45,7 @@ Write(obj, table):
 - **Leaf types:** bool, every integer width (stored as int64, range-checked on read),
   float, double and string. A `Float2` is two floats under `<key>X` and `<key>Y`, so
   `Key{ "m_" }` on a position gives the existing `m_X` and `m_Y`. A colour is its packed
-  `RGBATo32A` integer.
+  `RGBATo32A` integer. An enum is its reflected name (see below).
 - **Reading** is the same walk over a default-constructed object, so a missing key keeps
   the field's default (this replaces today's `Get(key, default)` fallbacks). Floats
   accept int values (TOML `y = 528` reads as `528.0`).
@@ -55,9 +56,17 @@ Write(obj, table):
   key differs from the member name), `scene::Transient{}` (not saved) and
   `scene::Inline{}` (a nested class writes its fields into the parent table). Reflection
   stays generic, and `Hidden` is not about saving. Runtime-only fields are simply left
-  out of `ASGE_REFLECT`.
+  out of `ASGE_REFLECT`. An unknown enum name now keeps the default (it used to become
+  `TextAlign::None` or `VerticalAlign::Top`).
+- **Enums are reflected, not special-cased in the serializer.** `ASGE_REFLECT_ENUM( E,
+  Named( "left", T::Left ), ... )` (`Core/Meta/Reflection/Enum.hpp`) gives each
+  enumerator the name it is shown and saved under, so a tool can list the options too.
+  `EnumName`, `EnumFromName` and `EnumEntries` read it back. The walk stores the name,
+  keeps the field's default for a missing or unknown name, and writes nothing for an
+  enumerator with no name, so name every one (`TextAlign::None` included). An enum
+  that is not reflected fails to compile.
 - A component with `void AfterLoad()` has it called after a read, for state derived from
-  what was loaded (`Transform` sets `m_Dirty`).
+  what was loaded (`Transform` sets `m_Dirty`, `UIProgressBar` resets its value).
 - Not needed yet: a `TypeId` table of leaf functions, which only matters for a type not
   known at compile time (a module's component loaded by the editor), and a format
   `Archive`, which waits for the XML walk.
@@ -75,6 +84,8 @@ Write(obj, table):
 - [x] `scene::Key` and `scene::Transient` attributes (small)
 - [x] Fall back to the walk when no `Serializer<T>` exists (small)
 - [x] Convert the 8 plain-data components, deleting their serializers (medium)
+- [x] Reflect enums and store them by name; convert `UILabel`, `UILayoutItem` and
+      `UIProgressBar` (medium)
 - [x] Leaf entries for `Float2` and packed colours, `Inline` and `AfterLoad`, then
       convert `Transform` and the colour-based UI components (medium)
 - [ ] The same walk for XML, once the container question below is answered (medium)
@@ -87,7 +98,8 @@ writes the same keys as before. The existing scene round trip tests still pass.
 ## Risks and open questions
 - XML has no arrays: how are containers written?
 - Does a key rename need a scene or prefab file version bump?
-- Whether enums (name to value) get a leaf entry now or later.
+- Enums beyond serialization: listing the options in the inspector, and the quest
+  editor's check of enum values, can read `EnumEntries` later.
 
 ## Out of scope
 References, tagged types and presence markers stay as they are. The quest filter types

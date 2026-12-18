@@ -48,6 +48,9 @@ struct UIProgressBar
 
     Signal m_OnValueChange{};      // Emitted with the new value after each change
     Signal m_OnMaxReached{};       // Emitted with the value when m_Max is reached
+
+    /** @brief Called after a scene load: the bar starts at m_Start. */
+    void AfterLoad() noexcept { m_CurrValue = m_Start; }
 };
 
 /**
@@ -67,35 +70,13 @@ void Step( UIProgressBar& inBar ) noexcept;
 
 }
 
-namespace asge::game::scene
-{
+ASGE_REFLECT_ENUM( asge::game::components::FillDirection,
+    asge::reflection::Named( "LeftToRight", T::LeftToRight ),
+    asge::reflection::Named( "RightToLeft", T::RightToLeft ),
+    asge::reflection::Named( "TopToBottom", T::TopToBottom ),
+    asge::reflection::Named( "BottomToTop", T::BottomToTop ) );
 
-template<>
-struct Serializer<components::UIProgressBar>
-{
-    static constexpr str::StringView kTableName = "UIProgressBar"; // Name of the TOML subtable (de)serialization uses
-    using T = components::UIProgressBar;
-
-    /**
-     * @brief Writes the component's persisted fields into its TOML subtable.
-     *
-     * Part of the Serializer contract; the struct's own comment lists exactly
-     * which fields are saved.
-     */
-    static void ToToml(
-                            T inValue,
-                            asge::formats::toml::TOMLTableView inTview,
-        [[maybe_unused]]    SaveContext const& inCtx ) noexcept;
-
-    /**
-     * @brief Rebuilds the component from its TOML subtable.
-     *
-     * Fields that are runtime-only are left at their defaults; see the
-     * struct's own comment for which ones are read.
-     */
-    static T FromToml(
-                            asge::formats::toml::TOMLTableView inTview,
-        [[maybe_unused]]    LoadContext const& inCtx ) noexcept;
-};
-
-}
+// The current value, flags and signals are runtime state.
+ASGE_REFLECT( asge::game::components::UIProgressBar,
+    &T::m_Direction, &T::m_Min, &T::m_Max, &T::m_Start, &T::m_DefaultStep,
+    &T::m_BackgroundColor, &T::m_FillColor, &T::m_BorderColor );

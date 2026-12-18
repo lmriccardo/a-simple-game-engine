@@ -65,36 +65,19 @@ struct UILabel
 
 }
 
-namespace asge::game::scene
-{
+ASGE_REFLECT_ENUM( asge::str::TextAlign,
+    asge::reflection::Named( "none", T::None ),
+    asge::reflection::Named( "left", T::Left ),
+    asge::reflection::Named( "center", T::Center ),
+    asge::reflection::Named( "right", T::Right ) );
 
-template<>
-struct Serializer<components::UILabel>
-{
-    static constexpr str::StringView kTableName = "UILabel"; // Name of the TOML subtable (de)serialization uses
+ASGE_REFLECT_ENUM( asge::game::components::VerticalAlign,
+    asge::reflection::Named( "top", T::Top ),
+    asge::reflection::Named( "center", T::Center ),
+    asge::reflection::Named( "bottom", T::Bottom ) );
 
-    using T = components::UILabel;
-
-    /**
-     * @brief Writes the component's persisted fields into its TOML subtable.
-     *
-     * Part of the Serializer contract; the struct's own comment lists exactly
-     * which fields are saved.
-     */
-    static void ToToml(
-                            T inValue,
-                            asge::formats::toml::TOMLTableView inTview,
-        [[maybe_unused]]    SaveContext const& inCtx ) noexcept;
-
-    /**
-     * @brief Rebuilds the component from its TOML subtable.
-     *
-     * Fields that are runtime-only are left at their defaults; see the
-     * struct's own comment for which ones are read.
-     */
-    static T FromToml(
-                            asge::formats::toml::TOMLTableView inTview,
-        [[maybe_unused]]    LoadContext const& inCtx ) noexcept;
-};
-
-}
+// The font, texture and resolved-* members are runtime state.
+ASGE_REFLECT( asge::game::components::UILabel,
+    &T::m_FontPath, &T::m_Text, &T::m_Align, &T::m_VerticalAlign,
+    asge::reflection::Field<&T::m_Color>( asge::game::scene::Key{ "m_FontColor" } ),
+    &T::m_FontPixelHeight, &T::m_AutoSize, &T::m_WordWrap );
