@@ -86,29 +86,19 @@ add_library(ASGE STATIC
     Core/Spatial/QuadTree.cpp
 
     # ECS components
-    Game/Components/Transform.cpp
     Game/Components/Hierarchy.cpp
-    Game/Components/Velocity.cpp
-    Game/Components/Rigidbody.cpp
     Game/Components/Collider.cpp
     Game/Components/Sprite.cpp
     Game/Utils/SpriteGeometry.cpp
     Game/Components/Animator.cpp
     Game/Components/AudioSource.cpp
-    Game/Components/Camera.cpp
     Game/Components/Path.cpp
     Game/Components/PathFollow.cpp
-    Game/Components/Name.cpp
-    Game/Components/RenderInfo.cpp
-    Game/Components/UI/Common.cpp
-    Game/Components/UI/UIButton.cpp
     Game/Components/UI/UIStateAppearance.cpp
     Game/Components/UI/UILabel.cpp
-    Game/Components/UI/UICheckbox.cpp
     Game/Components/UI/UISlider.cpp
     Game/Components/UI/UIProgressBar.cpp
     Game/Components/UI/UIPanel.cpp
-    Game/Components/UI/UILayoutItem.cpp
 
     # Gameplay systems built on top of the ECS
     Game/Systems/PhysicsSystem.cpp

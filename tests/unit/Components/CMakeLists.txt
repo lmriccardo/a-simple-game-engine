@@ -1,5 +1,6 @@
 add_executable(ASGE_ComponentsTest
     SerializeTests.cpp
+    ReflectSerializerTests.cpp
     SpriteTests.cpp
     HierarchyTests.cpp
     PathFollowTests.cpp

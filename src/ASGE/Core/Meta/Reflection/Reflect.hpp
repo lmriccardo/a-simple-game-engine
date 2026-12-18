@@ -6,6 +6,7 @@
 #include <utility>
 #include <vector>
 
+#include "Enum.hpp"
 #include "FieldInfo.hpp"
 
 namespace asge::reflection
@@ -184,8 +185,6 @@ std::span<rtti::TypeId const> AncestorIdsOf()
 
 } // namespace asge::reflection
 
-#define ASGE_REFLECT_CONCAT_IMPL( a, b ) a##b
-#define ASGE_REFLECT_CONCAT( a, b ) ASGE_REFLECT_CONCAT_IMPL( a, b )
 
 // The global alias keeps Type's names from being looked up inside asge::reflection
 #define ASGE_REFLECT_IMPL( Alias, Type, ... )                           \

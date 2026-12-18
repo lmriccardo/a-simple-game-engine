@@ -23,24 +23,6 @@ struct Camera
 
 }
 
-namespace asge::game::scene
-{
-
-template<>
-struct Serializer<components::Camera>
-{
-    static constexpr str::StringView kTableName = "Camera";
-
-    using T = components::Camera;
-
-    static void ToToml(
-                            T inValue,
-                            asge::formats::toml::TOMLTableView inTview,
-        [[maybe_unused]]    SaveContext const& inCtx ) noexcept;
-
-    static T FromToml(
-                            asge::formats::toml::TOMLTableView inTview,
-        [[maybe_unused]]    LoadContext const& inCtx ) noexcept;
-};
-
-}
+ASGE_REFLECT( asge::game::components::Camera,
+    &T::m_Zoom,
+    &T::m_Smoothing );

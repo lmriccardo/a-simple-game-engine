@@ -5,6 +5,7 @@
 #include <ASGE/Core/Formats/TOML/TOML_TableView.hpp>
 #include <ASGE/Core/ECS/Markers.hpp>
 #include "IdContext.hpp"
+#include "ReflectSerializer.hpp"
 
 namespace asge::game::scene
 {
@@ -47,6 +48,38 @@ struct Serializer
         [[maybe_unused]]    LoadContext const& inCtx ) noexcept
     {
         static_assert( false && "Not Implemented" );
+    }
+};
+
+/**
+ * @brief Serializer for any reflected T without its own specialization.
+ *
+ * Walks T's reflected fields into a table named after the type.
+ */
+template<reflection::HasReflectorFields T>
+struct Serializer<T>
+{
+    static constexpr str::StringView kTableName = rtti::detail::LastSegment( rtti::TypeName<T>() ); // Subtable name: the unqualified type name
+
+    /** @brief Writes every reflected field of inValue into its subtable. */
+    static void ToToml(
+                            T const& inValue,
+                            asge::formats::toml::TOMLTableView inTview,
+        [[maybe_unused]]    SaveContext const& inCtx ) noexcept
+    {
+        auto table = inTview.Table( str::String( kTableName ) );
+        reflect_details::WriteFields( inValue, table );
+    }
+
+    /** @brief Reads T back; a missing key keeps the field's default, then T::AfterLoad() runs if it has one. */
+    static T FromToml(
+                            asge::formats::toml::TOMLTableView inTview,
+        [[maybe_unused]]    LoadContext const& inCtx ) noexcept
+    {
+        T result{};
+        reflect_details::ReadFields( result, inTview.Table( str::String( kTableName ) ) );
+        if constexpr ( requires { result.AfterLoad(); } ) result.AfterLoad();
+        return result;
     }
 };
 
@@ -130,3 +163,11 @@ struct Serializer<ecs::markers::Disable>
 };
 
 }
+
+// A Rect inside a reflected component is stored as x, y, w and h. A Collider keeps
+// its own m_OffsetX layout through the Serializer<math::Rect> specialization above.
+ASGE_REFLECT( asge::math::Rect,
+    asge::reflection::Field<&T::m_X>( asge::game::scene::Key{ "x" } ),
+    asge::reflection::Field<&T::m_Y>( asge::game::scene::Key{ "y" } ),
+    asge::reflection::Field<&T::m_Width>( asge::game::scene::Key{ "w" } ),
+    asge::reflection::Field<&T::m_Height>( asge::game::scene::Key{ "h" } ) );

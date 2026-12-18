@@ -90,36 +90,21 @@ SpriteDrawCorners SpriteGetDrawCorners( math::Rect const& inDstRect, float inRot
 
 }
 
-namespace asge::game::scene
-{
+ASGE_REFLECT_ENUM( asge::video::BlendMode,
+    asge::reflection::Named( "none", T::None ),
+    asge::reflection::Named( "alpha", T::Alpha ),
+    asge::reflection::Named( "additive", T::Additive ),
+    asge::reflection::Named( "modulate", T::Modulate ) );
 
-template<>
-struct Serializer<components::Sprite>
-{
-    using T = components::Sprite;
+ASGE_REFLECT( asge::game::components::SliceBorders,
+    asge::reflection::Field<&T::m_Left>( asge::game::scene::Key{ "l" } ),
+    asge::reflection::Field<&T::m_Right>( asge::game::scene::Key{ "r" } ),
+    asge::reflection::Field<&T::m_Top>( asge::game::scene::Key{ "t" } ),
+    asge::reflection::Field<&T::m_Bottom>( asge::game::scene::Key{ "b" } ) );
 
-    static constexpr str::StringView kTableName = "Sprite"; // Name of the TOML subtable (de)serialization uses
-
-    /**
-     * @brief Writes the component's persisted fields into its TOML subtable.
-     *
-     * Part of the Serializer contract; the struct's own comment lists exactly
-     * which fields are saved.
-     */
-    static void ToToml(
-                            components::Sprite inSprite,
-                            asge::formats::toml::TOMLTableView inTview,
-        [[maybe_unused]]    SaveContext const& inCtx ) noexcept;
-
-    /**
-     * @brief Rebuilds the component from its TOML subtable.
-     *
-     * Fields that are runtime-only are left at their defaults; see the
-     * struct's own comment for which ones are read.
-     */
-    static T FromToml(
-                            asge::formats::toml::TOMLTableView inEnttView,
-        [[maybe_unused]]    LoadContext const& inCtx ) noexcept;
-};
-
-}
+// The texture and the resolved path are runtime state.
+ASGE_REFLECT( asge::game::components::Sprite,
+    asge::reflection::Field<&T::m_SourceRect>( asge::game::scene::Key{ "SourceRect" } ),
+    &T::m_VirtualPath, &T::m_Tint,
+    asge::reflection::Field<&T::m_BlendMode>( asge::game::scene::AsNumber{} ),
+    asge::reflection::Field<&T::m_Slice>( asge::game::scene::Key{ "Slice" } ) );

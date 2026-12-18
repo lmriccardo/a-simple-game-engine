@@ -31,46 +31,15 @@ struct Transform
     math::Float2 m_WorldScale{ 1.0f, 1.0f };     // Absolute scale -- what rendering/collision read
     float m_WorldRotation{0.0f}; // radians, absolute -- what rendering/collision read
     bool  m_Dirty{false};        // Set to request a TransformPropagationSystem recompute of World from Local
+
+    /** @brief Called after a scene load: asks for a World recompute before the transform is read. */
+    void AfterLoad() noexcept { m_Dirty = true; }
 };
 
 }
 
-namespace asge::game::scene
-{
-
-/**
- * @brief Round-trips the three m_Local* fields and m_Locked only.
- *
- * See the struct's own doc comment for why m_World* and m_Dirty are
- * runtime-only.
- */
-template<>
-struct Serializer<components::Transform>
-{
-    using T = components::Transform;
-
-    static constexpr str::StringView kTableName = "Transform"; // Name of the TOML subtable (de)serialization uses
-
-    /**
-     * @brief Writes the component's persisted fields into its TOML subtable.
-     *
-     * Part of the Serializer contract; the struct's own comment lists exactly
-     * which fields are saved.
-     */
-    static void ToToml(
-                            components::Transform inTransform,
-                            asge::formats::toml::TOMLTableView inTview,
-        [[maybe_unused]]    SaveContext const& inCtx ) noexcept;
-
-    /**
-     * @brief Rebuilds the component from its TOML subtable.
-     *
-     * Fields that are runtime-only are left at their defaults; see the
-     * struct's own comment for which ones are read.
-     */
-    static T FromToml(
-                            asge::formats::toml::TOMLTableView inEnttView,
-        [[maybe_unused]]    LoadContext const& inCtx ) noexcept;
-};
-
-}
+ASGE_REFLECT( asge::game::components::Transform,
+    asge::reflection::Field<&T::m_LocalCoordinates>( asge::game::scene::Key{ "m_" } ), // Saved as m_X and m_Y
+    asge::reflection::Field<&T::m_LocalScale>( asge::game::scene::Key{ "m_Scale" } ),  // Saved as m_ScaleX and m_ScaleY
+    asge::reflection::Field<&T::m_LocalRotation>( asge::game::scene::Key{ "m_Rotation" } ),
+    &T::m_Locked );

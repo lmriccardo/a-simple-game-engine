@@ -83,24 +83,6 @@ void SetVolume( AudioSource& inAudioSource, float inVolume ) noexcept;
 
 }
 
-namespace asge::game::scene
-{
-
-template<>
-struct Serializer<components::AudioSource>
-{
-    static constexpr str::StringView kTableName = "AudioSource"; // Name of the TOML subtable (de)serialization uses
-
-    using T = components::AudioSource;
-
-    static void ToToml(
-                            T inValue,
-                            asge::formats::toml::TOMLTableView inTview,
-        [[maybe_unused]]    SaveContext const& inCtx ) noexcept;
-
-    static T FromToml(
-                            asge::formats::toml::TOMLTableView inTview,
-        [[maybe_unused]]    LoadContext const& inCtx ) noexcept;
-};
-
-}
+// Persisted fields only; the rest is runtime state.
+ASGE_REFLECT( asge::game::components::AudioSource,
+    &T::m_VirtualClipPath );
