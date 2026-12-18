@@ -400,6 +400,7 @@ Node positions go in a `.layout` file next to each quest file, as Animation Grap
 - Predicate hook for range / comparison checks.
 - Timed, repeatable (with cooldown) and escort modifiers, built from existing primitives (a timer event, `FailIf`, a `repeatable` attribute).
 - Hidden / auto-start quests (`StartOn` trigger).
+- Unlock on completion: the manager re-checks `Available` quests when a quest completes, instead of only on `Start` and `CanStart`. Add when a game needs a quest to open the moment another finishes, without the game polling `CanStart`.
 - Quest chains via flags set at the end of one quest and read as prerequisites by the next.
 - Lua (or similar) scripting, only if data-only quests become a bottleneck.
 
