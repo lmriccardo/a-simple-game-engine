@@ -30,12 +30,43 @@ commit as the code. Update the doc if the design changed.
 
 ## 2. Open the PR
 
+Before opening it, decide whether the work is big enough for an engine **minor**: a new
+system, a refactor, a breaking change, or a behavioural change in the engine. Small
+features and fixes are patches. The script cannot judge size, so you do: read the
+roadmap doc and the diff, state your reasoning in one line, and ask the user when it is
+borderline. Then run `python scripts/version.py check`, adding `--minor` for a minor.
+An editor-only change, however big, never bumps the engine; it only moves the editor
+number. Put the proposal in the PR body, e.g.
+`Version: engine 0.10.2 -> 0.10.3, editor 2.0 -> 2.1 (applied at release)`. Never edit those generated blocks by hand.
+
+Always confirm `git branch --show-current` first; docs commits go on the feature
+branch, never `main`.
+
+## 1. Start
+
+When implementation of a roadmap item begins (an explicit "implement", or its branch is
+created) and the item has a doc in `next/` or `later/`:
+
+1. Make sure you are on the feature branch.
+2. `python scripts/roadmap.py start <slug>` (slug = filename without the `NN-` prefix).
+   A `later/` doc with no full spec: write the spec to the `next/` template first
+   (see the roadmap README), then start it.
+3. Commit only the roadmap files, not the user's other changes:
+   `git add docs/roadmap README.md docsite && git commit -- docs/roadmap README.md docsite`
+   with `docs(roadmap): :memo: Start <title>` (repo commit style, with the trailer).
+4. No roadmap doc exists for the work? Say so; do not invent one unasked.
+
+While building, tick the doc's `## Tasks` checkboxes as each task lands, in the same
+commit as the code. Update the doc if the design changed.
+
+## 2. Open the PR
+
 Before opening it, decide whether the work is big enough for a **minor**: a new system,
-a refactor, a breaking change, or a behavioural change in the engine or the editor.
-Small features and fixes are patches. The script cannot judge size, so you do: read the
+a refactor, a breaking change, or a behavioural change in the engine. Small features and fixes are patches. The script cannot judge size, so you do: read the
 roadmap doc and the diff, state your reasoning in one line, and ask the user when it is
 borderline. Then run `python scripts/version.py check`, adding `--minor` for a minor
-(an editor-only behavioural change counts: the tag carries both numbers). Put its proposal in the PR body, e.g.
+. An editor-only change, however big, never bumps the engine: it only moves the
+editor number. Put its proposal in the PR body, e.g.
 `Version: engine 0.10.2 -> 0.10.3, editor 2.0 -> 2.1 (applied at release)`. Never edit
 `CMakeLists.txt` in the feature PR: versions are bumped at release, not per PR.
 

@@ -5,11 +5,12 @@
   version.py apply [--minor]   write it into CMakeLists.txt (no commit, no tag)
 
 Tags look like v0.10.2e2.0 (engine e editor). Whether a change is big enough for a
-minor (a new system, a refactor, a breaking change, a behavioural change in the engine
-or the editor) is a judgement the caller makes and passes as --minor; a breaking commit
-(`feat!:` or a BREAKING CHANGE footer) counts too. Otherwise src/ changes bump the
-patch and untouched src/ keeps the engine. Editor: unchanged unless editor/ changed,
-then +0.1 (1.9 rolls to 2.0).
+minor (a new system, a refactor, a breaking change, a behavioural change in the engine)
+is a judgement the caller makes and passes as --minor; a breaking commit (`feat!:` or a
+BREAKING CHANGE footer) counts too. Both only apply when src/ changed: otherwise the
+engine keeps its version, so an editor-only change never bumps it. Otherwise src/
+changes bump the patch. Editor: unchanged unless editor/ changed, then +0.1 (1.9 rolls
+to 2.0), however big the change.
 """
 import re
 import subprocess
@@ -40,7 +41,7 @@ def propose(minor):
     breaking = any(re.match(r"\w+(\(.+\))?!:", s.strip()) or "BREAKING CHANGE" in s for s in msgs)
     src = any(f.startswith("src/") for f in files)
     editor = any(f.startswith("editor/") for f in files)
-    if minor or breaking:
+    if src and (minor or breaking):
         new_eng, why = (eng[0], eng[1] + 1, 0), "minor: " + ("requested" if minor else "breaking commit")
     elif src:
         new_eng, why = (eng[0], eng[1], eng[2] + 1), "patch: src/ changed"
