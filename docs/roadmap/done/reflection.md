@@ -37,8 +37,8 @@ Follows `docs/theory/Dynamic loading of game modules (DLL plugins).md`. ECS and 
 - Quests skip `Hidden` fields: they are not filters or action and condition arguments, and the editor does not list them.
 - Plain `&T::m_X` entries keep working. `FieldInfo` grew, so every game module must be rebuilt.
 
-**Later, with its own plan and PR**
-- **Reflection-driven serialization:** write and read reflected structs by walking their fields, with the hand-written serializers kept for what reflection cannot express (references, markers, tagged types).
+**Followed by**
+- **[Reflection-driven serialization](reflection-driven-serialization.md):** reflected components save themselves, with the hand-written serializers kept for what reflection cannot express (references, markers, tagged types).
 
 **Each phase** ships with its tests and can be merged on its own.
 **Not yet verified:** module loading in Release and on Linux.

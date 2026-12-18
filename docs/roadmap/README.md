@@ -12,12 +12,13 @@ Where a doc lives says where the work stands. Vision and target platforms are in
 
 ## Now
 <!-- roadmap:now -->
-- [Reflection-driven serialization](now/reflection-driven-serialization.md): Write and read reflected structs by walking their fields, so a plain-data component needs no hand-written `Serializer<T>`.
+- Nothing.
 <!-- /roadmap:now -->
 
 ## Next, in this order
 <!-- roadmap:next -->
 1. [Level editor](next/02-level-editor.md): Carry on with the editor's own phased roadmap.
+2. [XML reflection serialization](next/03-xml-reflection-serialization.md): Run the reflection walk against XML, so a reflected struct can be written to and read from an XML file without a hand-written loader.
 <!-- /roadmap:next -->
 
 ## Later
@@ -60,6 +61,7 @@ managed scripting, rollback, full manual), [beyond-the-roadmap.md](later/beyond-
 - [Physics System](done/physics-system.md)
 - [Prefabs and additive scenes](done/prefabs-and-additive-scenes.md)
 - [Quest Management System](done/quest-system.md)
+- [Reflection-driven serialization](done/reflection-driven-serialization.md)
 - [Reflection and game modules](done/reflection.md)
 - [Rendering Primitives](done/rendering-primitives.md)
 - [Rendering System (2D)](done/rendering-system.md)
