@@ -36,7 +36,7 @@ public:
     {}
 
     /** @brief Reset the entire navgrid with default value */
-    void Reset() noexcept { m_Grid.Fill( m_Default ); }
+    void Reset() noexcept { Fill( m_Default ); }
 
     /** @brief Check if a cell is walkable */
     bool Walkable( math::Int642 inCell ) const noexcept
@@ -56,7 +56,7 @@ public:
      */
     void SetCost( math::Int642 inCell, T inCost ) noexcept 
     {
-        if ( inCost == k_Blocked ) SetBlocked( inCell );
+        if ( inCost == k_Blocked ) SetBlocked( inCell ); return;
         if ( inCost < m_MinCost ) m_MinCost = inCost;
         At(inCell) = inCost;
     }

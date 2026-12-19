@@ -6,6 +6,7 @@
 #include <type_traits>
 #include <algorithm>
 #include <stdexcept>
+#include <ranges>
 #include <initializer_list>
 #include <functional>
 #include <cmath>
@@ -193,7 +194,7 @@ public:
 
     constexpr bool operator==( VecN const& inOther ) const noexcept
     {
-        return m_Vector == inOther.m_Vector;
+        return std::ranges::equal(m_Vector, inOther.m_Vector);
     }
 
     constexpr bool operator!=( VecN const& inOther ) const noexcept

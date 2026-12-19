@@ -29,6 +29,7 @@
         "systems",
         "xml",
         "misc",
-        "input"
+        "input",
+        "pathfinding"
     ]
 }
