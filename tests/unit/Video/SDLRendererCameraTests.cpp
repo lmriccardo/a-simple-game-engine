@@ -1,7 +1,7 @@
 #include "SDLHeadlessFixture.hpp"
 
 #include <ASGE/Video/Graphics/Rendering/SDL/SDLRenderer.hpp>
-#include <ASGE/Core/Math/Math.hpp>
+#include <ASGE/Core/Math/Geometry/Rect.hpp>
 
 #include <gtest/gtest.h>
 

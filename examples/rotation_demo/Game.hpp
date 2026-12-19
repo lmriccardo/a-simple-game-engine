@@ -1,6 +1,6 @@
 #pragma once
 
-#include <ASGE/ASGE.hpp>
+#include <ASGE/Game/Game.hpp>
 
 /**
  * @brief Showcases Transform::m_Rotation actually being applied by

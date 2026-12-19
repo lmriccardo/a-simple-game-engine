@@ -1,6 +1,6 @@
 #pragma once
 
-#include <ASGE/ASGE.hpp>
+#include <ASGE/Game/Game.hpp>
 #include <array>
 
 /**

@@ -1,4 +1,5 @@
 #include "Component.hpp"
+#include <ASGE/Core/Logger/Logger.hpp>
 
 void BackgroundComponent::SetColor(color_type const &inColor)
 {

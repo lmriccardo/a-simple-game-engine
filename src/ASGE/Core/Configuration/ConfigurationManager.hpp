@@ -6,7 +6,8 @@
 #include <optional>
 #include <mutex>
 
-#include <ASGE/Core/Filesystem/Filesystem.hpp>
+#include <ASGE/Core/Filesystem/FileData.hpp>
+#include <ASGE/Core/Filesystem/FileWatcher.hpp>
 #include <ASGE/Core/Errors.hpp>
 
 #include <ASGE/Core/Formats/TOML/TOML_Parser.hpp>

@@ -1,6 +1,8 @@
 #pragma once
 
-#include <ASGE/ASGE.hpp>
+#include <ASGE/SystemEvents/SystemEvents.hpp>
+#include <ASGE/Video/Graphics/Renderer.hpp>
+
 
 class MovingBox
 {

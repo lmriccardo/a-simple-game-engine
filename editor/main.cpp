@@ -26,7 +26,7 @@
 #include <ASGE/Game/Components/PathFollow.hpp>
 #include <ASGE/Game/Components/Collider.hpp>
 #include <ASGE/Game/Components/Hierarchy.hpp>
-#include <ASGE/Game/Components.hpp>
+#include <ASGE/Game/Scene/SerializableComponents.hpp>
 #include <ASGE/Game/Scene/SceneId.hpp>
 #include <ASGE/Game/Resources/ScreenSpaceCamera.hpp>
 #include <ASGE/Game/UI.hpp>

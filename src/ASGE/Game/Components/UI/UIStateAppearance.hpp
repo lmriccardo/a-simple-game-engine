@@ -4,7 +4,8 @@
 #include <optional>
 #include <string>
 #include <ASGE/Core/Graphics/Color.hpp>
-#include <ASGE/Core/Math/Math.hpp>
+#include <ASGE/Core/Math/Geometry/Rect.hpp>
+#include <ASGE/Core/Math/LinearAlgebra/Vector2.hpp>
 #include <ASGE/Video/Graphics/Texture.hpp>
 #include <ASGE/Game/Scene/Serialize.hpp>
 

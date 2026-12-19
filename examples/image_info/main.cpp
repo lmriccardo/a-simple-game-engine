@@ -1,7 +1,7 @@
 #include <iostream>
 #include <filesystem>
 #include <ASGE/Core/Media/Image.hpp>
-#include <ASGE/Core/Filesystem/Filesystem.hpp>
+#include <ASGE/Core/Filesystem/FileData.hpp>
 
 using namespace asge::media;
 

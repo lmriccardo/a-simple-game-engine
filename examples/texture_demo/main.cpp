@@ -1,4 +1,5 @@
 #include "Game.hpp"
+#include <ASGE/Application/Application.hpp>
 
 int main(int, char**)
 {

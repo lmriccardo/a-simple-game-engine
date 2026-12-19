@@ -3,6 +3,7 @@
 #include "SDLTexture.hpp"
 
 #include <ASGE/Core/Logger/Logger.hpp>
+#include <ASGE/Core/Math/Geometry/Circle.hpp>
 
 #include <cmath>
 #include <unordered_map>

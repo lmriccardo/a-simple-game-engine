@@ -3,7 +3,7 @@
 #include <ASGE/Core/ECS/Registry.hpp>
 #include <ASGE/Core/ECS/Hierarchy.hpp>
 #include <ASGE/Core/Filesystem/VirtualFileSystem.hpp>
-#include <ASGE/Game/Components.hpp>
+#include <ASGE/Game/Components/Velocity.hpp>
 
 #include <gtest/gtest.h>
 

@@ -1,5 +1,6 @@
 #include "Game.hpp"
 
+#include <ASGE/Game/Components/Animator.hpp>
 #include <ASGE/Game/Systems/AnimatorSystem.hpp>
 
 namespace

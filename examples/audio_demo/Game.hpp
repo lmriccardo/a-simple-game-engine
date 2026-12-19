@@ -1,6 +1,6 @@
 #pragma once
 
-#include <ASGE/ASGE.hpp>
+#include <ASGE/Game/Game.hpp>
 
 // Demonstrates AudioSource/AudioSystem: SPACE (re)plays a short one-shot
 // "blip" immediately even while it's still sounding (see AudioSource's

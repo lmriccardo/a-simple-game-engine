@@ -1,4 +1,4 @@
-#include <ASGE/Core/Math/Math.hpp>
+#include <ASGE/Core/Math/Geometry/Angle.hpp>
 
 #include <gtest/gtest.h>
 

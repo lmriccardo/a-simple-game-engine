@@ -2,7 +2,7 @@
 #include <utility>
 #include <vector>
 #include <ASGE/Core/Formats/TOML/TOML_Builder.hpp>
-#include <ASGE/Game/Components.hpp>
+#include <ASGE/Game/Scene/SerializableComponents.hpp>
 #include <ASGE/Game/Assets/AssetErrors.hpp>
 
 #include "Serialize.hpp"

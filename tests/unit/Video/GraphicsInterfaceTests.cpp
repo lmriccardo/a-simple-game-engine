@@ -2,7 +2,8 @@
 #include <ASGE/Video/Graphics/Renderer.hpp>
 #include <ASGE/Video/Graphics/Texture.hpp>
 #include <ASGE/Core/Media/Image.hpp>
-#include <ASGE/Core/Math/Math.hpp>
+#include <ASGE/Core/Math/Geometry/Rect.hpp>
+#include <ASGE/Core/Math/LinearAlgebra/Vector2.hpp>
 
 #include <gtest/gtest.h>
 

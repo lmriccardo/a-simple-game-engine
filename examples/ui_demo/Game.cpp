@@ -1,5 +1,8 @@
 #include "Game.hpp"
 
+#include <ASGE/Game/Components/RenderInfo.hpp>
+#include <ASGE/Game/Components/UI/UIButton.hpp>
+#include <ASGE/Game/Components/UI/UILayoutItem.hpp>
 #include <ASGE/Core/ECS/Hierarchy.hpp>
 #include <ASGE/Game/UI.hpp>
 

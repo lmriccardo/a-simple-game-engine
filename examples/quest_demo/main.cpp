@@ -1,4 +1,4 @@
-#include <ASGE/ASGE.hpp>
+#include <ASGE/Game/Design/Quests/QuestManager.hpp>
 
 
 // ---- ids: small strong types, one per kind of thing -----------------------

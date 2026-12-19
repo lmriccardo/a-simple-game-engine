@@ -3,7 +3,7 @@
 #include <ASGE/Video/Graphics/Rendering/SDL/SDLRenderer.hpp>
 #include <ASGE/Core/Media/Font.hpp>
 #include <ASGE/Core/Graphics/Color.hpp>
-#include <ASGE/Core/Math/Math.hpp>
+#include <ASGE/Core/Math/LinearAlgebra/Vector2.hpp>
 
 #include <gtest/gtest.h>
 

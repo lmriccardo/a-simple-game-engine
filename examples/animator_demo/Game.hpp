@@ -16,7 +16,7 @@
  * animators. The right sprite runs the same clip set at half playback speed.
  */
 
-#include <ASGE/ASGE.hpp>
+#include <ASGE/Game/Game.hpp>
 #include <vector>
 
 class AnimatorDemoState final : public asge::game::state::IGameState<int>

@@ -1,5 +1,6 @@
 #include <iostream>
 #include "MovingBoxGame.hpp"
+#include <ASGE/Application/Application.hpp>
 
 int main(int, char**)
 {

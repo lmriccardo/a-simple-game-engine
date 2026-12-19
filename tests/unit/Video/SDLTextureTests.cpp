@@ -2,7 +2,6 @@
 
 #include <ASGE/Video/Graphics/Rendering/SDL/SDLTexture.hpp>
 #include <ASGE/Core/Media/Image.hpp>
-#include <ASGE/Core/Math/Math.hpp>
 
 #include <gtest/gtest.h>
 

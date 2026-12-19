@@ -32,9 +32,37 @@
 
 // ASGE Game
 #include <ASGE/Game/Game.hpp>
-#include <ASGE/Game/Components.hpp>
+#include <ASGE/Game/Components/Transform.hpp>
+#include <ASGE/Game/Components/Velocity.hpp>
+#include <ASGE/Game/Components/Sprite.hpp>
+#include <ASGE/Game/Components/Collider.hpp>
+#include <ASGE/Game/Components/Rigidbody.hpp>
+#include <ASGE/Game/Components/Animator.hpp>
+#include <ASGE/Game/Components/AudioSource.hpp>
+#include <ASGE/Game/Components/Camera.hpp>
+#include <ASGE/Game/Components/Path.hpp>
+#include <ASGE/Game/Components/PathFollow.hpp>
+#include <ASGE/Game/Components/Hierarchy.hpp>
+#include <ASGE/Game/Components/Name.hpp>
+#include <ASGE/Game/Components/RenderInfo.hpp>
+#include <ASGE/Game/Components/UI/Common.hpp>
+#include <ASGE/Game/Components/UI/UIButton.hpp>
+#include <ASGE/Game/Components/UI/UIStateAppearance.hpp>
+#include <ASGE/Game/Components/UI/UILabel.hpp>
+#include <ASGE/Game/Components/UI/UICheckbox.hpp>
+#include <ASGE/Game/Components/UI/UISlider.hpp>
+#include <ASGE/Game/Components/UI/UIPanel.hpp>
+#include <ASGE/Game/Components/UI/UILayoutItem.hpp>
+#include <ASGE/Game/Components/UI/UIProgressBar.hpp>
+#include <ASGE/Game/Components/UI/UIDebugOverlay.hpp>
+#include <ASGE/Game/Scene/SerializableComponents.hpp>
 #include <ASGE/Game/Utils/SpriteGeometry.hpp>
-#include <ASGE/Game/Systems.hpp>
+#include <ASGE/Game/Systems/PhysicsSystem.hpp>
+#include <ASGE/Game/Systems/PhysicsDebugSystem.hpp>
+#include <ASGE/Game/Systems/RenderSystem.hpp>
+#include <ASGE/Game/Systems/AudioSystem.hpp>
+#include <ASGE/Game/Systems/TransformPropagationSystem.hpp>
+#include <ASGE/Game/Systems/UISystem.hpp>
 #include <ASGE/Game/Assets/AssetManager.hpp>
 #include <ASGE/Game/Signals.hpp>
 #include <ASGE/Game/Resources/ActiveCamera.hpp>
@@ -60,7 +88,14 @@
 #include <ASGE/Core/Profiling/TimingProfiler.hpp>
 
 // ASGE Core Math
-#include <ASGE/Core/Math/Math.hpp>
+#include <ASGE/Core/Math/Geometry/Rect.hpp>
+#include <ASGE/Core/Math/Geometry/Circle.hpp>
+#include <ASGE/Core/Math/Geometry/Angle.hpp>
+#include <ASGE/Core/Math/LinearAlgebra/Vector2.hpp>
+#include <ASGE/Core/Math/LinearAlgebra/VectorN.hpp>
+#include <ASGE/Core/Math/Interpolation/Easing.hpp>
+#include <ASGE/Core/Math/Interpolation/Tween.hpp>
+#include <ASGE/Core/Math/Scalar.hpp>
 
 // ASGE Core Patterns
 #include <ASGE/Core/Events/Signal.hpp>
@@ -76,7 +111,11 @@
 #include <ASGE/Core/Memory/StackAllocator.hpp>
 
 // ASGE Core Filesystem
-#include <ASGE/Core/Filesystem/Filesystem.hpp>
+#include <ASGE/Core/Filesystem/FileData.hpp>
+#include <ASGE/Core/Filesystem/FileMetadata.hpp>
+#include <ASGE/Core/Filesystem/FileIO.hpp>
+#include <ASGE/Core/Filesystem/FileWatcher.hpp>
+#include <ASGE/Core/Filesystem/VirtualFileSystem.hpp>
 
 // ASGE Video 
 #include <ASGE/Video/Graphics/Renderer.hpp>

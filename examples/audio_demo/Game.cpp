@@ -1,6 +1,7 @@
 #include "Game.hpp"
 
 #include <algorithm>
+#include <ASGE/Game/Components/AudioSource.hpp>
 
 namespace
 {

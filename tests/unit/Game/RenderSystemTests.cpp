@@ -1,4 +1,5 @@
 ﻿#include <array>
+#include <ASGE/Core/Math/Geometry/Angle.hpp>
 #include <ASGE/Game/Systems/RenderSystem.hpp>
 #include <ASGE/Game/Components/Animator.hpp>
 #include <ASGE/Game/Systems/AnimatorSystem.hpp>

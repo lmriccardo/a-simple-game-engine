@@ -1,6 +1,6 @@
 #pragma once
 
-#include <ASGE/ASGE.hpp>
+#include <ASGE/Game/Game.hpp>
 #include "MovingBox.hpp"
 
 class MovingBoxState final : public asge::game::state::IGameState<int>

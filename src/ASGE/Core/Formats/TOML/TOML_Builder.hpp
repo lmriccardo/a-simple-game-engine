@@ -4,7 +4,8 @@
 #include <string>
 
 #include <ASGE/Core/Errors.hpp>
-#include <ASGE/Core/Filesystem/Filesystem.hpp>
+#include <ASGE/Core/Filesystem/FileData.hpp>
+#include <ASGE/Core/Filesystem/FileIO.hpp>
 
 #include "TOML_Parser.hpp"
 #include "TOML_TableView.hpp"

@@ -41,7 +41,7 @@ Known ImGui gotchas that have come up repeatedly here:
   through `editor/FileDialog.hpp`'s `FileDialogResult`/`DrainFileDialogResult`
   rather than inventing another mutex-guarded round trip.
 
-`components::SerializableComponents` (`src/ASGE/Game/Components.hpp`) is the
+`components::SerializableComponents` (`src/ASGE/Game/Scene/SerializableComponents.hpp`) is the
 one fixed list of every serializable component type — the scene
 (de)serializer and various editor folds (`DuplicateEntity`, the asset
 browser's asset-owning-component scan, etc.) all walk this same tuple.
