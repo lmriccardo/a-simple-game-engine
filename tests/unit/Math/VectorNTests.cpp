@@ -9,7 +9,7 @@
 namespace asge::math
 {
 
-template<_internal::Numeric T>
+template<traits::Numeric T>
 class TestVec3 final : public VecN<3, T, TestVec3<T>>
 {
 public:
@@ -21,7 +21,7 @@ public:
     explicit TestVec3( value_type inValue ) : base( inValue )
     {}
 
-    template<_internal::Numeric... Us>
+    template<traits::Numeric... Us>
     requires (sizeof...(Us) == 3)
     explicit TestVec3( Us... inValues ) : base( inValues... )
     {}
@@ -44,10 +44,10 @@ public:
 namespace _internal
 {
 
-template<Numeric T>
+template<traits::Numeric T>
 struct rebind_derived_trait<TestVec3<T>>
 {
-    template<Numeric U>
+    template<traits::Numeric U>
     using type = TestVec3<U>;
 };
 

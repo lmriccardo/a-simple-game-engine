@@ -11,16 +11,16 @@ namespace asge::math
  * Builds on VecN<3, T>, inheriting its arithmetic operators and storage. The
  * Float3, Double3, Int3 and Int643 aliases cover the common types.
  */
-template<_internal::Numeric T>
+template<traits::Numeric T>
 class Vec3 final : public VecN<3, T, Vec3<T>>
 {
-    template<std::size_t, _internal::Numeric, typename>
+    template<std::size_t, traits::Numeric, typename>
     friend class VecN;
 
 public:
     using base = VecN<3, T, Vec3<T>>;
 
-    template<_internal::Numeric U>
+    template<traits::Numeric U>
     using rebind = Vec3<U>;
     
     using typename base::value_type;
@@ -43,7 +43,7 @@ public:
     /**
      * @brief Builds the vector from exactly three numbers (x, y, z), converted to T.
      */
-    template<_internal::Numeric... Us>
+    template<traits::Numeric... Us>
     requires (sizeof...(Us) == 3)
     constexpr explicit Vec3( Us... inValues ) : base( inValues... )
     {}
@@ -99,6 +99,8 @@ public:
     using base::operator-=;
     using base::operator*=;
     using base::operator/=;
+    using base::operator==;
+    using base::operator!=;
 
 private:
     using base::operator[];

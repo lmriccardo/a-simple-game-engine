@@ -216,4 +216,13 @@ using MemberClassT = typename MemberPointerTrait<T>::ClassType;
 template<typename T>
 using MemberTypeT  = typename MemberPointerTrait<T>::MemberType;
 
+/**
+ * @brief Constrains to numeric types (integral or floating point, but not bool).
+ */
+template<typename T>
+concept Numeric = 
+    (    std::is_integral_v<std::remove_cvref_t<T>> 
+      || std::is_floating_point_v<std::remove_cvref_t<T>> 
+    ) && !std::is_same_v<std::remove_cvref_t<T>, bool>;
+
 }
