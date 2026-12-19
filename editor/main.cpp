@@ -2051,6 +2051,23 @@ int main(int, char**)
             ImGui::SameLine();
             if (ImGui::Button("Browse...")) openCreateProjectFolderDialog = true;
             ImGui::DragFloat("Grid Size", &createProjectGrid, 1.0f, 5.0f, 500.0f);
+            static constexpr struct { char const* name; int w, h; } kResolutions[] = {
+                {"1280 x 720 (HD)", 1280, 720}, {"1600 x 900", 1600, 900}, {"1920 x 1080 (Full HD)", 1920, 1080},
+                {"2560 x 1440 (QHD)", 2560, 1440}, {"3840 x 2160 (4K)", 3840, 2160}, {"640 x 360", 640, 360},
+                {"800 x 600", 800, 600}, {"1024 x 768", 1024, 768}};
+            char const* resolutionPreview = "Custom";
+            for (auto const& r : kResolutions)
+                if (r.w == createProjectWidth && r.h == createProjectHeight) resolutionPreview = r.name;
+            if (ImGui::BeginCombo("Resolution", resolutionPreview))
+            {
+                for (auto const& r : kResolutions)
+                    if (ImGui::Selectable(r.name, r.w == createProjectWidth && r.h == createProjectHeight))
+                    {
+                        createProjectWidth = r.w;
+                        createProjectHeight = r.h;
+                    }
+                ImGui::EndCombo();
+            }
             ImGui::DragInt("Game Window Width", &createProjectWidth, 1.0f, 64, 7680);
             ImGui::DragInt("Game Window Height", &createProjectHeight, 1.0f, 64, 4320);
             ImGui::DragInt("Target FPS", &createProjectFps, 1.0f, 1, 1000);
