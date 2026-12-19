@@ -30,11 +30,17 @@ class SDLHeadlessTest : public ::testing::Test
 protected:
     SDL_Window* m_Window{nullptr};
 
-    void SetUp() override
+    static void SetUpTestSuite()
     {
         SDL_SetHint(SDL_HINT_VIDEO_DRIVER, "dummy");
+        SDL_SetHint(SDL_HINT_RENDER_DRIVER, "software"); // else SDL probes GPU/D3D backends (~400 ms each)
         ASSERT_TRUE(SDL_Init(SDL_INIT_VIDEO)) << SDL_GetError();
+    }
 
+    static void TearDownTestSuite() { SDL_Quit(); }
+
+    void SetUp() override
+    {
         m_Window = SDL_CreateWindow("asge-headless-test", 64, 64, SDL_WINDOW_HIDDEN);
         ASSERT_NE(m_Window, nullptr) << SDL_GetError();
     }
@@ -42,7 +48,6 @@ protected:
     void TearDown() override
     {
         if (m_Window) SDL_DestroyWindow(m_Window);
-        SDL_Quit();
     }
 };
 
