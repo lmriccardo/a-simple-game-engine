@@ -107,8 +107,6 @@ public:
     using base::operator-=;
     using base::operator*=;
     using base::operator/=;
-    using base::operator==;
-    using base::operator!=;
 
 private:
     using base::operator[];

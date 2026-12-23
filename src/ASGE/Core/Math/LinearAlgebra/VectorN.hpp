@@ -155,14 +155,12 @@ public:
         return *this;
     }
 
-    constexpr bool operator==( VecN const& inOther ) const noexcept
+    /**
+     * @brief True if every component is equal.
+     */
+    friend constexpr bool operator==( VecN const& inLhs, VecN const& inRhs ) noexcept
     {
-        return std::ranges::equal(m_Vector, inOther.m_Vector);
-    }
-
-    constexpr bool operator!=( VecN const& inOther ) const noexcept
-    {
-        return !this->operator==( inOther );
+        return std::ranges::equal( inLhs.m_Vector, inRhs.m_Vector );
     }
 
     /**
