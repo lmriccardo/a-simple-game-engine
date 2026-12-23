@@ -1,4 +1,4 @@
-#include "EntityGroups.hpp"
+#include "Project/EntityGroups.hpp"
 
 #include <gtest/gtest.h>
 

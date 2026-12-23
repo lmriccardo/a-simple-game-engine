@@ -1,5 +1,5 @@
-#include "CppBuild.hpp"
-#include "CppProject.hpp"
+#include "Cpp/CppBuild.hpp"
+#include "Cpp/CppProject.hpp"
 
 #include <gtest/gtest.h>
 

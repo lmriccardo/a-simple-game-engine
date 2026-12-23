@@ -10,16 +10,16 @@
 #include <ASGE/Game/Systems/RenderSystem.hpp>
 #include <ASGE/Game/Systems/TransformPropagationSystem.hpp>
 #include <ASGE/Game/Systems/UISystem.hpp>
-#include "BuildOutput.hpp"
-#include "AnimClipSetPanel.hpp"
-#include "AnimPreview.hpp"
-#include "AnimGraphPanel.hpp"
-#include "QuestEditorPanel.hpp"
-#include "BuildOutputPanel.hpp"
-#include "CppBuild.hpp"
-#include "CppProject.hpp"
-#include "Toolchain.hpp"
-#include "EditorPrefs.hpp"
+#include "Cpp/BuildOutput.hpp"
+#include "Panels/AnimClipSetPanel.hpp"
+#include "Panels/AnimPreview.hpp"
+#include "Designers/AnimGraph/AnimGraphPanel.hpp"
+#include "Designers/Quest/QuestEditorPanel.hpp"
+#include "Panels/BuildOutputPanel.hpp"
+#include "Cpp/CppBuild.hpp"
+#include "Cpp/CppProject.hpp"
+#include "Cpp/Toolchain.hpp"
+#include "App/EditorPrefs.hpp"
 #include <ASGE/Game/Components/Transform.hpp>
 #include <ASGE/Game/Components/Name.hpp>
 #include <ASGE/Game/Components/Path.hpp>
@@ -51,17 +51,17 @@
 #include <optional>
 #include <string>
 
-#include "Inspector.hpp"
-#include "PrefabEditor.hpp"
-#include "EntityGroups.hpp"
-#include "ViewportOverlay.hpp"
-#include "ConsolePanel.hpp"
-#include "FileDialog.hpp"
-#include "AssetBrowser.hpp"
-#include "AssetInspector.hpp"
-#include "VfsPanel.hpp"
-#include "BottomPanel.hpp"
-#include "ProjectManager.hpp"
+#include "Panels/Inspector.hpp"
+#include "Project/PrefabEditor.hpp"
+#include "Project/EntityGroups.hpp"
+#include "Viewport/ViewportOverlay.hpp"
+#include "Panels/ConsolePanel.hpp"
+#include "Platform/FileDialog.hpp"
+#include "Panels/AssetBrowser.hpp"
+#include "Panels/AssetInspector.hpp"
+#include "Panels/VfsPanel.hpp"
+#include "Panels/BottomPanel.hpp"
+#include "Project/ProjectManager.hpp"
 
 namespace
 {
