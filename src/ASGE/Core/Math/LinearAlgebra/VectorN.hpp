@@ -56,20 +56,20 @@ protected:
      *
      * Lets the arithmetic operators return the derived vector (CRTP).
      */
-    actual_derived& Self() { return static_cast<actual_derived&>(*this); }
+    constexpr actual_derived& Self() { return static_cast<actual_derived&>(*this); }
 
     /**
      * @brief Const overload of Self().
      */
-    actual_derived const& Self() const { return static_cast<actual_derived const&>(*this); }
+    constexpr actual_derived const& Self() const { return static_cast<actual_derived const&>(*this); }
 
     /**
      * @brief Writes op(a[i], b[i]) into inOut for each of the N components.
      *
      * Backs the vector-vector operators.
      */
-    template<typename _OutIter, typename _InIter1, typename _InIter2, typename BinaryOp>
-    static void _ApplyBinaryIter( _OutIter inOut, _InIter1 inIter1, _InIter2 inIter2, BinaryOp op )
+    template<typename OutIter, typename InIter1, typename InIter2, typename BinaryOp>
+    static constexpr void ApplyBinaryIter( OutIter inOut, InIter1 inIter1, InIter2 inIter2, BinaryOp op )
     {
         for (size_type ii = 0; ii < N; ++ii)
         {
@@ -82,8 +82,8 @@ protected:
      *
      * Backs the vector-scalar operators.
      */
-    template<typename _OutIter, typename _InIter, typename _Scalar, typename BinaryOp>
-    static void _ApplyBinaryScalar( _OutIter inOut, _InIter inIter, _Scalar inScalar, BinaryOp op )
+    template<typename OutIter, typename InIter, typename Scalar, typename BinaryOp>
+    static constexpr void ApplyBinaryScalar( OutIter inOut, InIter inIter, Scalar inScalar, BinaryOp op )
     {
         for (size_type ii = 0; ii < N; ++ii)
         {
@@ -136,31 +136,14 @@ public:
     }
 
     /**
-     * @brief Copies the components of inOther.
+     * @brief Converts from a vector of another element or derived type.
      */
-    VecN( VecN const& inOther ) noexcept { this->operator=( inOther ); }
-
     template<traits::Numeric U, typename OtherDerived>
     VecN( VecN<N,U,OtherDerived> const& inOther ) noexcept { this->operator=( inOther ); }
 
     /**
-     * @brief Moves the components of inOther (a plain copy for numbers).
+     * @brief Assigns from a vector of another element or derived type.
      */
-    VecN( VecN&& inOther ) noexcept { this->operator=( inOther ); }
-
-    /**
-     * @brief Copy-assigns the components of inOther.
-     */
-    VecN& operator=( VecN const& inOther ) noexcept
-    {
-        if (this != &inOther) 
-        {
-            std::copy(inOther.m_Vector, inOther.m_Vector + N, m_Vector);
-        }
-
-        return *this;
-    }
-
     template<traits::Numeric U, typename OtherDerived>
     VecN& operator=( VecN<N,U,OtherDerived> const& inOther ) noexcept
     {
@@ -171,26 +154,6 @@ public:
 
         return *this;
     }
-
-    /**
-     * @brief Move-assigns the components of inOther (a plain copy for numbers).
-     */
-    VecN& operator=( VecN&& inOther ) noexcept
-    {
-        if (this != &inOther) 
-        {
-            std::move(inOther.m_Vector, inOther.m_Vector + N, m_Vector);
-        }
-
-        return *this;
-    }
-
-    /**
-     * @brief Virtual so a VecN can be deleted through a base pointer.
-     *
-     * Note this adds a vtable pointer to every vector.
-     */
-    virtual ~VecN() = default;
 
     constexpr bool operator==( VecN const& inOther ) const noexcept
     {
@@ -276,7 +239,7 @@ public:
     /**
      * @brief Returns a pointer to the N contiguous components.
      */
-    pointer Data() noexcept
+    constexpr pointer Data() noexcept
     {
         return m_Vector;
     }
@@ -284,7 +247,7 @@ public:
     /**
      * @brief Returns a const pointer to the N contiguous components.
      */
-    const_pointer Data() const noexcept
+    constexpr const_pointer Data() const noexcept
     {
         return m_Vector;
     }
@@ -298,10 +261,10 @@ public:
      * Integer division by zero is undefined behavior.
      */
     template<traits::Numeric U, typename OtherDerived>
-    auto operator+( VecN<N,U,OtherDerived> const& inOther ) const noexcept
+    constexpr auto operator+( VecN<N,U,OtherDerived> const& inOther ) const noexcept
     {
         rebind_actual_derived_t<std::common_type_t<T,U>> result;
-        _ApplyBinaryIter( result.Data(), Data(), inOther.Data(), std::plus<>{} );
+        ApplyBinaryIter( result.Data(), Data(), inOther.Data(), std::plus<>{} );
         return result;
     }
 
@@ -311,10 +274,10 @@ public:
      * Same result type rules as operator+.
      */
     template<traits::Numeric U, typename OtherDerived>
-    auto operator-(VecN<N, U,OtherDerived> const& inOther) const noexcept 
+    constexpr auto operator-(VecN<N, U,OtherDerived> const& inOther) const noexcept 
     {
         rebind_actual_derived_t<std::common_type_t<T,U>> result;
-        _ApplyBinaryIter( result.Data(), Data(), inOther.Data(), std::minus<>{} );
+        ApplyBinaryIter( result.Data(), Data(), inOther.Data(), std::minus<>{} );
         return result;
     }
 
@@ -324,10 +287,10 @@ public:
      * Same result type rules as operator+.
      */
     template<traits::Numeric U, typename OtherDerived>
-    auto operator*(VecN<N, U,OtherDerived> const& inOther) const noexcept 
+    constexpr auto operator*(VecN<N, U,OtherDerived> const& inOther) const noexcept 
     {
         rebind_actual_derived_t<std::common_type_t<T,U>> result;
-        _ApplyBinaryIter( result.Data(), Data(), inOther.Data(), std::multiplies<>{} );
+        ApplyBinaryIter( result.Data(), Data(), inOther.Data(), std::multiplies<>{} );
         return result;
     }
 
@@ -337,10 +300,10 @@ public:
      * Same result type rules as operator+.
      */
     template<traits::Numeric U, typename OtherDerived>
-    auto operator/(VecN<N, U,OtherDerived> const& inOther) const noexcept 
+    constexpr auto operator/(VecN<N, U,OtherDerived> const& inOther) const noexcept 
     {
         rebind_actual_derived_t<std::common_type_t<T,U>> result;
-        _ApplyBinaryIter( result.Data(), Data(), inOther.Data(), std::divides<>{} );
+        ApplyBinaryIter( result.Data(), Data(), inOther.Data(), std::divides<>{} );
         return result;
     }
 
@@ -348,10 +311,10 @@ public:
      * @brief Multiplies every component by inScalar.
      */
     template<traits::Numeric U>
-    auto operator*(U const& inScalar) const noexcept
+    constexpr auto operator*(U const& inScalar) const noexcept
     {
         rebind_actual_derived_t<std::common_type_t<T,U>> result;
-        _ApplyBinaryScalar( result.Data(), Data(), inScalar, std::multiplies<>{} );
+        ApplyBinaryScalar( result.Data(), Data(), inScalar, std::multiplies<>{} );
         return result;
     }
 
@@ -359,10 +322,10 @@ public:
      * @brief Divides every component by inScalar.
      */
     template<traits::Numeric U>
-    auto operator/(U const& inScalar) const noexcept
+    constexpr auto operator/(U const& inScalar) const noexcept
     {
         rebind_actual_derived_t<std::common_type_t<T,U>> result;
-        _ApplyBinaryScalar( result.Data(), Data(), inScalar, std::divides<>{} );
+        ApplyBinaryScalar( result.Data(), Data(), inScalar, std::divides<>{} );
         return result;
     }
 
@@ -372,9 +335,9 @@ public:
      * Returns this vector.
      */
     template<traits::Numeric U, typename OtherDerived>
-    auto& operator+=(VecN<N, U, OtherDerived> const& inOther) noexcept 
+    constexpr auto& operator+=(VecN<N, U, OtherDerived> const& inOther) noexcept 
     {
-        _ApplyBinaryIter(Data(), Data(), inOther.Data(), std::plus<>{});
+        ApplyBinaryIter(Data(), Data(), inOther.Data(), std::plus<>{});
         return Self();
     }
 
@@ -384,9 +347,9 @@ public:
      * Returns this vector.
      */
     template<traits::Numeric U, typename OtherDerived>
-    auto& operator-=(VecN<N, U, OtherDerived> const& inOther) noexcept
+    constexpr auto& operator-=(VecN<N, U, OtherDerived> const& inOther) noexcept
     {
-        _ApplyBinaryIter(Data(), Data(), inOther.Data(), std::minus<>{});
+        ApplyBinaryIter(Data(), Data(), inOther.Data(), std::minus<>{});
         return Self();
     }
 
@@ -396,9 +359,9 @@ public:
      * Returns this vector.
      */
     template<traits::Numeric U, typename OtherDerived>
-    auto& operator*=(VecN<N, U, OtherDerived> const& inOther) noexcept 
+    constexpr auto& operator*=(VecN<N, U, OtherDerived> const& inOther) noexcept 
     {
-        _ApplyBinaryIter(Data(), Data(), inOther.Data(), std::multiplies<>{});
+        ApplyBinaryIter(Data(), Data(), inOther.Data(), std::multiplies<>{});
         return Self();
     }
 
@@ -408,9 +371,9 @@ public:
      * Returns this vector.
      */
     template<traits::Numeric U, typename OtherDerived>
-    auto& operator/=(VecN<N, U, OtherDerived> const& inOther) noexcept 
+    constexpr auto& operator/=(VecN<N, U, OtherDerived> const& inOther) noexcept 
     {
-        _ApplyBinaryIter(Data(), Data(), inOther.Data(), std::divides<>{});
+        ApplyBinaryIter(Data(), Data(), inOther.Data(), std::divides<>{});
         return Self();
     }
 
@@ -420,9 +383,9 @@ public:
      * Returns this vector.
      */
     template<traits::Numeric U>
-    auto& operator*=(U const& inOther) noexcept 
+    constexpr auto& operator*=(U const& inOther) noexcept 
     {
-        _ApplyBinaryScalar(Data(), Data(), inOther, std::multiplies<>{});
+        ApplyBinaryScalar(Data(), Data(), inOther, std::multiplies<>{});
         return Self();
     }
 
@@ -432,9 +395,9 @@ public:
      * Returns this vector.
      */
     template<traits::Numeric U>
-    auto& operator/=(U const& inOther) noexcept 
+    constexpr auto& operator/=(U const& inOther) noexcept 
     {
-        _ApplyBinaryScalar(Data(), Data(), inOther, std::divides<>{});
+        ApplyBinaryScalar(Data(), Data(), inOther, std::divides<>{});
         return Self();
     }
 
@@ -442,7 +405,7 @@ public:
      * @brief Scalar times vector; same as vec * scalar.
      */
     template<traits::Numeric U>
-    friend auto operator*(U const& scalar, actual_derived const& vec) noexcept 
+    friend constexpr auto operator*(U const& scalar, actual_derived const& vec) noexcept 
     {
         return vec * scalar;
     }
@@ -453,7 +416,7 @@ public:
      * Each component of the result is scalar / vec[i].
      */
     template<traits::Numeric U>
-    friend auto operator/(U const& scalar, actual_derived const& vec) noexcept 
+    friend constexpr auto operator/(U const& scalar, actual_derived const& vec) noexcept 
     {
         rebind_actual_derived_t<std::common_type_t<T,U>> result;
         for (size_type ii = 0; ii < N; ++ii) result.Data()[ii] = scalar / vec.Data()[ii];
@@ -498,7 +461,15 @@ auto Length( VecN<N, T, Derived> const& inVector ) noexcept
 template<std::size_t N, traits::Numeric T, typename Derived>
 auto Distance( VecN<N, T, Derived> const& inVec1, VecN<N, T, Derived> const& inVec2 ) noexcept
 {
-    return Length( inVec2 - inVec1 );
+    using RetType = std::conditional_t<std::is_floating_point_v<T>, T, double>;
+
+    RetType sum{0};
+    for ( std::size_t ii = 0; ii < N; ++ii )
+    {
+        const RetType delta = static_cast<RetType>(inVec2[ii]) - static_cast<RetType>(inVec1[ii]);
+        sum += delta * delta;
+    }
+    return static_cast<RetType>( std::sqrt( sum ) );
 }
 
 /**
@@ -509,17 +480,18 @@ auto Distance( VecN<N, T, Derived> const& inVec1, VecN<N, T, Derived> const& inV
  * truncates back to integers.
  */
 template<std::size_t N, traits::Numeric T, typename Derived>
-Derived NormalizeVec( VecN<N, T, Derived> const& inVector ) noexcept
+auto NormalizeVec( VecN<N, T, Derived> const& inVector ) noexcept
 {
+    using Result = std::conditional_t<std::is_void_v<Derived>, VecN<N, T, Derived>, Derived>;
     auto l2norm = Length( inVector );
-    return static_cast<Derived>( inVector / l2norm );
+    return static_cast<Result>( inVector / l2norm );
 }
 
 }
 
-#define DEFINE_REBIND_TRAIT(_Class) \
+#define DEFINE_REBIND_TRAIT(VecClass) \
     namespace _internal {\
-        template<asge::traits::Numeric T> struct rebind_derived_trait<_Class<T>>{\
-            template<asge::traits::Numeric U> using type = _Class<U>;\
+        template<asge::traits::Numeric T> struct rebind_derived_trait<VecClass<T>>{\
+            template<asge::traits::Numeric U> using type = VecClass<U>;\
         };\
     }

@@ -209,4 +209,43 @@ TEST(VectorN, CompoundVectorArithmeticMutatesInPlace)
     EXPECT_EQ(vector[2], 10);
 }
 
+TEST(VectorN, IsTriviallyCopyableWithNoOverhead)
+{
+    using asge::math::VecN;
+
+    static_assert(std::is_trivially_copyable_v<VecN<2, float>>);
+    static_assert(sizeof(VecN<2, float>) == 2 * sizeof(float));
+}
+
+TEST(VectorN, ArithmeticIsUsableInConstantExpressions)
+{
+    using asge::math::VecN;
+
+    constexpr VecN<2, int> lhs{8, 6};
+    constexpr VecN<2, int> rhs{2, 3};
+
+    static_assert(lhs + rhs == VecN<2, int>{10, 9});
+    static_assert(lhs - rhs == VecN<2, int>{6, 3});
+    static_assert(lhs * 2 == VecN<2, int>{16, 12});
+    static_assert(24 / rhs == VecN<2, int>{12, 8});
+}
+
+TEST(VectorN, DistanceBetweenUnsignedVectorsDoesNotWrapAround)
+{
+    const asge::math::VecN<2, std::size_t> a{3, 4};
+    const asge::math::VecN<2, std::size_t> b{0, 0};
+
+    EXPECT_DOUBLE_EQ(asge::math::Distance(a, b), 5.0);
+}
+
+TEST(VectorN, NormalizeVecReturnsAPlainVecN)
+{
+    const asge::math::VecN<2, double> vector{3.0, 4.0};
+
+    const auto unit = asge::math::NormalizeVec(vector);
+
+    EXPECT_DOUBLE_EQ(unit[0], 0.6);
+    EXPECT_DOUBLE_EQ(unit[1], 0.8);
+}
+
 }
