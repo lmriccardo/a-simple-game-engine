@@ -1,4 +1,4 @@
-#include "CppProject.hpp"
+#include "Cpp/CppProject.hpp"
 
 #include <gtest/gtest.h>
 

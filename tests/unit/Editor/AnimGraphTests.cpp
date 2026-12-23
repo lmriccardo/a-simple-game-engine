@@ -1,4 +1,4 @@
-#include "AnimGraph.hpp"
+#include "Designers/AnimGraph/AnimGraph.hpp"
 
 #include <ASGE/Game/Assets/AnimStateMachine.hpp>
 #include <ASGE/Game/Assets/AnimationClipSet.hpp>

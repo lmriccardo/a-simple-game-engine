@@ -1,4 +1,4 @@
-#include "QuestDoc.hpp"
+#include "Designers/Quest/QuestDoc.hpp"
 
 #include <ASGE/Core/Meta/Reflection/ReflectionErrors.hpp>
 #include <ASGE/Game/Design/Quests/QuestLoader.hpp>

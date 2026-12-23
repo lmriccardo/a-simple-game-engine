@@ -39,4 +39,4 @@ foreach(kind GOOD QUEST EXTRA FAILING WRONG_ABI NO_ENTRY)
 endforeach()
 
 include(GoogleTest)
-gtest_discover_tests(ASGE_MetaTests)
+gtest_discover_tests(ASGE_MetaTests DISCOVERY_TIMEOUT 60)

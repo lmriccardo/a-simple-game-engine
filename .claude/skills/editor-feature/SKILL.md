@@ -20,7 +20,7 @@ addition to — not instead of — the repo's own `CLAUDE.md`.
 - No speculative abstraction: prove the narrow case before generalizing
   (`docs/level_editor_roadmap/roadmap.md`'s own stated philosophy). A new
   editable component type is one `DrawInspector` free function next to its
-  `Serializer<T>` specialization in `editor/Inspector.cpp` — not a change to
+  `Serializer<T>` specialization in `editor/Panels/Inspector.cpp` — not a change to
   a generic reflection system.
 
 ## 1. Implement
@@ -38,7 +38,7 @@ Known ImGui gotchas that have come up repeatedly here:
   the menu via a bool flag set inside it.
 - A native `SDL_Show{Open,Save}FileDialog`/`SDL_ShowOpenFolderDialog` call is
   async — its callback may run on a different thread. Hand results off
-  through `editor/FileDialog.hpp`'s `FileDialogResult`/`DrainFileDialogResult`
+  through `editor/Platform/FileDialog.hpp`'s `FileDialogResult`/`DrainFileDialogResult`
   rather than inventing another mutex-guarded round trip.
 
 `components::SerializableComponents` (`src/ASGE/Game/Scene/SerializableComponents.hpp`) is the

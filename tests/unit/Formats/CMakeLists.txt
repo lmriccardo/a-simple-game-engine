@@ -27,4 +27,4 @@ if(WIN32)
 endif()
 
 include(GoogleTest)
-gtest_discover_tests(ASGE_FormatsTests)
+gtest_discover_tests(ASGE_FormatsTests DISCOVERY_TIMEOUT 60)

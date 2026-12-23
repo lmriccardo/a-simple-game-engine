@@ -31,4 +31,4 @@ if(WIN32)
 endif()
 
 include(GoogleTest)
-gtest_discover_tests(ASGE_AudioTests)
+gtest_discover_tests(ASGE_AudioTests DISCOVERY_TIMEOUT 60)

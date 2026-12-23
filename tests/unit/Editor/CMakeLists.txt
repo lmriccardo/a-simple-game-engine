@@ -7,14 +7,14 @@ add_executable(ASGE_EditorTests
     AssetTreeTests.cpp
     AnimGraphTests.cpp
     QuestDocTests.cpp
-    ${CMAKE_SOURCE_DIR}/editor/CppProject.cpp
-    ${CMAKE_SOURCE_DIR}/editor/CppBuild.cpp
-    ${CMAKE_SOURCE_DIR}/editor/Toolchain.cpp
-    ${CMAKE_SOURCE_DIR}/editor/BuildOutput.cpp
-    ${CMAKE_SOURCE_DIR}/editor/EntityGroups.cpp
-    ${CMAKE_SOURCE_DIR}/editor/AssetTree.cpp
-    ${CMAKE_SOURCE_DIR}/editor/AnimGraph.cpp
-    ${CMAKE_SOURCE_DIR}/editor/QuestDoc.cpp
+    ${CMAKE_SOURCE_DIR}/editor/Cpp/CppProject.cpp
+    ${CMAKE_SOURCE_DIR}/editor/Cpp/CppBuild.cpp
+    ${CMAKE_SOURCE_DIR}/editor/Cpp/Toolchain.cpp
+    ${CMAKE_SOURCE_DIR}/editor/Cpp/BuildOutput.cpp
+    ${CMAKE_SOURCE_DIR}/editor/Project/EntityGroups.cpp
+    ${CMAKE_SOURCE_DIR}/editor/Project/AssetTree.cpp
+    ${CMAKE_SOURCE_DIR}/editor/Designers/AnimGraph/AnimGraph.cpp
+    ${CMAKE_SOURCE_DIR}/editor/Designers/Quest/QuestDoc.cpp
 )
 
 target_include_directories(ASGE_EditorTests PRIVATE "${CMAKE_SOURCE_DIR}/editor")
@@ -46,4 +46,4 @@ add_dependencies(ASGE_EditorTests ASGE_TestModule_QUEST)
 target_compile_definitions(ASGE_EditorTests PRIVATE ASGE_MODULE_QUEST="$<TARGET_FILE:ASGE_TestModule_QUEST>")
 
 include(GoogleTest)
-gtest_discover_tests(ASGE_EditorTests)
+gtest_discover_tests(ASGE_EditorTests DISCOVERY_TIMEOUT 60)

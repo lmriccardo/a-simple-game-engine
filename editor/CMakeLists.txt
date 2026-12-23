@@ -1,4 +1,51 @@
-add_executable(asge-editor main.cpp AnimGraph.cpp QuestDoc.cpp QuestEditorPanel.cpp AnimGraphPanel.cpp AnimClipSetPanel.cpp AnimPreview.cpp Inspector.cpp ViewportOverlay.cpp ConsolePanel.cpp BottomPanel.cpp FileDialog.cpp AssetBrowser.cpp AssetInspector.cpp VfsPanel.cpp ProjectManager.cpp EditorPrefs.cpp CppProject.cpp CppBuild.cpp Toolchain.cpp BuildOutput.cpp BuildOutputPanel.cpp EntityGroups.cpp AssetTree.cpp PrefabEditor.cpp)
+add_executable(asge-editor
+    main.cpp
+    App/DialogResults.cpp
+    App/EditorApp.cpp
+    App/EditorPanels.cpp
+    App/EditorPrefs.cpp
+    App/EditorState.cpp
+    App/Huds.cpp
+    App/MainMenuBar.cpp
+    App/Modals/CppModals.cpp
+    App/Modals/Modals.cpp
+    App/Modals/PreferencesModal.cpp
+    App/Modals/ProjectModals.cpp
+    App/Modals/UIElementModals.cpp
+    App/Modals/ViewModals.cpp
+    App/UICreateDraft.cpp
+    App/Window.cpp
+    Cpp/BuildOutput.cpp
+    Cpp/CppBuild.cpp
+    Cpp/CppProject.cpp
+    Cpp/Toolchain.cpp
+    Designers/AnimGraph/AnimGraph.cpp
+    Designers/AnimGraph/AnimGraphPanel.cpp
+    Designers/Quest/QuestDoc.cpp
+    Designers/Quest/QuestEditorPanel.cpp
+    Panels/AnimClipSetPanel.cpp
+    Panels/AnimPreview.cpp
+    Panels/AssetBrowser.cpp
+    Panels/AssetInspector.cpp
+    Panels/BottomPanel.cpp
+    Panels/BuildOutputPanel.cpp
+    Panels/ConsolePanel.cpp
+    Panels/Inspector.cpp
+    Panels/VfsPanel.cpp
+    Platform/FileDialog.cpp
+    Project/AssetTree.cpp
+    Project/EntityGroups.cpp
+    Project/EntityOps.cpp
+    Project/PrefabEditor.cpp
+    Project/ProjectManager.cpp
+    Project/SceneOps.cpp
+    Viewport/Picking.cpp
+    Viewport/ViewportInput.cpp
+    Viewport/ViewportOverlay.cpp
+    Viewport/ViewportRender.cpp
+)
+
+target_include_directories(asge-editor PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 
 target_link_libraries(asge-editor PRIVATE ASGE imgui::imgui)
 
