@@ -37,3 +37,6 @@ void DrawPreferencesModal( EditorState& s );
 
 /** @brief Draws the Select UI Element Type and Create UI Element modals. */
 void DrawUIElementModals( EditorState& s, EntityListResult const& entityListResult );
+
+/** @brief Draws every modal and opens the dialogs and popups this frame asked for. */
+void DrawEditorModals( EditorState& s );

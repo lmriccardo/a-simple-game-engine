@@ -1,6 +1,5 @@
 #include "App/EditorApp.hpp"
 
-#include <chrono>
 #include <fstream>
 #include <future>
 
@@ -8,7 +7,6 @@
 #include <backends/imgui_impl_sdlrenderer3.h>
 #include <imgui.h>
 
-#include <ASGE/Core/Filesystem/FileIO.hpp>
 #include <ASGE/Core/Logger/Logger.hpp>
 #include <ASGE/Core/Time/Time.hpp>
 
@@ -158,7 +156,6 @@ bool InitEditor( EditorState& s )
 void RunFrame( EditorState& s )
 {
     HealEditModes(s);
-
     ProcessEvents(s);
 
     // Keeps the viewport exactly matching the live window size every
@@ -180,49 +177,21 @@ void RunFrame( EditorState& s )
     ImGui::NewFrame();
 
     HandleDialogResults(s);
-
     BeginFrameState(s);
 
     DrawMainMenuBar(s);
-
     RunMenuRequests(s);
 
-    OpenRequestedPopups(s);
-
-    DrawGridModal(s);
-
-    DrawGameWindowModal(s);
-
-    DrawCreateProjectModal(s);
-
-    DrawDeleteCppModal(s);
-
-    DrawSwitchToolchainModal(s);
-
-    DrawPreferencesModal(s);
-
-    DrawNewCppProjectModal(s);
-
-    DrawCreateSceneModal(s);
-
-    OpenRequestedDialogs(s);
-
-    DrawSceneModals(s);
-
+    DrawEditorModals(s);
     DrawHuds(s);
 
     auto const entityListResult = DrawEntityPanel(s);
-
     DrawUIElementModals(s, entityListResult);
-
     ApplyHierarchyAction(s, entityListResult);
-
     DrawInspectorSection(s);
-
     DrawAssetsSection(s);
 
     DrawDesignerPanels(s);
-
     RenderViewport(s);
 
     s.m_SessionAutosaveTimer += asge::time::DeltaTime();
