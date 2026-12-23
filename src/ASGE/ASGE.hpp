@@ -93,6 +93,7 @@
 #include <ASGE/Core/Math/Geometry/Angle.hpp>
 #include <ASGE/Core/Math/LinearAlgebra/Vector2.hpp>
 #include <ASGE/Core/Math/LinearAlgebra/VectorN.hpp>
+#include <ASGE/Core/Math/LinearAlgebra/Broadcast.hpp>
 #include <ASGE/Core/Math/Interpolation/Easing.hpp>
 #include <ASGE/Core/Math/Interpolation/Tween.hpp>
 #include <ASGE/Core/Math/Scalar.hpp>

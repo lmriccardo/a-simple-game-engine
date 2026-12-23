@@ -1,5 +1,6 @@
 add_executable(ASGE_MathTests
     VectorNTests.cpp
+    BroadcastTests.cpp
     Vector2Tests.cpp
     CircleTests.cpp
     RectTests.cpp
