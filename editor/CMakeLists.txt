@@ -1,6 +1,9 @@
 add_executable(asge-editor
     main.cpp
+    App/EditorApp.cpp
     App/EditorPrefs.cpp
+    App/EditorState.cpp
+    App/UICreateDraft.cpp
     App/Window.cpp
     Cpp/BuildOutput.cpp
     Cpp/CppBuild.cpp
