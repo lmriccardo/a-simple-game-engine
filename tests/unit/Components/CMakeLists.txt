@@ -30,4 +30,4 @@ if(WIN32)
 endif()
 
 include(GoogleTest)
-gtest_discover_tests(ASGE_ComponentsTest)
+gtest_discover_tests(ASGE_ComponentsTest DISCOVERY_TIMEOUT 60)

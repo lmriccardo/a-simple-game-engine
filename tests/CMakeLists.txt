@@ -14,6 +14,8 @@ FetchContent_MakeAvailable(googletest)
 
 # Discover tests when ctest runs, not as a post-link step: a slow first launch of a
 # freshly linked binary otherwise trips the 5 s discovery timeout and fails the build.
+# Each gtest_discover_tests call also raises DISCOVERY_TIMEOUT: a cold Windows runner can
+# take longer than 5 s to launch a binary even then, and CMake has no variable for it.
 set(CMAKE_GTEST_DISCOVER_TESTS_DISCOVERY_MODE PRE_TEST)
 
 add_subdirectory(unit)
