@@ -135,3 +135,42 @@ void FrameSelected( EditorState& s ) noexcept
     camera.m_Y = origin.y() - viewport.m_Height * 0.5f / camera.m_Zoom;
     videoRenderer.SetCamera( camera );
 }
+
+void BeginFrameState( EditorState& s )
+{
+    s.m_HasProject = s.m_CurrentProject.has_value();
+    s.m_HasActiveScene = s.m_HasProject
+        && s.m_CurrentProject->m_ActiveSceneIndex >= 0
+        && s.m_CurrentProject->m_ActiveSceneIndex < static_cast<int>(s.m_CurrentProject->m_Scenes.size());
+
+    s.m_OpenCreateProjectModal = false;
+    s.m_OpenCreateSceneModal = false;
+    s.m_OpenCreateProjectFolderDialog = false;
+    s.m_OpenSaveProjectAsDialog = false;
+    s.m_OpenOpenProjectDialog = false;
+    s.m_OpenOpenSceneDialog = false;
+    s.m_OpenGridModal = false;
+    s.m_OpenRenameSceneModal = false;
+    s.m_OpenDeleteSceneModal = false;
+    if ( s.m_ToolchainScan.valid() && s.m_ToolchainScan.wait_for( std::chrono::seconds( 0 ) ) == std::future_status::ready )
+    {
+        s.m_Toolchains = s.m_ToolchainScan.get();
+    }
+    s.m_OpenGameWindowModal = false;
+    s.m_OpenPrefsModal = false;
+    s.m_OpenRecentPath.clear(); // set by File > Open Recent, opened through openProjectDialogResult below
+    s.m_OpenCppProjectModal = false;
+    s.m_OpenDeleteCppModal = false;
+    s.m_OpenCppAsgeFolderDialog = false;
+    s.m_CppLinked = s.m_HasProject && IsCppProjectLinked(s.m_CurrentProject->m_FilePath);
+    switch (s.m_KeyAction.value_or(EditorAction::Count))
+    {
+        case EditorAction::NewScene:      s.m_OpenCreateSceneModal = s.m_HasProject; break;
+        case EditorAction::NewProject:    s.m_OpenCreateProjectModal = true; break;
+        case EditorAction::OpenProject:   s.m_OpenOpenProjectDialog = true; break;
+        case EditorAction::OpenScene:     s.m_OpenOpenSceneDialog = s.m_HasProject; break;
+        case EditorAction::SaveProjectAs: s.m_OpenSaveProjectAsDialog = s.m_HasProject; break;
+        case EditorAction::Preferences:   s.m_OpenPrefsModal = true; break;
+        default: break;
+    }
+}

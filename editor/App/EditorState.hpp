@@ -121,6 +121,8 @@ struct EditorState
     bool m_HasProject = false;
     bool m_HasActiveScene = false;
     bool m_CppLinked = false;
+    bool m_FreshHasProject = false;          // recomputed after the modals that can replace the project
+    bool m_FreshHasActiveScene = false;
     bool m_OpenCreateProjectModal = false;
     bool m_OpenCreateSceneModal = false;
     bool m_OpenCreateProjectFolderDialog = false;
@@ -176,3 +178,6 @@ asge::math::Float2 ViewportCenter( EditorState& s ) noexcept;
 
 /** @brief Pans the camera so the selected entity sits at the viewport center. */
 void FrameSelected( EditorState& s ) noexcept;
+
+/** @brief Clears the per-frame request flags and recomputes the frame-start project state. */
+void BeginFrameState( EditorState& s );

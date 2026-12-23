@@ -1,8 +1,18 @@
 add_executable(asge-editor
     main.cpp
+    App/DialogResults.cpp
     App/EditorApp.cpp
+    App/EditorPanels.cpp
     App/EditorPrefs.cpp
     App/EditorState.cpp
+    App/Huds.cpp
+    App/MainMenuBar.cpp
+    App/Modals/CppModals.cpp
+    App/Modals/Modals.cpp
+    App/Modals/PreferencesModal.cpp
+    App/Modals/ProjectModals.cpp
+    App/Modals/UIElementModals.cpp
+    App/Modals/ViewModals.cpp
     App/UICreateDraft.cpp
     App/Window.cpp
     Cpp/BuildOutput.cpp
@@ -29,8 +39,10 @@ add_executable(asge-editor
     Project/PrefabEditor.cpp
     Project/ProjectManager.cpp
     Project/SceneOps.cpp
-    Viewport/ViewportOverlay.cpp
     Viewport/Picking.cpp
+    Viewport/ViewportInput.cpp
+    Viewport/ViewportOverlay.cpp
+    Viewport/ViewportRender.cpp
 )
 
 target_include_directories(asge-editor PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
