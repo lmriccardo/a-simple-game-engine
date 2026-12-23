@@ -17,7 +17,7 @@ struct ImDrawList;
  *        one and it's resolved, else its UIRect's own rect (Phase 16 --
  *        same RectFromSize math RenderSystem.cpp's own Collect<UIRect>
  *        uses), else a 1x1 point at inTransform's position -- the one place
- *        this fallback is defined, shared by PickEntityAt (main.cpp) and
+ *        this fallback is defined, shared by PickEntityAt (Picking.cpp) and
  *        the gizmo below.
  */
 asge::math::Rect GetEntityWorldBounds(

@@ -20,7 +20,7 @@ struct SDL_Window;
  * splitters; the Log takes whatever width the other two leave.
  *
  * Returns the asset explorer's per-frame report unchanged, for the caller
- * (main.cpp) to act on.
+ * (EditorPanels.cpp) to act on.
  */
 AssetBrowserResult DrawBottomPanel(
     asge::ecs::Registry& inRegistry, asge::filesystem::VirtualFileSystem& inVfs,

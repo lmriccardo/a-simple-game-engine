@@ -63,7 +63,7 @@ struct EntityListResult
 {
     bool              m_CreateClicked           = false;
     bool              m_CreateUIElementClicked  = false;
-    bool              m_CreatePathClicked       = false; // "Create Path" -- a route entity with a Path, see main.cpp
+    bool              m_CreatePathClicked       = false; // "Create Path" -- a route entity with a Path, see EditorPanels.cpp
     bool              m_GroupsChanged           = false; // a group was created, renamed, deleted or had members moved -- the scene should be saved again
     HierarchyAction   m_Action        = HierarchyAction::None;
     asge::ecs::Entity m_Target        = asge::ecs::Entity::Null(); // entity m_Action applies to (the dragged entity, for Reparent)
@@ -122,7 +122,7 @@ enum class EntityAction { None, Delete, Duplicate, SaveAsPrefab, ComponentsChang
 
 /**
  * @brief DrawInspectorPanel's full per-frame report: m_Action drives
- *        main.cpp's existing entity-lifecycle/ResolveAssets switch
+ *        EditorPanels.cpp's existing entity-lifecycle/ResolveAssets switch
  *        unchanged; m_FieldChanged (Phase 11) is a separate, broader
  *        "did anything on this entity change at all" signal for marking
  *        the active scene unsaved -- true for every field edit (not just
@@ -141,7 +141,7 @@ struct InspectorResult
 
 /**
  * @brief Cross-cutting state for a Path's "Select Waypoints" viewport mode:
- *        owned and driven by main.cpp (viewport clicks, ESC-cancel, the
+ *        owned and driven by ViewportInput.cpp (viewport clicks, ESC-cancel, the
  *        overlay showing points as they're placed), toggled by Path's own
  *        DrawInspector section, whose button flips m_Active and snapshots
  *        the pre-edit m_Waypoints into m_Snapshot so an ESC-cancel can
@@ -164,7 +164,7 @@ struct WaypointEditState
 
 /**
  * @brief Cross-cutting state for a Collider's "Draw Collider" viewport mode
- *        (Phase 12 step 4): owned and driven by main.cpp (drag-to-define
+ *        (Phase 12 step 4): owned and driven by ViewportInput.cpp (drag-to-define
  *        the shape, ESC-cancel; the shape being drawn live-updates the
  *        actual Collider component, so the existing DrawColliderOverlays
  *        already shows it with no separate preview overlay needed), toggled

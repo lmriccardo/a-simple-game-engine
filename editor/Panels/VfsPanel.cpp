@@ -24,7 +24,7 @@ using asge::game::components::AudioSource;
 
 // SDL_ShowOpenFolderDialog shares SDL_ShowSaveFileDialog/SDL_ShowOpenFileDialog's
 // async callback shape, so the same FileDialogResult/DrainFileDialogResult
-// main.cpp's scene dialogs use covers this one too -- no new plumbing.
+// DialogResults.cpp's scene dialogs use covers this one too -- no new plumbing.
 FileDialogResult g_MountDialogResult;
 std::string      g_PendingMountName; // set right before opening the dialog, consumed once it resolves
 

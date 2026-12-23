@@ -16,7 +16,7 @@ enum class AssetPickKind { None, Texture, Animation, Audio, Font, StateMachine, 
 
 /**
  * @brief This frame's pick (if any) from DrawAssetExplorer -- which
- *        entry the user clicked, for the caller (main.cpp) to inspect via
+ *        entry the user clicked, for the caller (EditorPanels.cpp) to inspect via
  *        DrawAssetInspectorPanel. Clicking an entry here no longer assigns
  *        it to whatever entity is selected; see editor/Inspector.hpp's
  *        DrawInspectorPanel for how a Sprite actually gets a texture now.
@@ -89,7 +89,7 @@ struct AssetBrowserResult
  * the caller shows it in DrawAssetInspectorPanel, nothing is assigned.
  * Right-clicking a texture/animation/audio cell opens Create Entity/Attach To
  * plus Create Clip and Reload Asset (textures only) -- same "this file only
- * reports what was asked, the caller (main.cpp) performs the actual Registry
+ * reports what was asked, the caller (EditorPanels.cpp) performs the actual Registry
  * calls" separation DrawEntityListPanel's EntityListResult already uses. A
  * font has no such menu: a font path alone isn't a component gameplay code
  * would ever attach -- it only exists as part of a UILabel, which "Create UI

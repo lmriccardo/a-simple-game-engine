@@ -58,7 +58,7 @@ namespace
 // entity (named or not, index+generation so a recycled slot's new
 // generation is correctly a fresh key) a stable, ever-increasing id the
 // first time it's seen, reset to 0 per scene by ResetEntityDisplayIds (see
-// main.cpp's File > New handler) -- both GetEntityLabel's numbering and
+// DialogResults.cpp's File > New handler) -- both GetEntityLabel's numbering and
 // DrawEntityListPanel's ordering are built on this one shared source.
 std::unordered_map<asge::ecs::Entity, std::uint32_t> g_EntityDisplayIds;
 std::uint32_t g_NextEntityDisplayId = 0;
@@ -461,7 +461,7 @@ bool DrawInspector( Collider& inCollider, asge::ecs::Entity inEntity, ColliderDr
 
     // Mirrors whatever's currently live every frame -- picks up edits made
     // either by the fields below or by the "Draw Collider" viewport mode
-    // (main.cpp mutates inCollider.m_LocalBounds directly, not through
+    // (ViewportInput.cpp mutates inCollider.m_LocalBounds directly, not through
     // here), so a later shape switch always restores the true last state.
     if ( auto* rect = std::get_if<asge::math::Rect>( &inCollider.m_LocalBounds ) ) cachedRect = *rect;
     else if ( auto* circle = std::get_if<asge::math::Circle>( &inCollider.m_LocalBounds ) ) cachedCircle = *circle;
@@ -580,7 +580,7 @@ bool DrawInspector( Animator& inAnimator ) noexcept
 }
 
 // Waypoints are authored by clicking the viewport ("Select Waypoints" mode),
-// not typed here -- see main.cpp's WaypointEditState handling for the actual
+// not typed here -- see ViewportInput.cpp's WaypointEditState handling for the actual
 // click-to-add/ESC-to-cancel logic and the overlay that shows points as
 // they're placed. This just owns the toggle button and the snapshot taken
 // when entering the mode, so cancelling can restore it. Waypoint 0 is always
@@ -1486,7 +1486,7 @@ void DrawScope(
 // row's drag payload was dropped onto it -- the same "one user gesture per
 // frame" assumption InspectorResult's EntityAction already makes. Actually
 // executing any of these (CreateEntity, AttachChild/DetachChild,
-// DestroyEntityGraph) is deferred to the caller in main.cpp, which owns the
+// DestroyEntityGraph) is deferred to the caller in EditorPanels.cpp, which owns the
 // SceneManager this Registry belongs to; mutating the Hierarchy mid-walk
 // here would invalidate the child list this recursion is still iterating.
 void DrawEntityTreeNode(
@@ -1681,7 +1681,7 @@ void DrawScope(
 
 }
 
-// Declared in Inspector.hpp (Phase 16) so main.cpp's Create UI Element modal
+// Declared in Inspector.hpp (Phase 16) so UIElementModals.cpp's Create UI Element modal
 // can reuse the exact same widget for its Font Path field, not a second,
 // hand-typed one -- see the header doc comment for the shape/behavior.
 bool DrawAssetPathCombo( char const* inLabel, std::string& ioPath, std::vector<std::string> const& inKnownPaths ) noexcept
@@ -1792,7 +1792,7 @@ EntityListResult DrawEntityListPanel(
     if ( !inHasProject ) ImGui::BeginDisabled();
     result.m_CreateClicked = ImGui::Button( "Create Entity" );
     ImGui::SameLine();
-    // Phase 16: the actual Button/Label construction goes through main.cpp's
+    // Phase 16: the actual Button/Label construction goes through UIElementModals.cpp's
     // Type Selection -> Creation modal flow (UI::CreateButton/CreateLabel),
     // not here -- this panel only reports the click, same division of labor
     // as "Create Entity" itself.

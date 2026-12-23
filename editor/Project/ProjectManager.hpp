@@ -56,7 +56,7 @@ struct Project
  *
  * Deliberately does NOT save any scene file itself -- an ordinary "Save"/
  * "Save As" on a project only ever touches project-level fields, even if a
- * scene is currently dirty; see main.cpp's own scene-save call sites for
+ * scene is currently dirty; see SceneOps.cpp's scene-save call sites for
  * where an active scene actually gets written.
  */
 asge::BoolResult SaveProject(

@@ -86,7 +86,7 @@ std::optional<GizmoHandlePoints> ComputeGizmoHandles(
     auto const worldBounds = GetEntityWorldBounds( inRegistry, inSelected, transformResult.Value().get() );
 
     // The editor sets resources::ScreenSpaceCamera to this same live camera
-    // every frame (see main.cpp), so RenderSystem draws a screen-space
+    // every frame (see ViewportRender.cpp), so RenderSystem draws a screen-space
     // entity through it too -- the gizmo can just use it uniformly for every
     // entity rather than re-deriving which camera a given entity resolves
     // under.

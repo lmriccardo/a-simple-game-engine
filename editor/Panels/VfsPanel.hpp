@@ -29,7 +29,7 @@ struct SDL_Window;
  *
  * @param inHasProject "+ Add mount" is disabled while false -- a mount only
  *        means anything relative to a project, and there's nowhere for it to
- *        persist to without one (see main.cpp's SaveProject).
+ *        persist to without one (see DialogResults.cpp's SaveProject).
  * @param ioState Its m_Root is kept valid: if it names a root that is no
  *        longer mounted it falls back to the first mounted one.
  */

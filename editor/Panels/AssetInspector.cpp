@@ -554,7 +554,7 @@ void DrawAssetInspectorPanel(
             // Phase 14: "Create Clip" itself moved out to the Assets panel's
             // row context menu -- this just reacts to that request, one
             // frame after it's set (ioSelectedAsset already names this
-            // texture by the time main.cpp gets here, same frame as the
+            // texture by the time EditorPanels.cpp gets here, same frame as the
             // click). A texture can have any number of clips, so this always
             // opens the modal.
             if ( inOpenCreateClip )

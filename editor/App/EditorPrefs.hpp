@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-// Widths of the two docked side panels, owned by main.cpp; the draw functions
+// Widths of the two docked side panels, owned by EditorState; the draw functions
 // write back whatever the user dragged them to.
 struct DockLayout
 {

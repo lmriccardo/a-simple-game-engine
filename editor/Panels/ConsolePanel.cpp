@@ -17,7 +17,7 @@ using asge::logger::LogLevel;
 using asge::logger::LogRecord;
 
 // Logger's OnLog signal can fire from any thread (e.g. the editor's own
-// native file-dialog callback logs from a non-main thread, see main.cpp's
+// native file-dialog callback logs from a non-main thread, see DialogResults.cpp's
 // OnFileDialogResult), so appends are mutex-guarded; DrawConsoleContents takes
 // a snapshot under the same lock rather than holding it while drawing.
 constexpr std::size_t kMaxEntries = 500;
@@ -127,7 +127,7 @@ void DrawConsoleContents( SDL_Window* inWindow ) noexcept
     }
 
     // Save Log's result is drained before the window's own controls, same
-    // convention as main.cpp's Save/Open drains -- the dialog callback never
+    // convention as DialogResults.cpp's Save/Open drains -- the dialog callback never
     // touches g_Entries/the filesystem itself, only queues a path here.
     {
         std::string chosenPath;

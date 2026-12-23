@@ -45,7 +45,7 @@ std::set<std::filesystem::path> g_ClipTemplates; // real paths of the project's 
 bool g_ClipTemplatesDirty = false;
 
 // SDL_ShowOpenFileDialog's async result -- same FileDialogResult/
-// DrainFileDialogResult plumbing main.cpp's scene dialogs use.
+// DrainFileDialogResult plumbing DialogResults.cpp's scene dialogs use.
 FileDialogResult g_LoadDialogResult;
 FileDialogResult g_CreateDialogResult;
 FileDialogResult g_CreateSetDialogResult;
@@ -140,7 +140,7 @@ std::set<std::string> MergedFonts( asge::ecs::Registry& inRegistry ) noexcept
 // Only ever reports one action into ioResult per frame, same "one user
 // gesture" assumption DrawEntityListPanel's own context menu makes; actually
 // creating the entity/attaching the component/opening the modal is deferred
-// to the caller (main.cpp for the first two, DrawAssetInspectorPanel's own
+// to the caller (EditorPanels.cpp for the first two, DrawAssetInspectorPanel's own
 // inOpenCreateClip for the third) rather than done here.
 void DrawAssetContextMenu(
     asge::ecs::Registry& inRegistry, AssetPickKind inKind, std::string const& inPath,
@@ -633,7 +633,7 @@ AssetBrowserResult DrawAssetExplorer(
     bool inHasProject, AssetExplorerState& ioState, AssetPick const& inSelected ) noexcept
 {
     // Drained before drawing, same convention as every other panel with a
-    // pending native dialog (VfsPanel, main.cpp's Save/Open).
+    // pending native dialog (VfsPanel, DialogResults.cpp's Save/Open).
     {
         std::string chosenFile;
         if ( DrainFileDialogResult( g_LoadDialogResult, chosenFile ) )
