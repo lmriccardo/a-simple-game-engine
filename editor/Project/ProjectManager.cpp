@@ -227,3 +227,20 @@ asge::BoolResult LoadEditorSession(
 
     return asge::BoolResult::Ok();
 }
+
+CppProjectInput CppInputFor( Project const& inProject, asge::filesystem::VirtualFileSystem const& inVfs )
+{
+    CppProjectInput input;
+    input.m_ProjectFile = inProject.m_FilePath;
+    for ( auto const& scene : inProject.m_Scenes ) input.m_Scenes.push_back( { scene.m_Name, scene.m_Path, scene.m_Kind, scene.m_Layers } );
+    for ( auto const& mount : inVfs.ListMounts() ) input.m_MountDirs.push_back( mount.m_RealDirectory );
+    input.m_QuestSet = inProject.m_QuestSet;
+    return input;
+}
+
+void SyncCppProject( Project const& inProject, asge::filesystem::VirtualFileSystem const& inVfs ) noexcept
+{
+    if ( !IsCppProjectLinked( inProject.m_FilePath ) ) return;
+    if ( auto result = UpdateCppProject( CppInputFor( inProject, inVfs ) ); !result ) result.LogError();
+    else LOG_INFO( "C++ project updated: ", CppProjectDir( inProject.m_FilePath ).string() );
+}

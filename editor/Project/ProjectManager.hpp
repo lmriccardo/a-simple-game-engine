@@ -9,6 +9,7 @@
 #include <ASGE/Core/Errors.hpp>
 #include <ASGE/Core/Filesystem/VirtualFileSystem.hpp>
 
+#include "Cpp/CppProject.hpp"
 #include "Project/SceneKind.hpp"
 
 /**
@@ -102,3 +103,9 @@ asge::BoolResult LoadEditorSession(
     std::filesystem::path const& inPath,
     std::optional<std::filesystem::path>& outProjectPath,
     std::optional<std::filesystem::path>& outActiveScenePath ) noexcept;
+
+/** @brief The C++ project generator's input for inProject, with inVfs's mounts. */
+CppProjectInput CppInputFor( Project const& inProject, asge::filesystem::VirtualFileSystem const& inVfs );
+
+/** @brief Regenerates inProject's linked C++ project, if any, and logs the outcome. */
+void SyncCppProject( Project const& inProject, asge::filesystem::VirtualFileSystem const& inVfs ) noexcept;

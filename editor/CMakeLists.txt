@@ -1,6 +1,7 @@
 add_executable(asge-editor
     main.cpp
     App/EditorPrefs.cpp
+    App/Window.cpp
     Cpp/BuildOutput.cpp
     Cpp/CppBuild.cpp
     Cpp/CppProject.cpp
@@ -21,9 +22,12 @@ add_executable(asge-editor
     Platform/FileDialog.cpp
     Project/AssetTree.cpp
     Project/EntityGroups.cpp
+    Project/EntityOps.cpp
     Project/PrefabEditor.cpp
     Project/ProjectManager.cpp
+    Project/SceneOps.cpp
     Viewport/ViewportOverlay.cpp
+    Viewport/Picking.cpp
 )
 
 target_include_directories(asge-editor PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
