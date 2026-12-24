@@ -11,6 +11,7 @@ set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
 set(gtest_build_tests OFF CACHE BOOL "" FORCE)
 set(gtest_build_samples OFF CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(googletest)
+target_sources(gtest_main INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/TempDirEnvironment.cpp")
 
 # Discover tests when ctest runs, not as a post-link step: a slow first launch of a
 # freshly linked binary otherwise trips the 5 s discovery timeout and fails the build.
