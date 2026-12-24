@@ -122,4 +122,49 @@ TEST(NavGrid, CellsOnlyChangeThroughItsOwnMethods)
     EXPECT_FLOAT_EQ(grid.CostAt({ 2, 1 }), 7.0f);
 }
 
+TEST(NavGrid, WritesMarkTheIndexDirtyUntilItIsRebuilt)
+{
+    NavGrid grid = MakeGrid();
+    EXPECT_TRUE(grid.IsDirty());
+
+    grid.Reset(1.0f);
+    grid.RebuildIndex();
+    EXPECT_FALSE(grid.IsDirty());
+
+    grid.SetBlocked({ 2, 1 });
+    EXPECT_TRUE(grid.IsDirty());
+    grid.RebuildIndex();
+    EXPECT_TRUE(grid.AnyBlocked({ 2, 1, 3, 2 }));
+
+    grid.SetCost({ 2, 1 }, 1.0f);
+    EXPECT_TRUE(grid.IsDirty());
+    grid.RebuildIndex();
+    EXPECT_FALSE(grid.AnyBlocked({ 0, 0, 6, 4 }));
+}
+
+TEST(NavGrid, RebuildCoversEveryCellChangedSinceTheLastOne)
+{
+    NavGrid grid = MakeGrid();
+    grid.Reset(1.0f);
+    grid.RebuildIndex();
+
+    // Neither cell is above and left of the other.
+    grid.SetBlocked({ 5, 0 });
+    grid.SetBlocked({ 0, 3 });
+    grid.RebuildIndex();
+
+    EXPECT_TRUE(grid.AnyBlocked({ 5, 0, 6, 1 }));
+    EXPECT_TRUE(grid.AnyBlocked({ 0, 3, 1, 4 }));
+    EXPECT_FALSE(grid.AnyBlocked({ 1, 1, 5, 3 }));
+}
+
+TEST(NavGridDeathTest, RejectsNegativeCostsAndRegionsOutsideTheGrid)
+{
+    NavGrid grid = MakeGrid();
+
+    EXPECT_DEBUG_DEATH(grid.SetCost({ 0, 0 }, -1.0f), "");
+    EXPECT_DEBUG_DEATH(grid.Reset(-1.0f), "");
+    EXPECT_DEBUG_DEATH(grid.FillBlocked({ 0, 0, 7, 1 }), "");
+}
+
 }

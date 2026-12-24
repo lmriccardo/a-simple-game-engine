@@ -2,9 +2,22 @@
 
 #include <ASGE/Core/Math/Conversions.hpp>
 
+void asge::spatial::navgrid::NavGrid::Reset(Cost inValue) noexcept
+{ 
+    m_Cells.Fill( inValue ); 
+    ResetMinCost( inValue ); 
+    MarkDirty( { 0, 0 } ); 
+}
+
 bool asge::spatial::navgrid::NavGrid::Walkable(Cell inCell) const noexcept
 {
     return InBounds( inCell ) && CostAt( inCell ) > k_Blocked;
+}
+
+void asge::spatial::navgrid::NavGrid::SetBlocked(Cell inCell) noexcept
+{  
+    m_Cells.At( inCell ) = k_Blocked;
+    MarkDirty( inCell ); 
 }
 
 bool asge::spatial::navgrid::NavGrid::Contains(RectRegion inRegion) const noexcept
@@ -15,7 +28,8 @@ bool asge::spatial::navgrid::NavGrid::Contains(RectRegion inRegion) const noexce
 
 void asge::spatial::navgrid::NavGrid::FillBlocked(RectRegion inRegion) noexcept
 {
-    if ( !Contains( inRegion ) ) return;
+    ASGE_ASSERT( Contains( inRegion ), "NavGrid region out of range" );
+    if ( !Contains( inRegion ) ) return;    // Still safe without asserts
 
     for ( size_type yy = inRegion.y0; yy < inRegion.y1; ++yy )
     {
@@ -28,9 +42,12 @@ void asge::spatial::navgrid::NavGrid::FillBlocked(RectRegion inRegion) noexcept
 
 void asge::spatial::navgrid::NavGrid::SetCost(Cell inCell, Cost inCost) noexcept
 {
+    ASGE_ASSERT( inCost >= k_Blocked, "NavGrid cost cannot be negative" );
+    if ( inCost < k_Blocked ) return; // Cost cannot be negative
     if ( inCost == k_Blocked ) { SetBlocked( inCell ); return; }
     if ( inCost < m_MinCost ) m_MinCost = inCost;
     m_Cells.At( inCell ) = inCost;
+    MarkDirty( inCell );
 }
 
 asge::spatial::navgrid::Cell 
@@ -52,7 +69,10 @@ bool asge::spatial::navgrid::NavGrid::AnyBlocked(RectRegion inRegion) const noex
     return m_Blocked.Sum( inRegion ) > 0;
 }
 
-void asge::spatial::navgrid::NavGrid::RebuildIndex(Cell inFrom)
+void asge::spatial::navgrid::NavGrid::RebuildIndex()
 {
-    m_Blocked.Rebuild( inFrom );
+    if ( !IsDirty() ) return;
+
+    m_Blocked.Rebuild( m_DirtyFrom );
+    m_DirtyFrom = Shape();
 }

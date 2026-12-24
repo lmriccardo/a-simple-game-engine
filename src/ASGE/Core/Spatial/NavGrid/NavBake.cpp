@@ -22,17 +22,13 @@ RectRegion ToCells( navgrid::NavGrid const& inGrid, Rect const& inRect ) noexcep
 
 }
 
-void asge::spatial::navgrid::BakeAll(NavGrid &ioGrid, Obstacles inObstacles, float inBaseCost)
+void asge::spatial::navgrid::BakeAll(
+    NavGrid &ioGrid, Obstacles inObstacles, float inBaseCost)
 {
-    // Reset the entire navgrid with the input base cost
     ioGrid.Reset( inBaseCost );
 
-    // Take all obstacles and fill the grid with blocked values
     for ( auto const& r : inObstacles )
-    {
         ioGrid.FillBlocked( ToCells( ioGrid, r ) );
-    }
 
-    // The last step is to refine the prefix sum with all blocked cells count
-    ioGrid.RebuildIndex( { 0, 0 } );
+    ioGrid.RebuildIndex();
 }
