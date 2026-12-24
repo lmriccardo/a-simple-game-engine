@@ -4,48 +4,93 @@
 #include <concepts>
 #include <limits>
 
-#include <ASGE/Core/Math/Conversions.hpp>
-
 #include "NavGridSpec.hpp"
 #include "../Grid2D.hpp"
+#include "../PrefixSum2D.hpp"
 
 namespace asge::spatial::navgrid
 {
+
+using Cell = math::Int642;
+using Cost = float;
 
 /**
  * @brief Uniform 2D grid over a rectangular region of the world,
  *        in which each cell stores a traversal cost, and which
  *        exposes the graph that a search runs on.
  */
-template<typename T> requires std::is_default_constructible_v<T>
-class NavGrid final : public Grid2D<T>
+class NavGrid final
 {
-    using Base = Grid2D<T>;
+    using size_type = Cell::value_type;
 
-    T              m_Default;    // The default input value for each cell
+    /**
+     * @brief Source container for the Prefix Sum 2D Grid
+     * 
+     * It holds a const pointer to the NavGrid and provides data
+     * as 1/0 depending if the (x,y) is walkable in the navgrid.
+     */
+    struct GridSatSource
+    {
+        NavGrid const* m_Grid;
+
+        math::Int642 Shape() const { return m_Grid->Shape(); }
+        int operator()( std::int64_t x, std::int64_t y ) const
+        {
+            return m_Grid->Walkable( { x, y } ) ? 0 : 1;
+        }
+    };
+
+    using BlockedSum = PrefixSum2D<int, GridSatSource>;
+
+    Grid2D<Cost>   m_Cells;      // Traversal cost of each cell
+    Cost           m_Default;    // The default input value for each cell
     NavGridSpec    m_Spec;       // The spec this grid is constructed on
+    BlockedSum     m_Blocked;    // Summed area table for blocked cell counting
     std::uint32_t  m_Version{0}; // The version of the grid
 
-    T m_MinCost{ std::numeric_limits<T>::max() }; // The minimum cost so far
+    Cost m_MinCost{ std::numeric_limits<Cost>::max() }; // The minimum cost so far
 
-    static constexpr T k_Blocked = T{};
+    static constexpr Cost k_Blocked = .0f;
+
 public:
-    explicit NavGrid( NavGridSpec inSpec, T const inDefaultValue = k_Blocked ) 
-        : Base(inSpec.m_Shape, inDefaultValue), m_Default( inDefaultValue )
-        , m_Spec( std::move(inSpec) )
-    {}
-
-    /** @brief Reset the entire navgrid with default value */
-    void Reset() noexcept { Fill( m_Default ); }
-
-    /** @brief Check if a cell is walkable */
-    bool Walkable( math::Int642 inCell ) const noexcept
+    explicit NavGrid( NavGridSpec inSpec, Cost const inDefaultValue = k_Blocked ) 
+        : m_Cells( inSpec.m_Shape, inDefaultValue ), m_Default( inDefaultValue )
+        , m_Spec( std::move(inSpec) ), m_Blocked( { this } )
     {
-        return InBounds( inCell ) && At( inCell ) != k_Blocked;
+        ResetMinCost( inDefaultValue );
     }
 
+    // Neither copyable nor movable: the blocked index points back at this grid
+    NavGrid( NavGrid const& ) = delete;
+    NavGrid& operator=( NavGrid const& ) = delete;
+
+    /** @brief The grid shape as (width, height) */
+    inline math::Int642 Shape() const noexcept { return m_Cells.Shape(); }
+
+    /** @brief True if inCell lies inside the grid */
+    inline bool InBounds( Cell inCell ) const noexcept { return m_Cells.InBounds( inCell ); }
+
+    /** @brief The traversal cost of inCell, which must be in bounds */
+    inline Cost CostAt( Cell inCell ) const noexcept { return m_Cells.At( inCell ); }
+
+    /** @brief Reset the entire navgrid with default value */
+    inline void Reset() noexcept { Reset( m_Default ); }
+
+    /** @brief Resets but with an input value not the default one */
+    inline void Reset( Cost inValue ) noexcept { m_Cells.Fill( inValue ); ResetMinCost( inValue ); }
+
+    /** @brief Check if a cell is walkable */
+    bool Walkable( Cell inCell ) const noexcept;
+
     /** @brief Marks a cell as blocked */
-    void SetBlocked( math::Int642 inCell ) noexcept { At( inCell ) = k_Blocked; }
+    inline void SetBlocked( Cell inCell ) noexcept { m_Cells.At( inCell ) = k_Blocked; }
+
+    /**
+     * @brief Marks an entire region of the grid as blocked
+     *
+     * Does nothing if the region reaches outside the grid.
+     */
+    void FillBlocked( RectRegion inRegion ) noexcept;
 
     /** 
      * @brief Set the cost of a single cell in the grid and update mincost.
@@ -54,33 +99,38 @@ public:
      * bumps it into the cell rather then setting the input cost. It also updates 
      * the min cost of the entire grid.
      */
-    void SetCost( math::Int642 inCell, T inCost ) noexcept 
-    {
-        if ( inCost == k_Blocked ) SetBlocked( inCell ); return;
-        if ( inCost < m_MinCost ) m_MinCost = inCost;
-        At(inCell) = inCost;
-    }
+    void SetCost( Cell inCell, Cost inCost ) noexcept;
 
     /** @brief Returns the minimum cost in the entire grid */
-    T MinCost() const noexcept { return m_MinCost; }
+    inline Cost MinCost() const noexcept { return m_MinCost; }
 
     /** @brief Increase the version number of the grid */
-    void IncreaseVersion() noexcept { ++m_Version; }
+    inline void IncreaseVersion() noexcept { ++m_Version; }
 
     /** @brief Returns a conversion from world to grid coordinate */
-    math::Int642 WorldToCell( math::Float2 inWorldPos ) const noexcept
-    {
-        return math::WorldToCell( m_Spec.m_Origin, m_Spec.m_Resolution, inWorldPos );
-    }
+    Cell WorldToCell( math::Float2 inWorldPos ) const noexcept;
 
     /** @brief Returns a conversion from grid to world coordinate */
-    math::Float2 CellToWorld( math::Int642 inCell ) const noexcept
-    {
-        return math::CellToWorld( m_Spec.m_Origin, m_Spec.m_Resolution, inCell );
-    }
+    math::Float2 CellToWorld( Cell inCell ) const noexcept;
 
     /** @brief Returns a const reference of grid spec */
-    NavGridSpec const& Spec() const noexcept { return m_Spec; }
+    inline NavGridSpec const& Spec() const noexcept { return m_Spec; }
+
+    /** @brief Check if there is any blocked cell in the input region */
+    bool AnyBlocked( RectRegion inRegion ) const noexcept;
+
+    /** @brief Rebuild the blocked sum table from starting position */
+    void RebuildIndex( Cell inFrom );
+
+private:
+    /** @brief True if the region lies within the grid */
+    bool Contains( RectRegion inRegion ) const noexcept;
+
+    /** @brief Restarts the minimum cost from a grid filled with inValue */
+    inline void ResetMinCost( Cost inValue ) noexcept
+    {
+        m_MinCost = inValue > k_Blocked ? inValue : std::numeric_limits<Cost>::max();
+    }
 };
 
 }

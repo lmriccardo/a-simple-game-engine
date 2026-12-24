@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "LinearAlgebra/Vector2.hpp"
+#include "LinearAlgebra/Broadcast.hpp"
 
 namespace asge::math
 {
@@ -17,9 +18,7 @@ inline constexpr Float2 k_Rounder = Float2{.5f, .5f};
  */
 inline Int642 WorldToCell( Float2 inOrigin, float inResolution, Float2 inPos ) noexcept
 {
-    const Float2 scaled = ( inPos - inOrigin ) / inResolution;
-    return Int642{ static_cast<std::int64_t>( std::floor( scaled.x() ) ),
-                   static_cast<std::int64_t>( std::floor( scaled.y() ) ) };
+    return Floor(( inPos - inOrigin ) / inResolution);
 }
 
 /**

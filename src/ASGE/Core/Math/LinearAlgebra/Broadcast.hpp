@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <type_traits>
 #include <utility>
+#include <cmath>
 
 #include "VectorN.hpp"
 
@@ -156,6 +157,24 @@ template<std::size_t N, traits::Numeric T, typename Derived, typename Lo, typena
 constexpr auto Clamp( VecN<N, T, Derived> const& inVec, Lo const& inMin, Hi const& inMax ) noexcept
 {
     return Min( Max( inVec, inMin ), inMax );
+}
+
+/**
+ * @brief Rounds each component down.
+ */
+template<std::size_t N, std::floating_point T, typename Derived>
+auto Floor( VecN<N, T, Derived> const& inVec ) noexcept
+{
+    return Broadcast( []( T a ) { return std::floor( a ); }, inVec );
+}
+
+/**
+ * @brief Rounds each component up.
+ */
+template<std::size_t N, std::floating_point T, typename Derived>
+auto Ceil( VecN<N, T, Derived> const& inVec ) noexcept
+{
+    return Broadcast( []( T a ) { return std::ceil( a ); }, inVec );
 }
 
 }

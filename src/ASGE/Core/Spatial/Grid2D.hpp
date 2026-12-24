@@ -45,57 +45,85 @@ public:
     math::Int642 Shape() const noexcept { return m_Shape; }
 
     /**
-     * @brief True if inCell lies inside the grid.
+     * @brief True if (inX, inY) lies inside the grid.
      */
-    bool InBounds( math::Int642 inCell ) const noexcept
+    bool InBounds( std::int64_t inX, std::int64_t inY ) const noexcept
     {
-        return inCell.x() >= 0 && inCell.y() >= 0 
-            && inCell.x() < m_Shape.x() 
-            && inCell.y() < m_Shape.y();
+        return inX >= 0 && inY >= 0 && inX < m_Shape.x() && inY < m_Shape.y();
     }
 
     /**
-     * @brief The flat position of inCell in Data(), i.e. y * width + x.
+     * @brief Same as InBounds(x, y).
      */
-    std::size_t Index( math::Int642 inCell ) const noexcept 
-    { 
-        return static_cast<std::size_t>( inCell.y() * m_Shape.x() + inCell.x() );
+    bool InBounds( math::Int642 inCell ) const noexcept { return InBounds( inCell.x(), inCell.y() ); }
+
+    /**
+     * @brief The flat position of (inX, inY) in Data(), i.e. y * width + x.
+     */
+    std::size_t Index( std::int64_t inX, std::int64_t inY ) const noexcept
+    {
+        return static_cast<std::size_t>( inY * m_Shape.x() + inX );
     }
 
+    /**
+     * @brief Same as Index(x, y).
+     */
+    std::size_t Index( math::Int642 inCell ) const noexcept { return Index( inCell.x(), inCell.y() ); }
+
     /** @brief Get a cell back from an index of the grid */
-    math::Int642 Cell( std::size_t inIndex ) const noexcept 
+    math::Int642 ToCell( std::size_t inIndex ) const noexcept 
     {
         const auto idx = static_cast<std::int64_t>( inIndex );
         return { idx % m_Shape.x(), idx / m_Shape.x() };
     }
 
     /**
-     * @brief The cell at inCell, unchecked: inCell must be in bounds.
+     * @brief The cell at (inX, inY), unchecked: it must be in bounds.
      */
-    T& operator()( math::Int642 inCell ) noexcept { return m_Data[Index( inCell )]; }
+    T& operator()( std::int64_t inX, std::int64_t inY ) noexcept { return m_Data[Index( inX, inY )]; }
 
     /**
      * @brief Const overload of operator().
      */
-    T const& operator()( math::Int642 inCell ) const noexcept { return m_Data[Index( inCell )]; }
+    T const& operator()( std::int64_t inX, std::int64_t inY ) const noexcept { return m_Data[Index( inX, inY )]; }
 
     /**
-     * @brief The cell at inCell; asserts that it is inside the grid.
+     * @brief Same as operator()(x, y).
      */
-    T& At( math::Int642 inCell )
+    T& operator()( math::Int642 inCell ) noexcept { return (*this)( inCell.x(), inCell.y() ); }
+
+    /**
+     * @brief Const overload of operator().
+     */
+    T const& operator()( math::Int642 inCell ) const noexcept { return (*this)( inCell.x(), inCell.y() ); }
+
+    /**
+     * @brief The cell at (inX, inY); asserts that it is inside the grid.
+     */
+    T& At( std::int64_t inX, std::int64_t inY )
     {
-        ASGE_ASSERT( InBounds( inCell ), "Grid2D cell out of range" );
-        return (*this)( inCell );
+        ASGE_ASSERT( InBounds( inX, inY ), "Grid2D cell out of range" );
+        return (*this)( inX, inY );
     }
 
     /**
      * @brief Const overload of At().
      */
-    T const& At( math::Int642 inCell ) const
+    T const& At( std::int64_t inX, std::int64_t inY ) const
     {
-        ASGE_ASSERT( InBounds( inCell ), "Grid2D cell out of range" );
-        return (*this)( inCell );
+        ASGE_ASSERT( InBounds( inX, inY ), "Grid2D cell out of range" );
+        return (*this)( inX, inY );
     }
+
+    /**
+     * @brief Same as At(x, y).
+     */
+    T& At( math::Int642 inCell ) { return At( inCell.x(), inCell.y() ); }
+
+    /**
+     * @brief Const overload of At().
+     */
+    T const& At( math::Int642 inCell ) const { return At( inCell.x(), inCell.y() ); }
 
     /**
      * @brief The width * height cells as one contiguous row-major block.
@@ -111,7 +139,7 @@ public:
     std::size_t Size() const noexcept { return m_Data.size(); }
 
 private:
-    std::vector<T> m_Data;                  // Cells, row-major
+    std::vector<T>  m_Data;                  // Cells, row-major
     math::Int642    m_Shape{ 0, 0 };         // Width and height
 };
 

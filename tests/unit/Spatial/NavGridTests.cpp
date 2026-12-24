@@ -1,0 +1,125 @@
+#include <ASGE/Core/Spatial/NavGrid/NavBake.hpp>
+
+#include <gtest/gtest.h>
+
+#include <string>
+#include <type_traits>
+#include <vector>
+
+namespace
+{
+
+using asge::math::Rect;
+using asge::spatial::navgrid::NavGrid;
+using asge::spatial::navgrid::NavGridSpec;
+
+NavGrid MakeGrid()
+{
+    NavGridSpec spec;
+    spec.m_Shape = asge::math::Size2{ 6, 4 };
+    return NavGrid( spec );
+}
+
+// One string per row: '#' blocked, '.' walkable.
+std::vector<std::string> ToMap( NavGrid const& inGrid )
+{
+    std::vector<std::string> map;
+    for ( std::int64_t y = 0; y < inGrid.Shape().y(); ++y )
+    {
+        std::string row;
+        for ( std::int64_t x = 0; x < inGrid.Shape().x(); ++x )
+        {
+            row += inGrid.Walkable( { x, y } ) ? '.' : '#';
+        }
+        map.push_back( row );
+    }
+    return map;
+}
+
+std::vector<std::string> Bake( Rect inObstacle )
+{
+    NavGrid grid = MakeGrid();
+    const std::vector<Rect> obstacles{ inObstacle };
+    BakeAll( grid, obstacles, 1.0f );
+    return ToMap( grid );
+}
+
+using Map = std::vector<std::string>;
+
+const Map k_Open{ "......", "......", "......", "......" };
+
+TEST(NavGrid, BakeBlocksAnObstacleSmallerThanACell)
+{
+    EXPECT_EQ(Bake({ 2.2f, 1.2f, 0.5f, 0.5f }), (Map{ "......", "..#...", "......", "......" }));
+}
+
+TEST(NavGrid, BakeBlocksEveryCellAnObstacleTouches)
+{
+    EXPECT_EQ(Bake({ 1.5f, 0.5f, 2.0f, 2.0f }), (Map{ ".###..", ".###..", ".###..", "......" }));
+}
+
+TEST(NavGrid, BakeDoesNotSpillPastAnEdgeOnACellBoundary)
+{
+    EXPECT_EQ(Bake({ 1.0f, 1.0f, 2.0f, 2.0f }), (Map{ "......", ".##...", ".##...", "......" }));
+}
+
+TEST(NavGrid, BakeClipsAnObstacleStickingOutOfTheGrid)
+{
+    EXPECT_EQ(Bake({ 4.0f, -3.0f, 9.0f, 4.0f }), (Map{ "....##", "......", "......", "......" }));
+    EXPECT_EQ(Bake({ -2.0f, 2.0f, 3.0f, 9.0f }), (Map{ "......", "......", "#.....", "#....." }));
+}
+
+TEST(NavGrid, BakeIgnoresAnObstacleOutsideTheGrid)
+{
+    EXPECT_EQ(Bake({ -9.0f, 1.0f, 2.0f, 2.0f }), k_Open);
+    EXPECT_EQ(Bake({ 9.0f, 1.0f, 2.0f, 2.0f }), k_Open);
+}
+
+TEST(NavGrid, AnyBlockedTakesHalfOpenRegions)
+{
+    NavGrid grid = MakeGrid();
+    const std::vector<Rect> obstacles{ { 2.0f, 1.0f, 1.0f, 1.0f } };
+    BakeAll( grid, obstacles, 1.0f );
+
+    EXPECT_TRUE(grid.AnyBlocked({ 2, 1, 3, 2 }));
+    EXPECT_FALSE(grid.AnyBlocked({ 0, 0, 2, 4 }));  // ends where the obstacle starts
+    EXPECT_FALSE(grid.AnyBlocked({ 3, 0, 6, 4 }));  // reaches the grid edge
+    EXPECT_TRUE(grid.AnyBlocked({ 3, 0, 7, 4 }));   // past the edge counts as blocked
+}
+
+TEST(NavGrid, MinCostFollowsTheCostsWritten)
+{
+    NavGrid grid = MakeGrid();
+
+    BakeAll( grid, {}, 3.0f );
+    EXPECT_FLOAT_EQ(grid.MinCost(), 3.0f);
+
+    grid.SetCost({ 1, 1 }, 2.0f);
+    EXPECT_FLOAT_EQ(grid.MinCost(), 2.0f);
+
+    grid.Reset(5.0f);
+    EXPECT_FLOAT_EQ(grid.MinCost(), 5.0f);
+
+    NavGridSpec spec;
+    spec.m_Shape = asge::math::Size2{ 2, 2 };
+    EXPECT_FLOAT_EQ(NavGrid( spec, 4.0f ).MinCost(), 4.0f);
+}
+
+TEST(NavGrid, CannotBeCopiedOrMoved)
+{
+    // Its blocked-cell index points back at the grid that built it.
+    EXPECT_FALSE(std::is_copy_constructible_v<NavGrid>);
+    EXPECT_FALSE(std::is_move_constructible_v<NavGrid>);
+}
+
+TEST(NavGrid, CellsOnlyChangeThroughItsOwnMethods)
+{
+    // Inheriting Grid2D would let At, Fill and Resize skip the bookkeeping.
+    EXPECT_FALSE((std::is_base_of_v<asge::spatial::Grid2D<float>, NavGrid>));
+
+    NavGrid grid = MakeGrid();
+    grid.SetCost({ 2, 1 }, 7.0f);
+    EXPECT_FLOAT_EQ(grid.CostAt({ 2, 1 }), 7.0f);
+}
+
+}
