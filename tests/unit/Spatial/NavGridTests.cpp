@@ -167,4 +167,44 @@ TEST(NavGridDeathTest, RejectsNegativeCostsAndRegionsOutsideTheGrid)
     EXPECT_DEBUG_DEATH(grid.FillBlocked({ 0, 0, 7, 1 }), "");
 }
 
+TEST(NavGrid, RebakeMovesAnObstacleWithinTheDirtyRegion)
+{
+    NavGrid grid = MakeGrid();
+    const std::vector<Rect> before{ { 0.0f, 0.0f, 2.0f, 1.0f }, { 5.0f, 3.0f, 1.0f, 1.0f } };
+    const std::vector<Rect> after { { 2.0f, 0.0f, 2.0f, 1.0f }, { 5.0f, 3.0f, 1.0f, 1.0f } };
+    BakeAll( grid, before, 1.0f );
+
+    Rebake( grid, { 0, 0, 4, 1 }, after, 1.0f );
+
+    EXPECT_EQ(ToMap(grid), (Map{ "..##..", "......", "......", ".....#" }));
+    EXPECT_FALSE(grid.IsDirty());
+    EXPECT_FALSE(grid.AnyBlocked({ 0, 0, 2, 1 }));
+    EXPECT_TRUE(grid.AnyBlocked({ 2, 0, 4, 1 }));
+}
+
+TEST(NavGrid, RebakeLeavesCellsOutsideTheDirtyRegionAlone)
+{
+    NavGrid grid = MakeGrid();
+    BakeAll( grid, {}, 1.0f );
+    grid.SetCost({ 4, 2 }, 7.0f);
+    const std::vector<Rect> obstacles{ { 0.0f, 0.0f, 6.0f, 2.0f } };
+
+    Rebake( grid, { 1, 0, 3, 1 }, obstacles, 2.0f );
+
+    EXPECT_EQ(ToMap(grid), (Map{ ".##...", "......", "......", "......" }));
+    EXPECT_FLOAT_EQ(grid.CostAt({ 4, 2 }), 7.0f);
+    EXPECT_FLOAT_EQ(grid.CostAt({ 0, 0 }), 1.0f);
+}
+
+TEST(NavGrid, RebakeClipsTheDirtyRegionToTheGrid)
+{
+    NavGrid grid = MakeGrid();
+    BakeAll( grid, {}, 1.0f );
+
+    Rebake( grid, { -5, -5, 99, 99 }, {}, 3.0f );
+
+    EXPECT_EQ(ToMap(grid), k_Open);
+    EXPECT_FLOAT_EQ(grid.CostAt({ 5, 3 }), 3.0f);
+}
+
 }
