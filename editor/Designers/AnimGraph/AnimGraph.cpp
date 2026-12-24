@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <atomic>
 #include <format>
+#include <random>
 #include <sstream>
 
 namespace
@@ -118,12 +119,13 @@ AnimTransition ReadTransition( XMLNode const& inNode )
     return out;
 }
 
-/** @brief A path in the temp directory that no other call in this process uses at the same time. */
+/** @brief A path in the temp directory that no other call or process is using. */
 std::filesystem::path TempFilePath( std::string_view inExtension )
 {
+    static auto const s_ProcessTag = std::random_device{}();
     static std::atomic<unsigned> s_Counter{ 0 };
     return std::filesystem::temp_directory_path()
-        / std::format( "asge_anim_check_{}_{}{}", reinterpret_cast<std::uintptr_t>( &s_Counter ), s_Counter++, inExtension );
+        / std::format( "asge_anim_check_{}_{}{}", s_ProcessTag, s_Counter++, inExtension );
 }
 
 }

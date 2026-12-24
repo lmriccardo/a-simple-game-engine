@@ -5,6 +5,7 @@
 #include <atomic>
 #include <format>
 #include <initializer_list>
+#include <random>
 #include <ranges>
 
 #include <ASGE/Game/Design/Quests/QuestData.hpp>
@@ -376,9 +377,10 @@ asge::BoolResult ValidateQuest(
 {
     using namespace asge::game::quest;
 
+    static auto const s_ProcessTag = std::random_device{}();
     static std::atomic<unsigned> s_Counter{ 0 };
     auto const tmp = std::filesystem::temp_directory_path()
-        / std::format( "asge_quest_check_{}_{}.xml", reinterpret_cast<std::uintptr_t>( &s_Counter ), s_Counter++ );
+        / std::format( "asge_quest_check_{}_{}.xml", s_ProcessTag, s_Counter++ );
     if ( auto saved = BuildQuestXml( inQuest ).SaveToFile( tmp ); !saved ) return saved;
 
     QuestSet set;
