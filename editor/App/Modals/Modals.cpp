@@ -40,6 +40,10 @@ void OpenRequestedPopups( EditorState& s )
         ImGui::OpenPopup("Game Window Settings");
     }
     if (s.m_OpenCppProjectModal) ImGui::OpenPopup("New C++ Project");
+    if (s.m_CurrentProject && DrawManageCollisionLayers(s.m_CurrentProject->m_CollisionLayers, s.m_OpenLayersModal))
+    {
+        SaveProjectNow(s);
+    }
     if (s.m_OpenPrefsModal)
     {
         s.m_DraftPrefs = s.m_Prefs;

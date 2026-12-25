@@ -10,6 +10,7 @@
 #include <ASGE/Core/Filesystem/VirtualFileSystem.hpp>
 
 #include "Cpp/CppProject.hpp"
+#include "Panels/CollisionLayers.hpp"
 #include "Project/SceneKind.hpp"
 
 /**
@@ -45,6 +46,7 @@ struct Project
     std::vector<ProjectScene> m_Scenes;
     std::string               m_QuestSet; // virtual path of the quest set the game loads; empty for none
     int                       m_ActiveSceneIndex = -1;
+    CollisionLayerNames       m_CollisionLayers = DefaultCollisionLayers(); // slot = bit
 };
 
 /**

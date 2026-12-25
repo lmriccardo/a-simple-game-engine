@@ -158,6 +158,7 @@ void BeginFrameState( EditorState& s )
     }
     s.m_OpenGameWindowModal = false;
     s.m_OpenPrefsModal = false;
+    s.m_OpenLayersModal = false;
     s.m_OpenRecentPath.clear(); // set by File > Open Recent, opened through openProjectDialogResult below
     s.m_OpenCppProjectModal = false;
     s.m_OpenDeleteCppModal = false;

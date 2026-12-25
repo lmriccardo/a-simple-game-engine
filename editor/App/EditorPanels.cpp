@@ -183,9 +183,11 @@ void DrawInspectorSection( EditorState& s )
         KnownTexturePaths(s.m_SceneManager.GetRegistry()),
         KnownAudioPaths(s.m_SceneManager.GetRegistry()),
         KnownFontPaths(s.m_SceneManager.GetRegistry()),
-        s.m_WaypointEdit, s.m_ColliderDraw, &s.m_Prefs.m_Dock);
+        s.m_WaypointEdit, s.m_ColliderDraw,
+        s.m_CurrentProject ? &s.m_CurrentProject->m_CollisionLayers : nullptr, &s.m_Prefs.m_Dock);
 
     if (inspectorResult.m_FieldChanged) MarkActiveSceneDirty(s.m_CurrentProject);
+    if (inspectorResult.m_LayersChanged) SaveProjectNow(s);
     if (inspectorResult.m_Action == EntityAction::None && s.m_SelectedEntity != asge::ecs::Entity::Null())
     {
         if (s.m_KeyAction == EditorAction::DuplicateEntity) inspectorResult.m_Action = EntityAction::Duplicate;
@@ -278,7 +280,11 @@ void DrawAssetsSection( EditorState& s )
     {
         OpenPrefabEditor(s.m_Vfs, s.m_Assets, s.m_VideoSys.GetRenderer(), assetBrowserResult.m_OpenPrefab);
     }
-    DrawPrefabEditor(s.m_Vfs, s.m_Assets, s.m_VideoSys.GetRenderer(), s.m_SceneManager.GetRegistry());
+    if (DrawPrefabEditor(s.m_Vfs, s.m_Assets, s.m_VideoSys.GetRenderer(), s.m_SceneManager.GetRegistry(),
+            s.m_CurrentProject ? &s.m_CurrentProject->m_CollisionLayers : nullptr))
+    {
+        SaveProjectNow(s);
+    }
     if (!assetBrowserResult.m_OpenStateMachine.empty())
     {
         auto const real = s.m_Vfs.Resolve(assetBrowserResult.m_OpenStateMachine);

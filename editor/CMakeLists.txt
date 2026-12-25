@@ -29,6 +29,7 @@ add_executable(asge-editor
     Panels/AssetInspector.cpp
     Panels/BottomPanel.cpp
     Panels/BuildOutputPanel.cpp
+    Panels/CollisionLayers.cpp
     Panels/ConsolePanel.cpp
     Panels/Inspector.cpp
     Panels/VfsPanel.cpp

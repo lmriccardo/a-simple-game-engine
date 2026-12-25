@@ -90,6 +90,11 @@ asge::BoolResult SaveProject(
     if ( !overlayPaths.empty() ) builder.SetArray( "OverlayScenes", overlayPaths );
     if ( !layerPaths.empty() )   builder.SetArray( "LayerScenes", layerPaths );
 
+    // At least one entry, so "every layer removed" does not load back as the default.
+    std::vector<std::string> layerNames( inProject.m_CollisionLayers.begin(), inProject.m_CollisionLayers.end() );
+    while ( layerNames.size() > 1 && layerNames.back().empty() ) layerNames.pop_back();
+    builder.SetArray( "CollisionLayers", layerNames );
+
     auto viewTable = builder.Table( "View" );
     viewTable.Set( "GridSpacing", inGridSpacing );
     viewTable.Set( "TargetWidth", inTargetWidth );
@@ -157,6 +162,12 @@ asge::BoolResult LoadProject(
     outProject = Project{};
     outProject.m_FilePath = inPath;
     outProject.m_QuestSet = projectData.m_QuestSet;
+    if ( auto const names = doc.GetArray<std::string>( "CollisionLayers" ); !names.empty() )
+    {
+        outProject.m_CollisionLayers = {};
+        std::copy_n( names.begin(), std::min( names.size(), outProject.m_CollisionLayers.size() ),
+                     outProject.m_CollisionLayers.begin() );
+    }
     for ( auto const& path : projectData.m_Scenes )
     {
         auto const listed = []( auto const& inList, auto const& inPath )

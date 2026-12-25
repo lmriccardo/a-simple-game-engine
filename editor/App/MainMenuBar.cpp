@@ -82,6 +82,7 @@ void DrawMainMenuBar( EditorState& s )
             if (!s.m_HasProject) ImGui::BeginDisabled();
             if (ImGui::MenuItem("Grid")) s.m_OpenGridModal = true;
             if (ImGui::MenuItem("Game Window")) s.m_OpenGameWindowModal = true;
+            if (ImGui::MenuItem("Collision Layers...")) s.m_OpenLayersModal = true;
             if (!s.m_HasProject) ImGui::EndDisabled();
             ImGui::Separator();
             if (ImGui::MenuItem("Reset View", KeyHint(s, EditorAction::ResetView).c_str())) s.m_VideoSys.GetRenderer().SetCamera(asge::video::Camera{});

@@ -134,6 +134,7 @@ struct EditorState
     bool m_OpenDeleteSceneModal = false;
     bool m_OpenGameWindowModal = false;
     bool m_OpenPrefsModal = false;
+    bool m_OpenLayersModal = false;
     bool m_OpenCppProjectModal = false;
     bool m_OpenDeleteCppModal = false;
     bool m_OpenCppAsgeFolderDialog = false;

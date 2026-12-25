@@ -101,11 +101,12 @@ void OpenPrefabEditor(
     g_State.m_Request = true;
 }
 
-void DrawPrefabEditor(
+bool DrawPrefabEditor(
     asge::filesystem::VirtualFileSystem const& inVfs, asge::game::asset::AssetManager& inAssets,
-    asge::video::IRenderer& inRenderer, asge::ecs::Registry& inSceneRegistry ) noexcept
+    asge::video::IRenderer& inRenderer, asge::ecs::Registry& inSceneRegistry,
+    CollisionLayerNames* ioLayers ) noexcept
 {
-    if ( !g_State.m_Registry ) return;
+    if ( !g_State.m_Registry ) return false;
 
     constexpr char kPopup[] = "Edit Prefab";
     if ( g_State.m_Request )
@@ -121,7 +122,7 @@ void DrawPrefabEditor(
     bool open = true;
     bool const shown = ImGui::BeginPopupModal( kPopup, &open );
     if ( !open ) Close(); // closed with the title-bar X
-    if ( !shown ) return;
+    if ( !shown ) return false;
 
     auto& registry = *g_State.m_Registry;
     float const footer = ImGui::GetFrameHeightWithSpacing() + 4.0f;
@@ -137,7 +138,7 @@ void DrawPrefabEditor(
     auto const inspected = DrawInspectorPanel(
         registry, g_State.m_Selected,
         KnownTexturePaths( registry ), KnownAudioPaths( registry ), KnownFontPaths( registry ),
-        g_State.m_Waypoints, g_State.m_Collider, nullptr );
+        g_State.m_Waypoints, g_State.m_Collider, ioLayers, nullptr );
     if ( g_State.m_Selected == asge::ecs::Entity::Null() ) ImGui::TextDisabled( "Select an entity in the tree." );
     ImGui::EndChild();
 
@@ -181,4 +182,5 @@ void DrawPrefabEditor(
     if ( close ) ImGui::CloseCurrentPopup();
     ImGui::EndPopup();
     if ( close ) Close();
+    return inspected.m_LayersChanged;
 }
