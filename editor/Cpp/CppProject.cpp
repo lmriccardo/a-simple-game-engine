@@ -156,6 +156,7 @@ std::string SceneStateHeader()
 
 #include <ASGE/ASGE.hpp>
 
+#include "CollisionLayers.hpp"
 #include "StateId.hpp"
 
 /** @brief What a scene's state or layer needs from the game: the managers it loads through and its scene file. */
@@ -794,6 +795,35 @@ std::string VSCodeSettings()
 )";
 }
 
+/** @brief CollisionLayers.hpp: one constant per named collision layer. */
+std::string CollisionLayersHeader( std::vector<std::string> const& inNames )
+{
+    std::string constants;
+    std::vector<std::string> used;
+    for ( std::size_t bit = 0; bit < inNames.size(); ++bit )
+    {
+        auto const& name = inNames[bit];
+        if ( name.empty() ) continue;
+
+        bool const hasAlnum = std::any_of( name.begin(), name.end(),
+            []( char c ) { return std::isalnum( static_cast<unsigned char>( c ) ) != 0; } );
+        std::string id = hasAlnum ? CppStateName( name ) : "Layer" + std::to_string( bit + 1 );
+        // CppStateName prefixes a leading digit with "Scene"
+        if ( id.starts_with( "Scene" ) && id.size() > 5 && std::isdigit( static_cast<unsigned char>( id[5] ) ) )
+        {
+            id.replace( 0, 5, "Layer" );
+        }
+        while ( std::find( used.begin(), used.end(), id ) != used.end() ) id += "_" + std::to_string( bit + 1 );
+        used.push_back( id );
+
+        constants += "    inline constexpr asge::game::components::CollisionLayer " + id
+            + " = 1u << " + std::to_string( bit ) + ";\n";
+    }
+
+    return std::string( "#pragma once\n\n" ) + kGeneratedNote
+        + "\n#include <ASGE/Game/Components/Collider.hpp>\n\nnamespace CollisionLayers\n{\n" + constants + "}\n";
+}
+
 /** @brief Writes every generated file, plus each scene's state or layer files where they don't exist yet. */
 asge::BoolResult WriteGenerated( CppProjectInput const& inInput )
 {
@@ -815,6 +845,7 @@ asge::BoolResult WriteGenerated( CppProjectInput const& inInput )
         { "project_files.cmake", ProjectFilesCmake( inInput ) },
         { "StateId.hpp", StateIdHeader( stateNames ) },
         { "SceneState.hpp", SceneStateHeader() },
+        { "CollisionLayers.hpp", CollisionLayersHeader( inInput.m_CollisionLayers ) },
         { "Game.hpp", GameHeader( !inInput.m_QuestSet.empty() ) },
         { "Game.cpp", GameSource( inInput.m_Scenes, names, inInput.m_ProjectFile.stem().string(), inInput.m_QuestSet ) } } )
     {

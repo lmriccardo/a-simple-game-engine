@@ -43,6 +43,7 @@ void OpenRequestedPopups( EditorState& s )
     if (s.m_CurrentProject && DrawManageCollisionLayers(s.m_CurrentProject->m_CollisionLayers, s.m_OpenLayersModal))
     {
         SaveProjectNow(s);
+        SyncCppProject(*s.m_CurrentProject, s.m_Vfs);
     }
     if (s.m_OpenPrefsModal)
     {

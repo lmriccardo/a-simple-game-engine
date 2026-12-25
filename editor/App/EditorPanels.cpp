@@ -187,7 +187,11 @@ void DrawInspectorSection( EditorState& s )
         s.m_CurrentProject ? &s.m_CurrentProject->m_CollisionLayers : nullptr, &s.m_Prefs.m_Dock);
 
     if (inspectorResult.m_FieldChanged) MarkActiveSceneDirty(s.m_CurrentProject);
-    if (inspectorResult.m_LayersChanged) SaveProjectNow(s);
+    if (inspectorResult.m_LayersChanged)
+    {
+        SaveProjectNow(s);
+        SyncCppProject(*s.m_CurrentProject, s.m_Vfs);
+    }
     if (inspectorResult.m_Action == EntityAction::None && s.m_SelectedEntity != asge::ecs::Entity::Null())
     {
         if (s.m_KeyAction == EditorAction::DuplicateEntity) inspectorResult.m_Action = EntityAction::Duplicate;
@@ -284,6 +288,7 @@ void DrawAssetsSection( EditorState& s )
             s.m_CurrentProject ? &s.m_CurrentProject->m_CollisionLayers : nullptr))
     {
         SaveProjectNow(s);
+        SyncCppProject(*s.m_CurrentProject, s.m_Vfs);
     }
     if (!assetBrowserResult.m_OpenStateMachine.empty())
     {

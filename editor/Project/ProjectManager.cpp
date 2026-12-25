@@ -246,6 +246,7 @@ CppProjectInput CppInputFor( Project const& inProject, asge::filesystem::Virtual
     for ( auto const& scene : inProject.m_Scenes ) input.m_Scenes.push_back( { scene.m_Name, scene.m_Path, scene.m_Kind, scene.m_Layers } );
     for ( auto const& mount : inVfs.ListMounts() ) input.m_MountDirs.push_back( mount.m_RealDirectory );
     input.m_QuestSet = inProject.m_QuestSet;
+    input.m_CollisionLayers.assign( inProject.m_CollisionLayers.begin(), inProject.m_CollisionLayers.end() );
     return input;
 }
 
