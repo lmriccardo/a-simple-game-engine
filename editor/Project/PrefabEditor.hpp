@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Panels/CollisionLayers.hpp"
+
 #include <ASGE/Core/ECS/Registry.hpp>
 #include <ASGE/Core/Filesystem/VirtualFileSystem.hpp>
 #include <ASGE/Game/Assets/AssetManager.hpp>
@@ -24,7 +26,9 @@ void OpenPrefabEditor(
  * Save writes the prefab file back, reloads the asset through inAssets (inSceneRegistry's
  * components that use it are un-resolved) and closes the modal. Instances already in a scene
  * are copies and keep their old data. Call once per frame.
+ * Returns true if the collision layer names (ioLayers, may be null) were edited.
  */
-void DrawPrefabEditor(
+bool DrawPrefabEditor(
     asge::filesystem::VirtualFileSystem const& inVfs, asge::game::asset::AssetManager& inAssets,
-    asge::video::IRenderer& inRenderer, asge::ecs::Registry& inSceneRegistry ) noexcept;
+    asge::video::IRenderer& inRenderer, asge::ecs::Registry& inSceneRegistry,
+    CollisionLayerNames* ioLayers ) noexcept;

@@ -27,6 +27,7 @@ struct CppProjectInput
     std::vector<CppScene>              m_Scenes;      // in project order
     std::vector<std::filesystem::path> m_MountDirs;   // real directories of the VFS mounts
     std::string                        m_QuestSet;    // virtual path of the quest set; empty: no quest code
+    std::vector<std::string>           m_CollisionLayers; // slot = bit; empty = unnamed
 };
 
 /** @brief The folder a project's C++ project lives in: `<project folder>/code`. */
@@ -53,7 +54,8 @@ asge::BoolResult CreateCppProject(
 
 /**
  * @brief Brings an existing C++ project in line with the ASGE project: rewrites the generated
- *        files (StateId.hpp, SceneState.hpp, Game.hpp/.cpp, project_files.cmake) and creates a
+ *        files (StateId.hpp, SceneState.hpp, CollisionLayers.hpp,
+ *        Game.hpp/.cpp, project_files.cmake) and creates a
  *        state or layer file for every scene that lacks one. Never overwrites or deletes one, so
  *        a scene whose kind changed keeps the base class its file was first written with.
  */

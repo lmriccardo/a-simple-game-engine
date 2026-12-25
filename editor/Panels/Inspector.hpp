@@ -1,6 +1,7 @@
 #pragma once
 
 #include "App/EditorPrefs.hpp"
+#include "Panels/CollisionLayers.hpp"
 #include "Project/EntityGroups.hpp"
 #include <ASGE/Core/ECS/Registry.hpp>
 #include <ASGE/Core/Math/LinearAlgebra/Vector2.hpp>
@@ -137,6 +138,7 @@ struct InspectorResult
 {
     EntityAction m_Action = EntityAction::None;
     bool         m_FieldChanged = false;
+    bool         m_LayersChanged = false; // collision layer names edited; save the project
 };
 
 /**
@@ -199,6 +201,7 @@ struct ColliderDrawState
  *        KnownFontPaths, Phase 16).
  * @param ioWaypointEdit See WaypointEditState's own doc comment.
  * @param ioColliderDraw See ColliderDrawState's own doc comment.
+ * @param ioLayers The project's collision layer names; null without a project.
  * @param ioDock Non-null: open the "Inspector" window docked to the right edge,
  *        width-only resizable, written back to m_RightWidth. Null: draw into
  *        the current window or child and hide the Duplicate and Save as
@@ -211,7 +214,7 @@ InspectorResult DrawInspectorPanel(
     std::vector<std::string> const& inKnownAudio,
     std::vector<std::string> const& inKnownFonts,
     WaypointEditState& ioWaypointEdit,
-    ColliderDrawState& ioColliderDraw, DockLayout* ioDock ) noexcept;
+    ColliderDrawState& ioColliderDraw, CollisionLayerNames* ioLayers, DockLayout* ioDock ) noexcept;
 
 /**
  * @brief Restarts the "Entity #N" fallback numbering (see GetEntityLabel)

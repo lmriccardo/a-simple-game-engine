@@ -454,7 +454,8 @@ bool DrawInspector( RenderInfo& inRenderInfo, bool inHasParent ) noexcept
 // sits unused.
 std::unordered_map<asge::ecs::Entity, std::pair<asge::math::Rect, asge::math::Circle>> g_ColliderShapeCache;
 
-bool DrawInspector( Collider& inCollider, asge::ecs::Entity inEntity, ColliderDrawState& ioColliderDraw ) noexcept
+bool DrawInspector( Collider& inCollider, asge::ecs::Entity inEntity, ColliderDrawState& ioColliderDraw,
+    CollisionLayerNames* ioLayers, bool& outLayersChanged ) noexcept
 {
     bool changed = false;
     auto& [cachedRect, cachedCircle] = g_ColliderShapeCache[inEntity];
@@ -526,8 +527,17 @@ bool DrawInspector( Collider& inCollider, asge::ecs::Entity inEntity, ColliderDr
         changed = true;
     }
 
-    if ( ImGui::InputScalar( "Layer", ImGuiDataType_U32, &inCollider.m_Layer ) ) changed = true;
-    if ( ImGui::InputScalar( "Mask", ImGuiDataType_U32, &inCollider.m_Mask ) ) changed = true;
+    CollisionLayerNames const names = ioLayers ? *ioLayers : DefaultCollisionLayers();
+    changed |= DrawCollisionLayerCombo( "Layer", inCollider.m_Layer, names, false );
+    changed |= DrawCollisionLayerCombo( "Mask", inCollider.m_Mask, names, true );
+    if ( ioLayers )
+    {
+        bool const openAdd = ImGui::Button( "+ Named Layer" );
+        ImGui::SameLine();
+        bool const openManage = ImGui::Button( "Manage" );
+        outLayersChanged |= DrawAddCollisionLayer( *ioLayers, openAdd );
+        outLayersChanged |= DrawManageCollisionLayers( *ioLayers, openManage );
+    }
 
     return changed;
 }
@@ -1971,7 +1981,7 @@ InspectorResult DrawInspectorPanel(
     std::vector<std::string> const& inKnownAudio,
     std::vector<std::string> const& inKnownFonts,
     WaypointEditState& ioWaypointEdit,
-    ColliderDrawState& ioColliderDraw, DockLayout* ioDock ) noexcept
+    ColliderDrawState& ioColliderDraw, CollisionLayerNames* ioLayers, DockLayout* ioDock ) noexcept
 {
     bool const inEmbedded = ioDock == nullptr;
     if ( inEmbedded && inSelected == asge::ecs::Entity::Null() ) return {};
@@ -2070,7 +2080,9 @@ InspectorResult DrawInspectorPanel(
     bool const renderInfoChanged = DrawSection<RenderInfo>(
         inRegistry, inSelected, "RenderInfo", ParentOf( inRegistry, inSelected ) != asge::ecs::Entity::Null() );
     fieldChanged |= renderInfoChanged;
-    bool const colliderChanged = DrawSection<Collider>( inRegistry, inSelected, "Collider", inSelected, ioColliderDraw );
+    bool layersChanged = false;
+    bool const colliderChanged = DrawSection<Collider>(
+        inRegistry, inSelected, "Collider", inSelected, ioColliderDraw, ioLayers, layersChanged );
     fieldChanged |= colliderChanged;
     bool const cameraChanged = DrawSection<Camera>( inRegistry, inSelected, "Camera" );
     fieldChanged |= cameraChanged;
@@ -2122,5 +2134,5 @@ InspectorResult DrawInspectorPanel(
     }
 
     if ( action == EntityAction::None && componentsChanged ) action = EntityAction::ComponentsChanged;
-    return { action, fieldChanged || action != EntityAction::None };
+    return { action, fieldChanged || action != EntityAction::None, layersChanged };
 }
