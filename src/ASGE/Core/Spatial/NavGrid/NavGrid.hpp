@@ -1,6 +1,7 @@
 #pragma once
 
 #include <limits>
+#include <vector>
 
 #include "NavGridSpec.hpp"
 #include "../Grid2D.hpp"
@@ -9,15 +10,17 @@
 namespace asge::spatial::navgrid
 {
 
-using Cell = math::Int642;
-using Cost = float;
+using Cell      = math::Int642;
+using Cost      = float;
+using LayerMask = std::uint32_t;
+
+static constexpr LayerMask k_AllLayers = ~LayerMask{0};
 
 /**
- * @brief Uniform 2D grid over a rectangular region of the world,
- *        in which each cell stores a traversal cost, and which
- *        exposes the graph that a search runs on.
+ * @brief Uniform 2D grid over a rectangular region of the world, in which
+ *        each cell stores a traversal cost and the obstacle layers on it.
  */
-class NavGrid final
+class NavGrid
 {
     using size_type = Cell::value_type;
 
@@ -25,38 +28,43 @@ class NavGrid final
      * @brief Source container for the Prefix Sum 2D Grid
      * 
      * It holds a const pointer to the NavGrid and provides data
-     * as 1/0 depending if the (x,y) is walkable in the navgrid.
+     * as 1/0 depending if (x,y) is blocked for the source's layer.
      */
     struct GridSatSource
     {
         NavGrid const* m_Grid;
+        int            m_Layer;
 
         math::Int642 Shape() const { return m_Grid->Shape(); }
         int operator()( std::int64_t x, std::int64_t y ) const
         {
-            return m_Grid->Walkable( { x, y } ) ? 0 : 1;
+            const Cell c{ x, y };
+            const bool terrainBlocked = m_Grid->CostAt( c ) <= NavGrid::k_Blocked;
+            const bool onLayer = ( ( m_Grid->Occupancy(c) >> m_Layer ) & 1u ) != 0;
+            return ( terrainBlocked || onLayer ) ? 1 : 0;
         }
     };
 
     using BlockedSum = PrefixSum2D<int, GridSatSource>;
+    using LayerBlockSums = std::vector<BlockedSum>;
 
-    Grid2D<Cost>   m_Cells;             // Traversal cost of each cell
-    Cost           m_Default;           // The default input value for each cell
-    NavGridSpec    m_Spec;              // The spec this grid is constructed on
-    BlockedSum     m_Blocked;           // Summed area table for blocked cell counting
-    Cell           m_DirtyFrom{ 0, 0 }; // First cell the index is stale from
+    Grid2D<Cost>        m_Cells;             // Traversal cost of each cell
+    Grid2D<LayerMask>   m_Occupancy;         // Obstacle layers on each cell
+    NavGridSpec         m_Spec;              // The spec this grid is constructed on
+    LayerBlockSums      m_Blocked;           // Blocked-cell sums, one table per layer
+    Cell                m_DirtyFrom{ 0, 0 }; // First cell the index is stale from
 
     Cost m_MinCost{ std::numeric_limits<Cost>::max() }; // The minimum cost so far
 
     static constexpr Cost k_Blocked = .0f;
 
 public:
-    explicit NavGrid( NavGridSpec inSpec, Cost const inDefaultValue = k_Blocked ) 
-        : m_Cells( inSpec.m_Shape, inDefaultValue ), m_Default( inDefaultValue )
-        , m_Spec( std::move(inSpec) ), m_Blocked( { this } )
-    {
-        ResetMinCost( inDefaultValue );
-    }
+    /**
+     * @brief Builds a grid with every cell at inDefaultValue and no obstacles
+     *
+     * The layer count of inSpec is limited to 1..32.
+     */
+    explicit NavGrid( NavGridSpec inSpec, Cost const inDefaultValue = k_Blocked );
 
     // Neither copyable nor movable: the blocked index points back at this grid
     NavGrid( NavGrid const& ) = delete;
@@ -71,31 +79,33 @@ public:
     /** @brief The traversal cost of inCell, which must be in bounds */
     inline Cost CostAt( Cell inCell ) const noexcept { return m_Cells.At( inCell ); }
 
-    /** @brief Reset the entire navgrid with default value */
-    inline void Reset() noexcept { Reset( m_Default ); }
-
-    /** @brief Resets but with an input value not the default one */
+    /** @brief Sets every cell to inValue and removes all obstacles */
     void Reset( Cost inValue ) noexcept;
 
-    /** @brief Check if a cell is walkable */
-    bool Walkable( Cell inCell ) const noexcept;
+    /** @brief The obstacle layers on a cell; all of them outside the grid */
+    LayerMask Occupancy( Cell inValue ) const noexcept;
 
-    /** @brief Marks a cell as blocked */
-    void SetBlocked( Cell inCell ) noexcept;
+    /** @brief True if the cell is in bounds, has a cost and no obstacle on inMask */
+    bool Walkable( Cell inCell, LayerMask inMask = k_AllLayers ) const noexcept;
 
     /**
-     * @brief Marks an entire region of the grid as blocked
+     * @brief Adds an obstacle on the given layers to every cell of a region
      *
-     * The region must lie inside the grid.
+     * The region must lie inside the grid. Terrain costs are not changed.
      */
-    void FillBlocked( RectRegion inRegion ) noexcept;
+    void FillBlocked( RectRegion inRegion, LayerMask inLayers = k_AllLayers ) noexcept;
+
+    /**
+     * @brief Removes the obstacles of every layer from a region
+     *
+     * The region must lie inside the grid. Terrain costs are not changed.
+     */
+    void ClearBlocked( RectRegion inRegion ) noexcept;
 
     /** 
-     * @brief Set the cost of a single cell in the grid and update mincost.
+     * @brief Sets the terrain cost of a cell, which must be in bounds
      * 
-     * If the input cost is equal to the cost of blocked cells then this operation 
-     * bumps it into the cell rather then setting the input cost. It also updates 
-     * the min cost of the entire grid.
+     * A cost of 0 makes the cell blocked terrain, which no layer can cross.
      */
     void SetCost( Cell inCell, Cost inCost ) noexcept;
 
@@ -112,16 +122,17 @@ public:
     inline NavGridSpec const& Spec() const noexcept { return m_Spec; }
 
     /**
-     * @brief Check if there is any blocked cell in the input region
+     * @brief True if the region has blocked terrain or an obstacle on inMask
      *
+     * A region leaving the grid counts as blocked.
      * Changes made since the last RebuildIndex() are not seen.
      */
-    bool AnyBlocked( RectRegion inRegion ) const noexcept;
+    bool AnyBlocked( RectRegion inRegion, LayerMask inMask = k_AllLayers ) const noexcept;
 
     /** @brief True if cells changed since the index was last built */
     inline bool IsDirty() const noexcept { return m_DirtyFrom != Shape(); }
 
-    /** @brief Brings the blocked sum table up to date with the cells */
+    /** @brief Brings the blocked sum tables up to date with the cells */
     void RebuildIndex();
 
 private:

@@ -28,32 +28,26 @@ void asge::spatial::navgrid::BakeAll(
     ioGrid.Reset( inBaseCost );
 
     for ( auto const& r : inObstacles )
-        ioGrid.FillBlocked( ToCells( ioGrid, r ) );
+        ioGrid.FillBlocked( ToCells( ioGrid, r.m_Rect ), r.m_Layer );
 
     ioGrid.RebuildIndex();
 }
 
 void asge::spatial::navgrid::Rebake(
-    NavGrid &ioGrid, CellRect inDirty, Obstacles inObstacles, float inBaseCost)
+    NavGrid &ioGrid, CellRect inDirty, Obstacles inObstacles)
 {
     Int642 const first = Clamp( Int642{ inDirty.x0, inDirty.y0 }, 0, ioGrid.Shape() );
     Int642 const end = Clamp( Int642{ inDirty.x1, inDirty.y1 }, 0, ioGrid.Shape() );
 
-    for ( std::int64_t y = first.y(); y < end.y(); ++y )
-    {
-        for ( std::int64_t x = first.x(); x < end.x(); ++x )
-        {
-            ioGrid.SetCost( { x, y }, inBaseCost );
-        }
-    }
+    ioGrid.ClearBlocked( { first.x(), first.y(), end.x(), end.y() } );
 
     // Block again only the part of each obstacle that falls inside the region
     for ( auto const& r : inObstacles )
     {
-        RectRegion const cells = ToCells( ioGrid, r );
+        RectRegion const cells = ToCells( ioGrid, r.m_Rect );
         Int642 const min = Max( Int642{ cells.x0, cells.y0 }, first );
         Int642 const max = Min( Int642{ cells.x1, cells.y1 }, end );
-        ioGrid.FillBlocked( { min.x(), min.y(), max.x(), max.y() } );
+        ioGrid.FillBlocked( { min.x(), min.y(), max.x(), max.y() }, r.m_Layer );
     }
 
     ioGrid.RebuildIndex();

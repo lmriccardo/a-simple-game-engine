@@ -12,6 +12,7 @@ namespace
 using asge::math::Rect;
 using asge::spatial::navgrid::NavGrid;
 using asge::spatial::navgrid::NavGridSpec;
+using asge::spatial::navgrid::Obstacle;
 
 NavGrid MakeGrid()
 {
@@ -39,7 +40,7 @@ std::vector<std::string> ToMap( NavGrid const& inGrid )
 std::vector<std::string> Bake( Rect inObstacle )
 {
     NavGrid grid = MakeGrid();
-    const std::vector<Rect> obstacles{ inObstacle };
+    const std::vector<Obstacle> obstacles{ { inObstacle } };
     BakeAll( grid, obstacles, 1.0f );
     return ToMap( grid );
 }
@@ -78,7 +79,7 @@ TEST(NavGrid, BakeIgnoresAnObstacleOutsideTheGrid)
 TEST(NavGrid, AnyBlockedTakesHalfOpenRegions)
 {
     NavGrid grid = MakeGrid();
-    const std::vector<Rect> obstacles{ { 2.0f, 1.0f, 1.0f, 1.0f } };
+    const std::vector<Obstacle> obstacles{ { { 2.0f, 1.0f, 1.0f, 1.0f } } };
     BakeAll( grid, obstacles, 1.0f );
 
     EXPECT_TRUE(grid.AnyBlocked({ 2, 1, 3, 2 }));
@@ -131,12 +132,12 @@ TEST(NavGrid, WritesMarkTheIndexDirtyUntilItIsRebuilt)
     grid.RebuildIndex();
     EXPECT_FALSE(grid.IsDirty());
 
-    grid.SetBlocked({ 2, 1 });
+    grid.FillBlocked({ 2, 1, 3, 2 });
     EXPECT_TRUE(grid.IsDirty());
     grid.RebuildIndex();
     EXPECT_TRUE(grid.AnyBlocked({ 2, 1, 3, 2 }));
 
-    grid.SetCost({ 2, 1 }, 1.0f);
+    grid.ClearBlocked({ 2, 1, 3, 2 });
     EXPECT_TRUE(grid.IsDirty());
     grid.RebuildIndex();
     EXPECT_FALSE(grid.AnyBlocked({ 0, 0, 6, 4 }));
@@ -149,13 +150,35 @@ TEST(NavGrid, RebuildCoversEveryCellChangedSinceTheLastOne)
     grid.RebuildIndex();
 
     // Neither cell is above and left of the other.
-    grid.SetBlocked({ 5, 0 });
-    grid.SetBlocked({ 0, 3 });
+    grid.FillBlocked({ 5, 0, 6, 1 });
+    grid.SetCost({ 0, 3 }, 0.0f);
     grid.RebuildIndex();
 
     EXPECT_TRUE(grid.AnyBlocked({ 5, 0, 6, 1 }));
     EXPECT_TRUE(grid.AnyBlocked({ 0, 3, 1, 4 }));
     EXPECT_FALSE(grid.AnyBlocked({ 1, 1, 5, 3 }));
+}
+
+TEST(NavGrid, ObstaclesBlockOnlyTheirOwnLayers)
+{
+    NavGridSpec spec;
+    spec.m_Shape = asge::math::Size2{ 4, 1 };
+    spec.m_LayerCount = 2;
+    NavGrid grid( spec, 1.0f );
+
+    // Overlapping obstacles combine; terrain blocks every layer.
+    grid.FillBlocked({ 0, 0, 2, 1 }, 0b01u);
+    grid.FillBlocked({ 1, 0, 3, 1 }, 0b10u);
+    grid.SetCost({ 3, 0 }, 0.0f);
+    grid.RebuildIndex();
+
+    EXPECT_EQ(grid.Occupancy({ 1, 0 }), 0b11u);
+    EXPECT_TRUE(grid.Walkable({ 0, 0 }, 0b10u));
+    EXPECT_FALSE(grid.Walkable({ 0, 0 }, 0b01u));
+    EXPECT_FALSE(grid.AnyBlocked({ 0, 0, 1, 1 }, 0b10u));
+    EXPECT_TRUE(grid.AnyBlocked({ 0, 0, 1, 1 }, 0b01u));
+    EXPECT_TRUE(grid.AnyBlocked({ 3, 0, 4, 1 }, 0b10u));
+    EXPECT_FLOAT_EQ(grid.CostAt({ 0, 0 }), 1.0f);
 }
 
 TEST(NavGridDeathTest, RejectsNegativeCostsAndRegionsOutsideTheGrid)
@@ -170,11 +193,11 @@ TEST(NavGridDeathTest, RejectsNegativeCostsAndRegionsOutsideTheGrid)
 TEST(NavGrid, RebakeMovesAnObstacleWithinTheDirtyRegion)
 {
     NavGrid grid = MakeGrid();
-    const std::vector<Rect> before{ { 0.0f, 0.0f, 2.0f, 1.0f }, { 5.0f, 3.0f, 1.0f, 1.0f } };
-    const std::vector<Rect> after { { 2.0f, 0.0f, 2.0f, 1.0f }, { 5.0f, 3.0f, 1.0f, 1.0f } };
+    const std::vector<Obstacle> before{ { { 0.0f, 0.0f, 2.0f, 1.0f } }, { { 5.0f, 3.0f, 1.0f, 1.0f } } };
+    const std::vector<Obstacle> after { { { 2.0f, 0.0f, 2.0f, 1.0f } }, { { 5.0f, 3.0f, 1.0f, 1.0f } } };
     BakeAll( grid, before, 1.0f );
 
-    Rebake( grid, { 0, 0, 4, 1 }, after, 1.0f );
+    Rebake( grid, { 0, 0, 4, 1 }, after );
 
     EXPECT_EQ(ToMap(grid), (Map{ "..##..", "......", "......", ".....#" }));
     EXPECT_FALSE(grid.IsDirty());
@@ -187,9 +210,9 @@ TEST(NavGrid, RebakeLeavesCellsOutsideTheDirtyRegionAlone)
     NavGrid grid = MakeGrid();
     BakeAll( grid, {}, 1.0f );
     grid.SetCost({ 4, 2 }, 7.0f);
-    const std::vector<Rect> obstacles{ { 0.0f, 0.0f, 6.0f, 2.0f } };
+    const std::vector<Obstacle> obstacles{ { { 0.0f, 0.0f, 6.0f, 2.0f } } };
 
-    Rebake( grid, { 1, 0, 3, 1 }, obstacles, 2.0f );
+    Rebake( grid, { 1, 0, 3, 1 }, obstacles );
 
     EXPECT_EQ(ToMap(grid), (Map{ ".##...", "......", "......", "......" }));
     EXPECT_FLOAT_EQ(grid.CostAt({ 4, 2 }), 7.0f);
@@ -201,7 +224,10 @@ TEST(NavGrid, RebakeClipsTheDirtyRegionToTheGrid)
     NavGrid grid = MakeGrid();
     BakeAll( grid, {}, 1.0f );
 
-    Rebake( grid, { -5, -5, 99, 99 }, {}, 3.0f );
+    grid.FillBlocked({ 0, 0, 6, 4 });
+    grid.SetCost({ 5, 3 }, 3.0f);
+
+    Rebake( grid, { -5, -5, 99, 99 }, {} );
 
     EXPECT_EQ(ToMap(grid), k_Open);
     EXPECT_FLOAT_EQ(grid.CostAt({ 5, 3 }), 3.0f);

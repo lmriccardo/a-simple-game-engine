@@ -32,9 +32,9 @@ using CollisionLayer = std::uint32_t;
  */
 enum class ResolutionType
 {
-    Unknown, // Unrecognized/not-yet-configured — CollisionSystem ignores the pair entirely (no push-out, no trigger event)
-    Trigger, // Non-blocking sensor — never pushed out or pushes anything out; overlap fires signals::OnCollisionTriggerEnter/Stay/Exit instead
-    Solid    // The default — participates in normal push-out collision response
+    Unknown, // Unrecognized/not-yet-configured
+    Trigger, // Non-blocking sensor
+    Solid    // Participates in normal push-out collision response
 };
 
 /**
@@ -103,7 +103,7 @@ template<>
 struct Serializer<components::Collider>
 {
     using T = components::Collider;
-    static constexpr str::StringView kTableName = "Collider"; // Name of the TOML subtable (de)serialization uses
+    static constexpr str::StringView kTableName = "Collider";
 
     static void ToToml(
                             components::Collider inCollider,

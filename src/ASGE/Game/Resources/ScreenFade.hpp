@@ -25,7 +25,7 @@ struct ScreenFade
     /**
      * @brief Jumps to inAmount (clamped to 0..1) and cancels any running fade.
      */
-    void Set( float inAmount ) noexcept
+    inline void Set( float inAmount ) noexcept
     {
         m_Amount = std::clamp( inAmount, 0.0f, 1.0f );
         m_Tween.reset();
@@ -37,7 +37,7 @@ struct ScreenFade
      * inTarget is clamped to 0..1 and replaces any fade already running. A
      * duration of 0 or less snaps on the next system update.
      */
-    void FadeTo( float inTarget, float inDuration, math::Easing inEasing = math::Easing::Linear ) noexcept
+    inline void FadeTo( float inTarget, float inDuration, math::Easing inEasing = math::Easing::Linear ) noexcept
     {
         m_Tween.emplace( m_Amount, std::clamp( inTarget, 0.0f, 1.0f ), inDuration, inEasing );
     }
@@ -45,7 +45,8 @@ struct ScreenFade
     /**
      * @brief True while a FadeTo has not reached its target yet.
      */
-    [[nodiscard]] bool IsFading() const noexcept { return m_Tween.has_value() && !m_Tween->IsFinished(); }
+    [[nodiscard]] inline bool IsFading() const noexcept 
+    { return m_Tween.has_value() && !m_Tween->IsFinished(); }
 };
 
 }

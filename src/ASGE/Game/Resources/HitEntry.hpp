@@ -16,7 +16,7 @@ struct HitEntry
 {
     ecs::Entity m_Entity;      // The UIButton-carrying entity this rect belongs to
     math::Rect  m_Rect;        // World- or screen-space rect, per m_ScreenSpace, to test the pointer against
-    bool        m_ScreenSpace; // Whether m_Rect is in screen space (test against raw mouse position) or world space (test against the camera-unprojected position)
+    bool        m_ScreenSpace; // Whether m_Rect is in screen space or world space
 };
 
 /**
