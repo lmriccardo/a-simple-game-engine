@@ -69,4 +69,10 @@ TEST(NavBakeSystemTest, FollowsObstaclesAsTheyAreAddedMovedAndRemoved)
     AddObstacle( registry, 2.0f );
     bake();
     EXPECT_EQ(blocked(), "..#.....");
+
+    auto& stored = registry.GetComponent<NavArea>( areaEntity ).Value().get();
+    stored.m_BaseCost = 3.0f;
+    bake();
+    EXPECT_EQ(blocked(), "..#.....");
+    EXPECT_FLOAT_EQ(stored.m_Grid->CostAt( { 0, 0 } ), 3.0f);
 }

@@ -19,6 +19,7 @@ struct NavigationState
     std::vector<asge::math::Rect>   m_DirtyRegions  {};           // Dirty regions to rebake
     std::int32_t                    m_Version       {-1};         // Current version of the grid
     bool                            m_FullBaked     {false};      // If the grid has been full baked once
+    nav::Cost                       m_BaseCost      {1.0f};       // Cost the grid was baked with
 
     /** @brief Resets the entire state */
     inline void Reset( bool inKeepVersion = false ) noexcept

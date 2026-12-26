@@ -138,12 +138,14 @@ void asge::game::systems::NavBakeSystem(ecs::Registry &ioRegistry)
     nav::NavGridSpec spec = cc::SpecFromArea( area );
 
     if ( !navState ) navState = &ioRegistry.SetResource( rr::NavigationState{} );
-    if ( navState->m_Grid == nullptr || navState->m_Grid->Spec() != spec )
+    if ( navState->m_Grid == nullptr || navState->m_Grid->Spec() != spec
+        || navState->m_BaseCost != area.m_BaseCost )
     {
         navState->Reset( true );
         navState->m_Grid = std::make_unique<nav::NavGrid>( spec );
-        area.m_Grid = navState->m_Grid.get();
+        navState->m_BaseCost = area.m_BaseCost;
     }
+    area.m_Grid = navState->m_Grid.get();
 
     // Now we have all setted up therefore we need to bake the grid
     if ( !navState->m_FullBaked )
