@@ -22,7 +22,7 @@ using asge::formats::toml::TOMLBuilder;
 
 TEST(SerializableComponentsTest, ListsExactlyTransformVelocitySpriteColliderRigidbodyAudioSourceCameraPathPathFollowNameHierarchyDisableUIButtonRenderInfoUIRectInteractableUILabelUICheckbox)
 {
-    static_assert(std::tuple_size_v<SerializableComponents> == 25);
+    static_assert(std::tuple_size_v<SerializableComponents> == 26);
     static_assert(std::is_same_v<std::tuple_element_t<0, SerializableComponents>, Transform>);
     static_assert(std::is_same_v<std::tuple_element_t<1, SerializableComponents>, Velocity>);
     static_assert(std::is_same_v<std::tuple_element_t<2, SerializableComponents>, Sprite>);
@@ -48,6 +48,7 @@ TEST(SerializableComponentsTest, ListsExactlyTransformVelocitySpriteColliderRigi
     static_assert(std::is_same_v<std::tuple_element_t<22, SerializableComponents>, Animator>);
     static_assert(std::is_same_v<std::tuple_element_t<23, SerializableComponents>, asge::game::components::UIStateAppearance>);
     static_assert(std::is_same_v<std::tuple_element_t<24, SerializableComponents>, NavArea>);
+    static_assert(std::is_same_v<std::tuple_element_t<25, SerializableComponents>, NavObstacle>);
     SUCCEED();
 }
 

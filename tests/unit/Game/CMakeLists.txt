@@ -13,6 +13,7 @@ add_executable(ASGE_GameTests
     QuestEventRegistryTests.cpp
     QuestFilterTypesTests.cpp
     QuestManagerTests.cpp
+    NavigationSystemTests.cpp
 )
 
 target_link_libraries(ASGE_GameTests

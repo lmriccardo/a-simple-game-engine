@@ -4,6 +4,8 @@
 #include <vector>
 #include <cstddef>
 #include <span>
+#include <ranges>
+#include <utility>
 
 namespace asge
 {
@@ -18,6 +20,21 @@ class IndexedMap
 public:
     std::span<const Value> Values() const noexcept { return m_Values; }
     std::span<const Key>   Keys()   const noexcept { return m_Keys; }
+
+    using iterator = decltype( std::views::zip(
+        std::declval<std::vector<Key> const&>(), std::declval<std::vector<Value>&>() ).begin() );
+
+    /** @brief Iterates (key, value) pairs; Insert and Erase invalidate iterators */
+    auto begin() noexcept { return std::views::zip( std::as_const( m_Keys ), m_Values ).begin(); }
+
+    /** @brief Past-the-end of begin() */
+    auto end() noexcept { return std::views::zip( std::as_const( m_Keys ), m_Values ).end(); }
+
+    /** @brief Const version of begin() */
+    auto begin() const noexcept { return std::views::zip( m_Keys, m_Values ).begin(); }
+
+    /** @brief Const version of end() */
+    auto end() const noexcept { return std::views::zip( m_Keys, m_Values ).end(); }
 
     Value* Insert( Key inKey, Value inValue )
     {
@@ -61,6 +78,14 @@ public:
         m_Values.pop_back();
         m_Keys.pop_back();
         return true;
+    }
+
+    /** @brief Erases the entry at inPos and returns the iterator to continue from */
+    iterator Erase( iterator inPos )
+    {
+        auto const idx = inPos - begin();
+        Erase( Key{ m_Keys[idx] } ); // Copy: its slot gets overwritten
+        return begin() + idx;
     }
 
     void Clear() noexcept

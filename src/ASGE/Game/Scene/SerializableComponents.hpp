@@ -48,7 +48,7 @@ using SerializableComponents = std::tuple<
     AudioSource, Camera, Path, PathFollow, Name, ecs::components::Hierarchy,
     ecs::markers::Disable, UIButton, RenderInfo, UIRect, Interactable,
     UILabel, UICheckbox, UISlider, UIPanel, UILayoutItem, UIProgressBar,
-    Animator, UIStateAppearance, NavArea
+    Animator, UIStateAppearance, NavArea, NavObstacle
 >;
 
 /**

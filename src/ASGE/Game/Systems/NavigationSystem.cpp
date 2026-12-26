@@ -48,8 +48,25 @@ rr::NavigationState::ObstacleMap CollectAllObstacles( asge::ecs::Registry const&
     return result;
 }
 
+void MarkDirtyRegion( nav::Obstacle const& inObstacle, std::vector<asge::math::Rect>& outRegions )
+{
+    // If there is at least one region that overlaps with the
+    // current new obstacle, we update that regione otherwise
+    // we add it to the output vector.
+    for ( auto& r : outRegions )
+    {
+        if ( asge::math::AabbOverlap( r, inObstacle.m_Rect ) )
+        {
+            r = asge::math::Merge( r, inObstacle.m_Rect );
+            return;
+        }
+    }
+
+    outRegions.push_back( inObstacle.m_Rect );
+}
+
 void CollectDirtyRegions(   asge::ecs::Registry const& inRegistry, 
-                            rr::NavigationState::ObstacleMap& inMap,
+                            rr::NavigationState::ObstacleMap& ioMap,
                             std::vector<asge::math::Rect>& outRegions )
 {
     // In this first for loop the goal is to collect all obstacles from
@@ -60,28 +77,37 @@ void CollectDirtyRegions(   asge::ecs::Registry const& inRegistry,
         inRegistry.View<cc::Transform, cc::Collider, cc::NavObstacle>() )
     {
         auto obstacle = ToWorldObstacle( t.get(), c.get() );
-        nav::Obstacle* o = inMap.Find( e );
-        bool newObstacle = (o == nullptr) || ( *o != obstacle );
+        auto* old = ioMap.Find( e );
+        if ( old && *old == obstacle ) continue;
 
-        if ( o == nullptr ) o = inMap.Insert( e, obstacle );
-        else if ( *o != obstacle ) *o = std::move(obstacle);
-
-        if ( newObstacle )
+        if ( old )
         {
-            // If there is at least one region that overlaps with the
-            // current new obstacle, we update that regione otherwise
-            // we add it to the output vector.
-            for ( auto& r : outRegions )
-            {
-                if ( asge::math::AabbOverlap( r, o->m_Rect ) )
-                {
-                    r = asge::math::Merge( r, o->m_Rect );
-                    continue;
-                }
-            }
-
-            outRegions.push_back( o->m_Rect );
+            // This is reached when the obstacle has a different
+            // position/layer with respect to the cached one. In this
+            // case we need both to mark where it was and where it
+            // is now.
+            MarkDirtyRegion( *old, outRegions );
+            *old = obstacle;
         }
+        else ioMap.Insert( e, obstacle );
+        MarkDirtyRegion( obstacle, outRegions );
+    }
+
+    // This second loop handles removed obstacles
+    for ( auto it = ioMap.begin(); it != ioMap.end(); )
+    {
+        auto [e, obstacle] = *it;
+        if (    inRegistry.HasComponent<cc::Transform>( e ) 
+            &&  inRegistry.HasComponent<cc::Collider>( e )
+            &&  inRegistry.HasComponent<cc::NavObstacle>( e )
+            && !inRegistry.IsDisabled( e ) )
+        {
+            ++it;
+            continue;
+        }
+
+        MarkDirtyRegion( obstacle, outRegions );
+        it = ioMap.Erase( it );
     }
 }
 
@@ -114,17 +140,19 @@ void asge::game::systems::NavBakeSystem(ecs::Registry &ioRegistry)
     if ( !navState ) navState = &ioRegistry.SetResource( rr::NavigationState{} );
     if ( navState->m_Grid == nullptr || navState->m_Grid->Spec() != spec )
     {
+        navState->Reset( true );
         navState->m_Grid = std::make_unique<nav::NavGrid>( spec );
         area.m_Grid = navState->m_Grid.get();
     }
 
     // Now we have all setted up therefore we need to bake the grid
-    if ( navState->m_Obstacles.Empty() )
+    if ( !navState->m_FullBaked )
     {
         // This is the case in which I need to bake the entire grid
         auto obstacles = CollectAllObstacles( ioRegistry );
         nav::BakeAll( *navState->m_Grid, obstacles.Values(), area.m_BaseCost );
         navState->m_Obstacles = std::move(obstacles);
+        navState->m_FullBaked = true;
     }
     else
     {
