@@ -1,10 +1,10 @@
 # Pathfinding
 
-*Priority: Tier 3, with [behaviour trees](behaviour-trees.md): worth doing once
+*Priority: Tier 3, with [behaviour trees](../later/behaviour-trees.md): worth doing once
 there are NPCs that must reach somewhere. Not MVP: an MVP game can walk NPCs along
-authored `Path`s. See [README](../README.md). Related: [Physics follow-ons](physics-follow-ons.md)
+authored `Path`s. See [README](../README.md). Related: [Physics follow-ons](../later/physics-follow-ons.md)
 (ray casts, used for line of sight and smoothing),
-[Profiling](profiling.md) (the query budget).*
+[Profiling](../later/profiling.md) (the query budget).*
 
 ## Goals
 Let an entity ask "get me from here to there" and have the engine find a route
@@ -12,12 +12,15 @@ around obstacles, then walk it. A route search produces a `Path`, so the existin
 follower does the walking.
 
 ## Current state
-**Following exists, finding does not.** `Path` (Catmull-Rom or linear waypoints, see
-[beyond the roadmap](beyond-the-roadmap.md) item 10), `PathFollow` and
-`PathFollowingSystem` move an entity along its parent's route, expose a heading
-for animation, and can pause and resume. The route is always authored by hand.
-There is no navigation data, no graph search, no steering and no avoidance. There
-is also no tilemap component, so a grid cannot be read from tiles yet.
+**Navigation data exists, route finding does not.** A scene with a `NavArea` gets a
+`NavGrid` (traversal cost per cell, obstacle layers, a blocked-cell index), baked
+from every entity carrying `NavObstacle`, a `Collider` and a `Transform`.
+`NavBakeSystem` keeps it in step as obstacles are added, moved or removed, and the
+editor previews it live. Following exists too: `Path`, `PathFollow` and
+`PathFollowingSystem` move an entity along an authored route.
+
+There is no graph search, path request, steering or avoidance yet. There is also no
+tilemap component, so a grid cannot be read from tiles.
 
 ## Design notes
 - **Grid first, navmesh only if a game needs it.** A uniform grid fits a 2D engine:
@@ -26,13 +29,16 @@ is also no tilemap component, so a grid cannot be read from tiles yet.
   arbitrary angles better, but needs polygon clipping, a funnel pass and a far
   bigger test surface. The grid is built behind a small `NavData` interface so a
   mesh can replace it without touching callers.
-- **Navigation data is a resource, not a component on every agent.** One `NavGrid`
-  per scene: origin, cell size, a walkability layer and a per-cell cost. Agents hold
-  a request, not a copy.
+- **Navigation data is a resource, not a component on every agent.** A scene's
+  `NavArea` holds the settings (origin, cell count, cell size, connectivity, base
+  cost) and one `NavigationState` resource holds the baked grid. Agents hold a
+  request, not a copy.
 - **Walkability comes from three sources**, applied in order: an authored layer
-  (painted in the editor), `Collider`s flagged as obstacles, and runtime blockers.
-  Cell size and agent radius decide whether a gap is passable; inflate obstacles by
-  the radius rather than testing a circle per node.
+  (painted in the editor), `Collider`s on entities marked `NavObstacle`, and runtime
+  blockers. Terrain cost and obstacle layers are stored apart, so removing an
+  obstacle leaves the cell's cost as it was. A search picks the layers that block it.
+- **Agent radius is still open.** Cell size and radius decide whether a gap is
+  passable; inflate obstacles by the radius rather than testing a circle per node.
 - **A\* over the grid** with a binary-heap open set and a generation-stamped closed
   set, so a search never clears or reallocates the whole map. 4-way and 8-way
   movement, with corner cutting forbidden. Octile heuristic for 8-way, Manhattan
@@ -45,41 +51,53 @@ is also no tilemap component, so a grid cannot be read from tiles yet.
   pulling with line-of-sight checks (the grid or a ray cast) removes the staircase,
   then the result feeds `Path` in linear mode, or Catmull-Rom when corners should
   round off.
-- **Moving obstacles invalidate routes.** Mark a cell blocked or unblocked and bump
-  a region version; followers compare versions and repath only when their own route
-  crosses a changed cell. No global "recompute everything".
+- **Moving obstacles invalidate routes.** Only the area around a changed obstacle
+  is rebaked and the grid's version goes up. Followers will repath only when their
+  own route crosses a changed cell. No global "recompute everything".
 - **Steering is separate from the route.** Following gives a direction; arrive,
   separation and a simple local avoidance adjust the velocity so crowds do not stack
   on one waypoint. It reads and writes `Velocity`, like `PathFollowingSystem`.
 - **Engine vs. game boundary.** The engine owns grid, search, requests and
   steering. The game decides when to ask and what a failed route means, usually from
-  a [behaviour tree](behaviour-trees.md) leaf that sets a goal and waits for `Found`.
+  a [behaviour tree](../later/behaviour-trees.md) leaf that sets a goal and waits for `Found`.
 
 ## Tasks
 Each step ends in something testable; steps 0 to 4 are the usable minimum.
-- [ ] 0. Settle the decisions above (grid vs. mesh, `NavData` seam, how obstacles
-      are marked, request model) and write down the agent-radius rule
-- [ ] 1. `NavGrid`: cells, walkability and cost, world/cell conversion, a unit-test
-      fixture from ASCII maps, no ECS
+- [ ] 0. Settle the remaining decisions (the `NavData` seam, the request model) and
+      write down the agent-radius rule; grid over mesh and `NavObstacle` marking are
+      settled
+- [x] 1. `NavGrid`: cells, walkability and cost, obstacle layers, world/cell
+      conversion, unit tests from ASCII maps, no ECS
 - [ ] 2. A\* on a `NavGrid`: heap open set, generation-stamped closed set, 4/8-way,
       no corner cutting; tested on solvable, blocked and weighted maps
-- [ ] 3. Build the grid from the scene: authored layer plus obstacle `Collider`s,
-      inflated by the agent radius
+- [ ] 3. Build the grid from the scene
+  - [x] `NavArea` component and obstacle `Collider`s, on their collision layers
+  - [ ] Authored terrain layer
+  - [ ] Obstacles inflated by the agent radius
 - [ ] 4. `PathRequest` component and `PathfindingSystem`: a per-frame time budget,
       `Found` fills a `Path` that `PathFollow` walks, `Failed` is observable
 - [ ] 5. Smoothing: line-of-sight string pulling over the grid, then optional
       Catmull-Rom; compared against raw cell paths in a test
-- [ ] 6. Dynamic obstacles: block and unblock cells at runtime, region versions,
-      repath only the routes that cross a change
+- [ ] 6. Dynamic obstacles
+  - [x] Obstacles added, moved or removed at runtime update the grid and its version
+  - [ ] Region versions; repath only the routes that cross a change
 - [ ] 7. Steering: arrive and separation on `Velocity`, then local avoidance
-- [ ] 8. Editor: paint and view the nav layer, an overlay of the grid and a selected
-      agent's route, a bake action that rebuilds from colliders
+- [ ] 8. Editor
+  - [x] Edit `NavArea` and `NavObstacle`; size the area from the game window, a
+        sprite or an image
+  - [x] Live grid preview with a filter per layer
+  - [ ] Paint the nav layer; show a selected agent's route
 - [ ] 9. Debug and profiling: query counts and time per frame, nodes expanded,
       an on-screen route trace
 - [ ] 10. Scaling, only if profiling asks for it: hierarchical search over grid
       clusters, jump point search on uniform maps, a worker-thread query queue
 - [ ] 11. Navmesh behind `NavData`, only if a game needs open maps or arbitrary
       angles: build from outlines, funnel pass, off-mesh links
+- [ ] 12. Nav modifiers: areas that raise or lower the cost of the cells they cover,
+      or block them, and can be switched on and off at runtime (mud, fire, a closed
+      door)
+- [ ] 13. Static obstacles, only if profiling asks for it: mark a `NavObstacle` as
+      never moving, so it is baked once and left out of the per-frame check
 
 ## Deliverables
 - An NPC example that walks to a clicked point around walls and boxes, repaths when

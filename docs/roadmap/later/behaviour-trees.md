@@ -3,7 +3,7 @@
 *Priority: Tier 3 — worth doing once there are NPCs to drive. Not MVP (no
 `phase-1` doc: an MVP game can move NPCs with plain system code). See
 [README](../README.md). Design notes: `docs/theory/Behaviour Tree Roadmap for
-ASGE.pdf`. Related: [Pathfinding](pathfinding.md) (the movement a tree leaf requests),
+ASGE.pdf`. Related: [Pathfinding](../now/pathfinding.md) (the movement a tree leaf requests),
 [Physics follow-ons](physics-follow-ons.md) (ray casts),
 [Scripting & Events](scripting-and-events.md) (the event bus a perception
 system can publish on).*
@@ -11,11 +11,11 @@ system can publish on).*
 ## Goals
 The deciding part of non-player behaviour: a behaviour tree (BT), a shared,
 data-driven tree that each agent ticks to pick its current action. Moving along
-a route is [pathfinding](pathfinding.md)'s job; a tree only asks for it.
+a route is [pathfinding](../now/pathfinding.md)'s job; a tree only asks for it.
 
 ## Current state
 **There is no decision layer yet.** Movement along an authored route exists
-(`Path`, `PathFollow`, `PathFollowingSystem`; see [pathfinding](pathfinding.md)),
+(`Path`, `PathFollow`, `PathFollowingSystem`; see [pathfinding](../now/pathfinding.md)),
 and that is all an NPC can do without game-specific system code.
 
 ## Design notes

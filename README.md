@@ -24,6 +24,7 @@ SDL3, with OpenGL/Vulkan/DirectX backends being considered for the future.
 ## In progress
 
 <!-- roadmap:status -->
+- 🚧 Pathfinding
 <!-- /roadmap:status -->
 
 What comes next and what is done is in the [roadmap](docs/roadmap/README.md).

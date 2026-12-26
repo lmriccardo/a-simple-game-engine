@@ -12,7 +12,7 @@ Where a doc lives says where the work stands. Vision and target platforms are in
 
 ## Now
 <!-- roadmap:now -->
-- Nothing.
+- [Pathfinding](now/pathfinding.md): Let an entity ask "get me from here to there" and have the engine find a route around obstacles, then walk it.
 <!-- /roadmap:now -->
 
 ## Next, in this order
@@ -27,8 +27,6 @@ Roughly in the order to promote them. Each is an initiative, not a system.
 - [Physics follow-ons](later/physics-follow-ons.md): spatial grid and dynamic AABB tree
   broad phase, raycasts, CCD, character controller. The broad phase goes first: scenes
   slow down silently as colliders grow.
-- [Pathfinding](later/pathfinding.md): a navigation grid, A*, smoothing, dynamic
-  obstacles and steering; steps 0 to 4 are the usable minimum. A navmesh is the last step.
 - [Behaviour trees](later/behaviour-trees.md): the decision layer for NPCs; steps 0 to 6
   are the usable minimum.
 - [Retained UI and animation](later/retained-ui-and-animation.md): widget animation
