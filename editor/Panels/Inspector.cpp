@@ -26,6 +26,8 @@
 #include <ASGE/Game/Systems/UISystem.hpp>
 #include <ASGE/Core/ECS/Markers.hpp>
 
+#include <ASGE/Game/Components/NavArea.hpp>
+
 #include <imgui.h>
 #include <imgui_stdlib.h>
 
@@ -547,6 +549,46 @@ bool DrawInspector( Camera& inCamera ) noexcept
     bool changed = ImGui::DragFloat( "Zoom", &inCamera.m_Zoom, 0.01f, 0.01f, 100.0f );
     if ( ImGui::DragFloat( "Smoothing", &inCamera.m_Smoothing, 0.01f, 0.0f, 100.0f ) ) changed = true;
     return changed;
+}
+
+// The layer count is not edited here: it follows the project's named layers (see SyncNavLayerCount).
+bool DrawInspector( NavArea& inArea, bool* outFit ) noexcept
+{
+    namespace nav = asge::spatial::navgrid;
+
+    bool changed = false;
+    float origin[2]{ inArea.m_Origin.x(), inArea.m_Origin.y() };
+    if ( ImGui::DragFloat2( "Origin", origin ) )
+    {
+        inArea.m_Origin = { origin[0], origin[1] };
+        changed = true;
+    }
+
+    int shape[2]{ static_cast<int>( inArea.m_Shape.x() ), static_cast<int>( inArea.m_Shape.y() ) };
+    if ( ImGui::DragInt2( "Cells", shape, 1.0f, 1, 512, "%d", ImGuiSliderFlags_AlwaysClamp ) )
+    {
+        inArea.m_Shape = { static_cast<unsigned>( shape[0] ), static_cast<unsigned>( shape[1] ) };
+        changed = true;
+    }
+
+    changed |= ImGui::DragFloat( "Cell Size", &inArea.m_Resolution, 0.5f, 1.0f, 1024.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp );
+    changed |= ImGui::DragFloat( "Base Cost", &inArea.m_BaseCost, 0.1f, 0.1f, 100.0f, "%.1f", ImGuiSliderFlags_AlwaysClamp );
+
+    int way = inArea.m_Connectivity == nav::GridDirectionType::Way4 ? 0 : 1;
+    if ( ImGui::Combo( "Connectivity", &way, "4-way\0" "8-way\0" ) )
+    {
+        inArea.m_Connectivity = way == 0 ? nav::GridDirectionType::Way4 : nav::GridDirectionType::Way8;
+        changed = true;
+    }
+
+    ImGui::TextDisabled( "Layers: %zu (from the named layers)", inArea.m_LayerCount );
+    if ( outFit && ImGui::Button( "Fit to Game Window" ) ) *outFit = true;
+    return changed;
+}
+
+void DrawInspector( NavObstacle& ) noexcept
+{
+    ImGui::TextDisabled( "Blocks the NavGrid; needs a Transform and a Collider" );
 }
 
 // Only m_VirtualClipPath round-trips through save (see Serializer<AudioSource>'s
@@ -1263,6 +1305,8 @@ ComponentEntry const kComponentEntries[]{
     MakeComponentEntry<PathFollow>( "PathFollow" ),
     MakeComponentEntry<UILayoutItem>( "UILayoutItem" ),
     MakeComponentEntry<UIStateAppearance>( "UIStateAppearance" ),
+    MakeComponentEntry<NavArea>( "NavArea" ),
+    MakeComponentEntry<NavObstacle>( "NavObstacle" ),
 };
 
 // Linear scan over kComponentEntries by name -- only ever called once per
@@ -2124,6 +2168,13 @@ InspectorResult DrawInspectorPanel(
     bool const uiLayoutItemChanged = DrawSection<UILayoutItem>( inRegistry, inSelected, "UILayoutItem" );
     fieldChanged |= uiLayoutItemChanged;
 
+    bool fitNavArea = false; // the prefab editor has no game window to fit to
+    bool const navAreaChanged = DrawSection<NavArea>(
+        inRegistry, inSelected, "NavArea", inEmbedded ? nullptr : &fitNavArea );
+    fieldChanged |= navAreaChanged || fitNavArea;
+    bool const navObstacleChanged = DrawSection<NavObstacle>( inRegistry, inSelected, "NavObstacle" );
+    fieldChanged |= navObstacleChanged;
+
     bool const addComponentClicked = DrawAddComponentControl( inRegistry, inSelected, inKnownTextures );
     componentsChanged |= addComponentClicked; fieldChanged |= addComponentClicked;
 
@@ -2134,5 +2185,5 @@ InspectorResult DrawInspectorPanel(
     }
 
     if ( action == EntityAction::None && componentsChanged ) action = EntityAction::ComponentsChanged;
-    return { action, fieldChanged || action != EntityAction::None, layersChanged };
+    return { action, fieldChanged || action != EntityAction::None, layersChanged, fitNavArea };
 }

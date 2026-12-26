@@ -8,7 +8,7 @@
 
 bool DrawCollisionLayerCombo(
     char const* inLabel, asge::game::components::CollisionLayer& ioMask,
-    CollisionLayerNames const& inNames, bool inAllNone ) noexcept
+    CollisionLayerNames const& inNames, bool inMulti ) noexcept
 {
     std::uint32_t const before = ioMask;
 
@@ -27,7 +27,7 @@ bool DrawCollisionLayerCombo(
 
     if ( ImGui::BeginCombo( inLabel, preview.c_str() ) )
     {
-        if ( inAllNone )
+        if ( inMulti )
         {
             if ( ImGui::SmallButton( "All" ) ) ioMask = ~0u;
             ImGui::SameLine();
@@ -43,7 +43,11 @@ bool DrawCollisionLayerCombo(
             ImGui::PushID( static_cast<int>( i ) );
             std::string const label = inNames[i].empty() ? "Layer " + std::to_string( i + 1 ) : inNames[i];
             bool selected = ( ioMask & bit ) != 0u;
-            if ( ImGui::Checkbox( label.c_str(), &selected ) ) ioMask ^= bit;
+            if ( inMulti )
+            {
+                if ( ImGui::Checkbox( label.c_str(), &selected ) ) ioMask ^= bit;
+            }
+            else if ( ImGui::Selectable( label.c_str(), selected ) ) ioMask = bit;
             ImGui::PopID();
         }
         ImGui::EndCombo();

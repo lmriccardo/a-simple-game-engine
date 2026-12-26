@@ -139,6 +139,7 @@ struct InspectorResult
     EntityAction m_Action = EntityAction::None;
     bool         m_FieldChanged = false;
     bool         m_LayersChanged = false; // collision layer names edited; save the project
+    bool         m_FitNavArea = false;    // "Fit to Game Window" was clicked
 };
 
 /**

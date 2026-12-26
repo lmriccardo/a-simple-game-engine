@@ -12,13 +12,14 @@ using CollisionLayerNames = std::array<std::string, 32>;
 inline CollisionLayerNames DefaultCollisionLayers() { return { "Default" }; }
 
 /**
- * @brief Draws a multi-select dropdown editing ioMask's bits by name.
+ * @brief Draws a dropdown editing ioMask's bits by name.
  *
- * Returns true if ioMask changed. inAllNone adds "All" and "None" entries.
+ * Returns true if ioMask changed. inMulti allows several layers and adds "All"
+ * and "None" entries; otherwise picking a layer replaces the value.
  */
 bool DrawCollisionLayerCombo(
     char const* inLabel, asge::game::components::CollisionLayer& ioMask,
-    CollisionLayerNames const& inNames, bool inAllNone ) noexcept;
+    CollisionLayerNames const& inNames, bool inMulti ) noexcept;
 
 /**
  * @brief Draws the popup naming one new layer; inOpen opens it.

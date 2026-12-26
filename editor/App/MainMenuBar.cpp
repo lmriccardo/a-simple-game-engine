@@ -95,6 +95,7 @@ void DrawMainMenuBar( EditorState& s )
                 layout.m_Minimized = !layout.m_Minimized;
                 SetBottomPanelLayout(layout);
             }
+            if (ImGui::MenuItem("NavGrid Preview", nullptr, s.m_ShowNavGrid)) s.m_ShowNavGrid = !s.m_ShowNavGrid;
             ImGui::Separator();
             // Rename/Delete only raise flags: their modals are opened and drawn at top level below.
             if (ImGui::BeginMenu("Scene", s.m_HasActiveScene))

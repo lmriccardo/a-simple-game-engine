@@ -32,6 +32,7 @@ add_executable(asge-editor
     Panels/CollisionLayers.cpp
     Panels/ConsolePanel.cpp
     Panels/Inspector.cpp
+    Panels/NavGridPreview.cpp
     Panels/VfsPanel.cpp
     Platform/FileDialog.cpp
     Project/AssetTree.cpp

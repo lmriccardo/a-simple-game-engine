@@ -102,6 +102,7 @@ struct EditorState
     bool m_ShowAnimGraph = false;
     bool m_ShowClipSet = false;
     bool m_ShowQuestEditor = false;
+    bool m_ShowNavGrid = false;
     bool m_AnimPreview = false;
     bool m_ShowBuildOutput = false;          // opens by itself when a compile or run starts
 

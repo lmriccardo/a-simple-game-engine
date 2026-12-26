@@ -7,6 +7,7 @@
 #include <ASGE/Game/Components/Collider.hpp>
 #include <ASGE/Game/Components/Hierarchy.hpp>
 #include <ASGE/Game/Components/Name.hpp>
+#include <ASGE/Game/Components/NavArea.hpp>
 #include <ASGE/Game/Components/Path.hpp>
 #include <ASGE/Game/Components/PathFollow.hpp>
 #include <ASGE/Game/Components/RenderInfo.hpp>
@@ -24,6 +25,7 @@
 #include "Panels/BottomPanel.hpp"
 #include "Panels/BuildOutputPanel.hpp"
 #include "Panels/Inspector.hpp"
+#include "Panels/NavGridPreview.hpp"
 #include "Platform/FileDialog.hpp"
 #include "Project/EntityGroups.hpp"
 #include "Project/EntityOps.hpp"
@@ -178,6 +180,16 @@ void ApplyHierarchyAction( EditorState& s, EntityListResult const& entityListRes
 
 void DrawInspectorSection( EditorState& s )
 {
+    using asge::game::components::NavArea;
+    auto const cellSize = [&]() -> std::optional<float>
+    {
+        auto const area = s.m_SceneManager.GetRegistry().GetComponent<NavArea>(s.m_SelectedEntity);
+        if (!area) return std::nullopt;
+        return area.Value().get().m_Resolution;
+    };
+    auto const cellSizeBefore = cellSize();
+    auto const selectedBefore = s.m_SelectedEntity;
+
     auto inspectorResult = DrawInspectorPanel(
         s.m_SceneManager.GetRegistry(), s.m_SelectedEntity,
         KnownTexturePaths(s.m_SceneManager.GetRegistry()),
@@ -187,6 +199,11 @@ void DrawInspectorSection( EditorState& s )
         s.m_CurrentProject ? &s.m_CurrentProject->m_CollisionLayers : nullptr, &s.m_Prefs.m_Dock);
 
     if (inspectorResult.m_FieldChanged) MarkActiveSceneDirty(s.m_CurrentProject);
+    // A NavArea covers the game window when added (with grid-spacing cells), after a cell size change and on request
+    if (auto const after = cellSize();
+        after && (after != cellSizeBefore || inspectorResult.m_FitNavArea) && s.m_SelectedEntity == selectedBefore)
+        FitNavArea(s.m_SceneManager.GetRegistry(), s.m_SelectedEntity, cellSizeBefore ? *after : s.m_GridSpacing,
+            s.m_TargetGameWidth, s.m_TargetGameHeight);
     if (inspectorResult.m_LayersChanged)
     {
         SaveProjectNow(s);
@@ -385,5 +402,11 @@ void DrawDesignerPanels( EditorState& s )
     if (s.m_ShowQuestEditor && s.m_CppBuild.GetState() != CppBuild::State::Building)
         RefreshQuestModule(s.m_CurrentProject ? FindCppModule(s.m_CurrentProject->m_FilePath).value_or(std::filesystem::path{}) : std::filesystem::path{});
     DrawQuestEditorPanel(s.m_ShowQuestEditor, s.m_Window, s.m_Vfs);
+    {
+        auto const names = s.m_CurrentProject ? s.m_CurrentProject->m_CollisionLayers : DefaultCollisionLayers();
+        if (s.m_CurrentProject && SyncNavLayerCount(s.m_SceneManager.GetRegistry(), names))
+            MarkActiveSceneDirty(s.m_CurrentProject);
+        if (s.m_ShowNavGrid) DrawNavGridPreview(s.m_ShowNavGrid, s.m_SceneManager.GetRegistry(), names);
+    }
     if (s.m_ShowClipSet) DrawAnimClipSetPanel(s.m_ShowClipSet, s.m_Window, s.m_Vfs, s.m_Assets, s.m_SceneManager.GetRegistry());
 }
