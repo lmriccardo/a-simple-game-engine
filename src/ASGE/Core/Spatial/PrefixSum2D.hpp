@@ -2,8 +2,6 @@
 
 #include <concepts>
 #include <ASGE/Core/Traits.hpp>
-#include <ASGE/Core/Math/LinearAlgebra/Broadcast.hpp>
-#include <ASGE/Core/Math/Geometry/Rect.hpp>
 #include "Grid2D.hpp"
 
 namespace asge::spatial
@@ -15,6 +13,11 @@ struct RectRegion
     int64_t x0, y0;
     int64_t x1, y1;
 };
+
+inline bool RegionOverlap( RectRegion const& a, RectRegion const& b ) noexcept
+{
+    return a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0;
+}
 
 /**
  * @brief Enforce any PrefixSum2D Containers source to have at

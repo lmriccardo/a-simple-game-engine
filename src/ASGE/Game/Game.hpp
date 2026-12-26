@@ -22,6 +22,7 @@
 #include "Systems/RenderSystem.hpp"
 #include "Systems/TransformPropagationSystem.hpp"
 #include "Systems/UISystem.hpp"
+#include "Systems/NavigationSystem.hpp"
 
 namespace asge::game
 {
@@ -310,6 +311,7 @@ public:
         systems::UILayoutSystem( registry );
         systems::TransformPropagationSystem( registry );
         systems::CollisionSystem( registry, m_PhysicsState );
+        systems::NavBakeSystem( registry );
         systems::AudioSystem( registry, m_AudioDev );
     }
 

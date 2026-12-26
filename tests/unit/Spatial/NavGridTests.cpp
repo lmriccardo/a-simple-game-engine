@@ -197,7 +197,7 @@ TEST(NavGrid, RebakeMovesAnObstacleWithinTheDirtyRegion)
     const std::vector<Obstacle> after { { { 2.0f, 0.0f, 2.0f, 1.0f } }, { { 5.0f, 3.0f, 1.0f, 1.0f } } };
     BakeAll( grid, before, 1.0f );
 
-    Rebake( grid, { 0, 0, 4, 1 }, after );
+    Rebake( grid, asge::spatial::RectRegion{ 0, 0, 4, 1 }, after );
 
     EXPECT_EQ(ToMap(grid), (Map{ "..##..", "......", "......", ".....#" }));
     EXPECT_FALSE(grid.IsDirty());
@@ -212,7 +212,7 @@ TEST(NavGrid, RebakeLeavesCellsOutsideTheDirtyRegionAlone)
     grid.SetCost({ 4, 2 }, 7.0f);
     const std::vector<Obstacle> obstacles{ { { 0.0f, 0.0f, 6.0f, 2.0f } } };
 
-    Rebake( grid, { 1, 0, 3, 1 }, obstacles );
+    Rebake( grid, asge::spatial::RectRegion{ 1, 0, 3, 1 }, obstacles );
 
     EXPECT_EQ(ToMap(grid), (Map{ ".##...", "......", "......", "......" }));
     EXPECT_FLOAT_EQ(grid.CostAt({ 4, 2 }), 7.0f);
@@ -227,7 +227,7 @@ TEST(NavGrid, RebakeClipsTheDirtyRegionToTheGrid)
     grid.FillBlocked({ 0, 0, 6, 4 });
     grid.SetCost({ 5, 3 }, 3.0f);
 
-    Rebake( grid, { -5, -5, 99, 99 }, {} );
+    Rebake( grid, asge::spatial::RectRegion{ -5, -5, 99, 99 }, {} );
 
     EXPECT_EQ(ToMap(grid), k_Open);
     EXPECT_FLOAT_EQ(grid.CostAt({ 5, 3 }), 3.0f);

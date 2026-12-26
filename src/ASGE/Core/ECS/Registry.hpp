@@ -287,11 +287,12 @@ public:
      * allocate (or, for the latter, throw from T's own move constructor).
      */
     template<typename T>
-    void SetResource( T inValue )
+    T& SetResource( T inValue )
     {
         std::size_t const id = ResourceId<T>();
         if ( id >= m_Resources.size() ) m_Resources.resize( id + 1 );
         m_Resources[id] = std::make_unique<ResourceHolder<T>>( std::move(inValue) );
+        return static_cast<ResourceHolder<T>*>( m_Resources[id].get() )->m_Value;
     }
 
     /**

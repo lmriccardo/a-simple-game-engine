@@ -40,10 +40,11 @@ template<typename T>
 concept IntLeaf = std::is_integral_v<T> && !std::is_same_v<T, bool>;
 
 // An enum is stored under its reflected name; an enumerator without one is not written.
-// A Float2 is stored as two floats, keys "<key>X" and "<key>Y"; a color as its packed RGBATo32A value.
+// A Float2 or Size2 is stored as two numbers, keys "<key>X" and "<key>Y"; a color as its packed RGBATo32A value.
 template<typename T>
 concept Leaf = IntLeaf<T> || std::is_floating_point_v<T> || std::is_same_v<T, bool>
-    || std::is_same_v<T, str::String> || std::is_same_v<T, math::Float2> || std::is_same_v<T, graphics::RGBA_Color>
+    || std::is_same_v<T, str::String> || std::is_same_v<T, math::Float2> || std::is_same_v<T, math::Size2>
+    || std::is_same_v<T, graphics::RGBA_Color>
     || reflection::HasEnumReflector<T>;
 
 template<typename T>
@@ -54,6 +55,11 @@ void WriteLeaf( formats::toml::TOMLTableView& ioTable, str::String const& inKey,
     {
         ioTable.Set( inKey + "X", inValue.x() );
         ioTable.Set( inKey + "Y", inValue.y() );
+    }
+    else if constexpr ( std::is_same_v<T, math::Size2> )
+    {
+        ioTable.Set<std::int64_t>( inKey + "X", static_cast<std::int64_t>( inValue.x() ) );
+        ioTable.Set<std::int64_t>( inKey + "Y", static_cast<std::int64_t>( inValue.y() ) );
     }
     else if constexpr ( std::is_same_v<T, graphics::RGBA_Color> )
         ioTable.Set<std::int64_t>( inKey, static_cast<std::int64_t>( graphics::RGBATo32A( inValue ) ) );
@@ -76,6 +82,14 @@ void ReadLeaf( formats::toml::TOMLTableView const& inTable, str::String const& i
     else if constexpr ( std::is_same_v<T, float> ) ioValue = inTable.Get( inKey, ioValue );
     else if constexpr ( std::is_same_v<T, math::Float2> )
         ioValue = math::Float2{ inTable.Get( inKey + "X", ioValue.x() ), inTable.Get( inKey + "Y", ioValue.y() ) };
+    else if constexpr ( std::is_same_v<T, math::Size2> )
+    {
+        auto x = ioValue.x();
+        auto y = ioValue.y();
+        ReadLeaf( inTable, inKey + "X", x, false );
+        ReadLeaf( inTable, inKey + "Y", y, false );
+        ioValue = math::Size2{ x, y };
+    }
     else if constexpr ( std::is_same_v<T, graphics::RGBA_Color> )
     {
         auto const packed = inTable.Get( inKey, static_cast<std::int64_t>( graphics::RGBATo32A( ioValue ) ) );

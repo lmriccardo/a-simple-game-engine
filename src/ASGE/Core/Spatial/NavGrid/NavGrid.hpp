@@ -3,6 +3,9 @@
 #include <limits>
 #include <vector>
 
+#include <ASGE/Core/Math/Geometry/Rect.hpp>
+#include <ASGE/Core/Math/LinearAlgebra/Broadcast.hpp>
+
 #include "NavGridSpec.hpp"
 #include "../Grid2D.hpp"
 #include "../PrefixSum2D.hpp"
@@ -15,6 +18,19 @@ using Cost      = float;
 using LayerMask = std::uint32_t;
 
 static constexpr LayerMask k_AllLayers = ~LayerMask{0};
+
+/** @brief A world-space rectangle that blocks some layers */
+struct Obstacle
+{
+    math::Rect m_Rect;                 // World-space area it covers
+    LayerMask  m_Layer{ k_AllLayers }; // Layers it blocks
+
+    inline bool operator==( Obstacle const& o ) const noexcept
+    { return m_Rect == o.m_Rect && m_Layer == o.m_Layer; }
+
+    inline bool operator!=( Obstacle const& o ) const noexcept
+    { return !operator==( o ); }
+};
 
 /**
  * @brief Uniform 2D grid over a rectangular region of the world, in which

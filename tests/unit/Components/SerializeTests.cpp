@@ -22,7 +22,7 @@ using asge::formats::toml::TOMLBuilder;
 
 TEST(SerializableComponentsTest, ListsExactlyTransformVelocitySpriteColliderRigidbodyAudioSourceCameraPathPathFollowNameHierarchyDisableUIButtonRenderInfoUIRectInteractableUILabelUICheckbox)
 {
-    static_assert(std::tuple_size_v<SerializableComponents> == 24);
+    static_assert(std::tuple_size_v<SerializableComponents> == 25);
     static_assert(std::is_same_v<std::tuple_element_t<0, SerializableComponents>, Transform>);
     static_assert(std::is_same_v<std::tuple_element_t<1, SerializableComponents>, Velocity>);
     static_assert(std::is_same_v<std::tuple_element_t<2, SerializableComponents>, Sprite>);
@@ -47,6 +47,7 @@ TEST(SerializableComponentsTest, ListsExactlyTransformVelocitySpriteColliderRigi
     static_assert(std::is_same_v<std::tuple_element_t<21, SerializableComponents>, UIProgressBar>);
     static_assert(std::is_same_v<std::tuple_element_t<22, SerializableComponents>, Animator>);
     static_assert(std::is_same_v<std::tuple_element_t<23, SerializableComponents>, asge::game::components::UIStateAppearance>);
+    static_assert(std::is_same_v<std::tuple_element_t<24, SerializableComponents>, NavArea>);
     SUCCEED();
 }
 
@@ -136,6 +137,30 @@ TEST(TransformSerializerTest, Locked_RoundTripsAndDefaultsToUnlocked)
     TOMLBuilder oldFile; // a scene written before the field existed
     oldFile.Table("Transform");
     EXPECT_FALSE(Serializer<Transform>::FromToml( oldFile, asge::game::scene::LoadContext{} ).m_Locked);
+}
+
+// ─── NavArea ──────────────────────────────────────────────────────────────
+
+TEST(NavAreaSerializerTest, RoundTripsEveryFieldButTheGrid)
+{
+    NavArea original;
+    original.m_Origin       = { -16.0f, 8.0f };
+    original.m_Shape        = { 40u, 30u };
+    original.m_Resolution   = 16.0f;
+    original.m_Connectivity = asge::spatial::navgrid::GridDirectionType::Way4;
+    original.m_LayerCount   = 3u;
+
+    TOMLBuilder builder;
+    Serializer<NavArea>::ToToml(original, builder, asge::game::scene::SaveContext{});
+    NavArea const restored = Serializer<NavArea>::FromToml(builder, asge::game::scene::LoadContext{});
+
+    EXPECT_EQ(Serializer<NavArea>::kTableName, "NavArea");
+    EXPECT_EQ(restored.m_Origin, original.m_Origin);
+    EXPECT_EQ(restored.m_Shape, original.m_Shape);
+    EXPECT_EQ(restored.m_Resolution, original.m_Resolution);
+    EXPECT_EQ(restored.m_Connectivity, original.m_Connectivity);
+    EXPECT_EQ(restored.m_LayerCount, original.m_LayerCount);
+    EXPECT_EQ(restored.m_Grid, nullptr);
 }
 
 // ─── Velocity ─────────────────────────────────────────────────────────────

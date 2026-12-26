@@ -110,6 +110,7 @@ add_library(ASGE STATIC
     Game/Systems/TransformPropagationSystem.cpp
     Game/Systems/UISystem.cpp
     Game/Systems/AnimatorSystem.cpp
+    Game/Systems/NavigationSystem.cpp
 
     # Quests
     Game/Design/Quests/QuestData.cpp

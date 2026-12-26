@@ -1,8 +1,7 @@
 #pragma once
 
-#include <ASGE/Core/Strings.hpp>
 #include <ASGE/Core/Math/LinearAlgebra/Vector2.hpp>
-#include <ASGE/Game/Scene/Serialize.hpp>
+#include <ASGE/Game/Scene/ReflectSerializer.hpp>
 
 namespace asge::game::components
 {

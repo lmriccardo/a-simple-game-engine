@@ -34,7 +34,7 @@ void asge::spatial::navgrid::BakeAll(
 }
 
 void asge::spatial::navgrid::Rebake(
-    NavGrid &ioGrid, CellRect inDirty, Obstacles inObstacles)
+    NavGrid &ioGrid, CellRect inDirty, Obstacles inObstacles, bool inRebuild)
 {
     Int642 const first = Clamp( Int642{ inDirty.x0, inDirty.y0 }, 0, ioGrid.Shape() );
     Int642 const end = Clamp( Int642{ inDirty.x1, inDirty.y1 }, 0, ioGrid.Shape() );
@@ -45,10 +45,21 @@ void asge::spatial::navgrid::Rebake(
     for ( auto const& r : inObstacles )
     {
         RectRegion const cells = ToCells( ioGrid, r.m_Rect );
+
+        // Check if the obstacle overlap with the dirty region
+        if ( !RegionOverlap( cells, inDirty ) ) continue;
+
         Int642 const min = Max( Int642{ cells.x0, cells.y0 }, first );
         Int642 const max = Min( Int642{ cells.x1, cells.y1 }, end );
         ioGrid.FillBlocked( { min.x(), min.y(), max.x(), max.y() }, r.m_Layer );
     }
 
-    ioGrid.RebuildIndex();
+    if ( inRebuild ) ioGrid.RebuildIndex();
+}
+
+void asge::spatial::navgrid::Rebake(
+    NavGrid &ioGrid, math::Rect inDirty, Obstacles inObstacles, bool inRebuild)
+{
+    auto const region = ToCells( ioGrid, inDirty );
+    Rebake( ioGrid, region, inObstacles, inRebuild );
 }

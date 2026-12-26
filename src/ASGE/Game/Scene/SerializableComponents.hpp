@@ -17,6 +17,7 @@
 #include <ASGE/Game/Components/PathFollow.hpp>
 #include <ASGE/Game/Components/Hierarchy.hpp>
 #include <ASGE/Game/Components/Name.hpp>
+#include <ASGE/Game/Components/NavArea.hpp>
 #include <ASGE/Game/Components/RenderInfo.hpp>
 #include <ASGE/Game/Components/UI/Common.hpp>
 #include <ASGE/Game/Components/UI/UIButton.hpp>
@@ -47,7 +48,7 @@ using SerializableComponents = std::tuple<
     AudioSource, Camera, Path, PathFollow, Name, ecs::components::Hierarchy,
     ecs::markers::Disable, UIButton, RenderInfo, UIRect, Interactable,
     UILabel, UICheckbox, UISlider, UIPanel, UILayoutItem, UIProgressBar,
-    Animator, UIStateAppearance
+    Animator, UIStateAppearance, NavArea
 >;
 
 /**

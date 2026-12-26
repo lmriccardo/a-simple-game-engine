@@ -19,6 +19,17 @@ struct Rect
     float m_Y;      // the y coordinate position
     float m_Width;  // the width of the rectangle
     float m_Height; // the height of the rectangle
+
+    bool operator==( Rect const& o ) const noexcept
+    {
+        return m_X     == o.m_X     && m_Y      == o.m_Y
+            && m_Width == o.m_Width && m_Height == o.m_Height;
+    }
+
+    bool operator!=( Rect const& o ) const noexcept
+    {
+        return !operator==( o );
+    }
 };
 
 /**
