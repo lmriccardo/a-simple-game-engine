@@ -14,6 +14,7 @@
 #include <ASGE/Game/Components/Sprite.hpp>
 #include <ASGE/Game/Components/Transform.hpp>
 #include <ASGE/Game/Scene/SceneId.hpp>
+#include <ASGE/Game/Utils/SpriteGeometry.hpp>
 
 #include "Cpp/CppBuild.hpp"
 #include "Designers/AnimGraph/AnimGraphPanel.hpp"
@@ -178,16 +179,82 @@ void ApplyHierarchyAction( EditorState& s, EntityListResult const& entityListRes
     }
 }
 
+namespace
+{
+
+// Applies a NavArea "Fit to ..." click, a fresh NavArea or a cell size change
+void UpdateNavAreaSize(
+    EditorState& s, std::optional<asge::game::components::NavArea> const& inBefore,
+    InspectorResult const& inResult ) noexcept
+{
+    using asge::game::components::NavArea;
+    using NavFit = InspectorResult::NavFit;
+
+    auto& registry = s.m_SceneManager.GetRegistry();
+    auto const entity = s.m_SelectedEntity;
+    auto area = registry.GetComponent<NavArea>(entity);
+    if (!area) return;
+
+    // World size last fitted: cells round up, so recomputing from them alone would grow the area
+    static std::pair<asge::ecs::Entity, asge::math::Float2> s_Fitted{ asge::ecs::Entity::Null(), { 0.0f, 0.0f } };
+
+    float cell = area.Value().get().m_Resolution;
+    asge::math::Float2 const window{ static_cast<float>(s.m_TargetGameWidth), static_cast<float>(s.m_TargetGameHeight) };
+    std::optional<asge::math::Float2> size;
+
+    if (!inBefore)
+    {
+        cell = s.m_GridSpacing;
+        size = window;
+    }
+    else if (inResult.m_NavFit == NavFit::Window) size = window;
+    else if (inResult.m_NavFit == NavFit::Sprite)
+    {
+        auto const sprite = registry.GetComponent<asge::game::components::Sprite>(entity);
+        auto const transform = registry.GetComponent<Transform>(entity);
+        std::optional<asge::math::Rect> drawn;
+        if (sprite && transform) drawn = asge::game::utils::SpriteGetDstRect(sprite.Value().get(), transform.Value().get());
+        if (!drawn)
+        {
+            LOG_WARNING("Fit to Sprite needs a Transform and a loaded Sprite texture");
+            return;
+        }
+        area.Value().get().m_Origin = { drawn->m_X, drawn->m_Y };
+        size = asge::math::Float2{ drawn->m_Width, drawn->m_Height };
+    }
+    else if (inResult.m_NavFit == NavFit::Image)
+    {
+        auto const texture = s.m_Assets.GetTexture(inResult.m_NavFitImage, s.m_VideoSys.GetRenderer());
+        if (!texture)
+        {
+            texture.LogError();
+            return;
+        }
+        auto const pixels = texture.Value()->Size();
+        size = asge::math::Float2{ static_cast<float>(pixels.x()), static_cast<float>(pixels.y()) };
+    }
+    else if (cell != inBefore->m_Resolution) // same area, new cell size
+    {
+        float const old = inBefore->m_Resolution;
+        auto const& shape = inBefore->m_Shape;
+        bool const known = s_Fitted.first == entity
+            && NavCells(s_Fitted.second.x(), old) == shape.x() && NavCells(s_Fitted.second.y(), old) == shape.y();
+        size = known ? s_Fitted.second : asge::math::Float2{ shape.x() * old, shape.y() * old };
+    }
+
+    if (!size) return;
+    FitNavArea(registry, entity, *size, cell);
+    s_Fitted = { entity, *size };
+}
+
+}
+
 void DrawInspectorSection( EditorState& s )
 {
     using asge::game::components::NavArea;
-    auto const cellSize = [&]() -> std::optional<float>
-    {
-        auto const area = s.m_SceneManager.GetRegistry().GetComponent<NavArea>(s.m_SelectedEntity);
-        if (!area) return std::nullopt;
-        return area.Value().get().m_Resolution;
-    };
-    auto const cellSizeBefore = cellSize();
+    std::optional<NavArea> navBefore;
+    if (auto const area = s.m_SceneManager.GetRegistry().GetComponent<NavArea>(s.m_SelectedEntity))
+        navBefore = area.Value().get();
     auto const selectedBefore = s.m_SelectedEntity;
 
     auto inspectorResult = DrawInspectorPanel(
@@ -199,11 +266,7 @@ void DrawInspectorSection( EditorState& s )
         s.m_CurrentProject ? &s.m_CurrentProject->m_CollisionLayers : nullptr, &s.m_Prefs.m_Dock);
 
     if (inspectorResult.m_FieldChanged) MarkActiveSceneDirty(s.m_CurrentProject);
-    // A NavArea covers the game window when added (with grid-spacing cells), after a cell size change and on request
-    if (auto const after = cellSize();
-        after && (after != cellSizeBefore || inspectorResult.m_FitNavArea) && s.m_SelectedEntity == selectedBefore)
-        FitNavArea(s.m_SceneManager.GetRegistry(), s.m_SelectedEntity, cellSizeBefore ? *after : s.m_GridSpacing,
-            s.m_TargetGameWidth, s.m_TargetGameHeight);
+    if (s.m_SelectedEntity == selectedBefore) UpdateNavAreaSize(s, navBefore, inspectorResult);
     if (inspectorResult.m_LayersChanged)
     {
         SaveProjectNow(s);

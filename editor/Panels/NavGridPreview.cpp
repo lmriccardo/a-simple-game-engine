@@ -29,19 +29,21 @@ bool SyncNavLayerCount( asge::ecs::Registry& ioRegistry, CollisionLayerNames con
     return changed;
 }
 
+unsigned NavCells( float inLength, float inCellSize ) noexcept
+{
+    return static_cast<unsigned>( std::clamp( std::ceil( inLength / std::max( inCellSize, 1.0f ) ), 1.0f, 512.0f ) );
+}
+
 void FitNavArea(
-    asge::ecs::Registry& ioRegistry, asge::ecs::Entity inEntity, float inCellSize,
-    int inWidth, int inHeight ) noexcept
+    asge::ecs::Registry& ioRegistry, asge::ecs::Entity inEntity, asge::math::Float2 inSize,
+    float inCellSize ) noexcept
 {
     auto area = ioRegistry.GetComponent<NavArea>( inEntity );
     if ( !area ) return;
 
     float const cell = std::max( inCellSize, 1.0f );
-    auto const cells = [cell]( int inLength )
-    { return static_cast<unsigned>( std::clamp( std::ceil( inLength / cell ), 1.0f, 512.0f ) ); };
-
     area.Value().get().m_Resolution = cell;
-    area.Value().get().m_Shape = { cells( inWidth ), cells( inHeight ) };
+    area.Value().get().m_Shape = { NavCells( inSize.x(), cell ), NavCells( inSize.y(), cell ) };
 }
 
 void DrawNavGridPreview(

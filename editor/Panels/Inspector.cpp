@@ -552,7 +552,9 @@ bool DrawInspector( Camera& inCamera ) noexcept
 }
 
 // The layer count is not edited here: it follows the project's named layers (see SyncNavLayerCount).
-bool DrawInspector( NavArea& inArea, bool* outFit ) noexcept
+bool DrawInspector(
+    NavArea& inArea, InspectorResult* outFit, bool inHasSprite,
+    std::vector<std::string> const& inKnownTextures ) noexcept
 {
     namespace nav = asge::spatial::navgrid;
 
@@ -582,7 +584,23 @@ bool DrawInspector( NavArea& inArea, bool* outFit ) noexcept
     }
 
     ImGui::TextDisabled( "Layers: %zu (from the named layers)", inArea.m_LayerCount );
-    if ( outFit && ImGui::Button( "Fit to Game Window" ) ) *outFit = true;
+    if ( !outFit ) return changed;
+
+    using NavFit = InspectorResult::NavFit;
+    if ( inHasSprite && ImGui::Button( "Fit to Sprite" ) ) outFit->m_NavFit = NavFit::Sprite;
+    if ( ImGui::Button( "Fit to Image..." ) ) ImGui::OpenPopup( "NavFitImage" );
+    if ( ImGui::BeginPopup( "NavFitImage" ) )
+    {
+        if ( inKnownTextures.empty() ) ImGui::TextDisabled( "No textures loaded" );
+        for ( auto const& path : inKnownTextures )
+        {
+            if ( !ImGui::Selectable( path.c_str() ) ) continue;
+            outFit->m_NavFit = NavFit::Image;
+            outFit->m_NavFitImage = path;
+        }
+        ImGui::EndPopup();
+    }
+    if ( ImGui::Button( "Fit to Game Window" ) ) outFit->m_NavFit = NavFit::Window;
     return changed;
 }
 
@@ -2168,10 +2186,11 @@ InspectorResult DrawInspectorPanel(
     bool const uiLayoutItemChanged = DrawSection<UILayoutItem>( inRegistry, inSelected, "UILayoutItem" );
     fieldChanged |= uiLayoutItemChanged;
 
-    bool fitNavArea = false; // the prefab editor has no game window to fit to
+    InspectorResult fit; // the prefab editor offers no fitting
     bool const navAreaChanged = DrawSection<NavArea>(
-        inRegistry, inSelected, "NavArea", inEmbedded ? nullptr : &fitNavArea );
-    fieldChanged |= navAreaChanged || fitNavArea;
+        inRegistry, inSelected, "NavArea", inEmbedded ? nullptr : &fit,
+        inRegistry.HasComponent<Sprite>( inSelected ), inKnownTextures );
+    fieldChanged |= navAreaChanged || fit.m_NavFit != InspectorResult::NavFit::None;
     bool const navObstacleChanged = DrawSection<NavObstacle>( inRegistry, inSelected, "NavObstacle" );
     fieldChanged |= navObstacleChanged;
 
@@ -2185,5 +2204,5 @@ InspectorResult DrawInspectorPanel(
     }
 
     if ( action == EntityAction::None && componentsChanged ) action = EntityAction::ComponentsChanged;
-    return { action, fieldChanged || action != EntityAction::None, layersChanged, fitNavArea };
+    return { action, fieldChanged || action != EntityAction::None, layersChanged, fit.m_NavFit, fit.m_NavFitImage };
 }

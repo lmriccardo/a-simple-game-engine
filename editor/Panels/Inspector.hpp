@@ -136,10 +136,12 @@ enum class EntityAction { None, Delete, Duplicate, SaveAsPrefab, ComponentsChang
  */
 struct InspectorResult
 {
+    enum class NavFit { None, Window, Sprite, Image };
     EntityAction m_Action = EntityAction::None;
     bool         m_FieldChanged = false;
     bool         m_LayersChanged = false; // collision layer names edited; save the project
-    bool         m_FitNavArea = false;    // "Fit to Game Window" was clicked
+    NavFit       m_NavFit = NavFit::None; // NavArea "Fit to ..." button clicked
+    std::string  m_NavFitImage{};         // picked texture, for NavFit::Image
 };
 
 /**
