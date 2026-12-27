@@ -64,10 +64,12 @@ constexpr Offset k_Offsets[] = {
     { 1, 1, k_Sqrt2}, {1, -1, k_Sqrt2}, {-1, 1, k_Sqrt2}, {-1, -1, k_Sqrt2}
 };
 
-void UpdateBuffer( nav::SearchWorkspace& inWorkspace, nav::NodeId inNodeId, float inCost )
+void UpdateBuffer( 
+    nav::SearchWorkspace& inWorkspace, nav::NodeId inNodeId, 
+    nav::NodeId inParentId, float inCost )
 {
     inWorkspace.m_G[inNodeId] = inCost;
-    inWorkspace.m_Parent[inNodeId] = inNodeId;
+    inWorkspace.m_Parent[inNodeId] = inParentId;
     inWorkspace.m_Stamp[inNodeId] = inWorkspace.m_Generation;
 }
 
@@ -109,7 +111,7 @@ asge::spatial::navgrid::EAStarSearchResult asge::spatial::navgrid::FindPath(
     auto nodeId = inGrid.NodeIdOf( currNode );
     auto goalId = inGrid.NodeIdOf( inQuery.m_Goal );
 
-    UpdateBuffer( inWorkspace, nodeId, .0f );
+    UpdateBuffer( inWorkspace, nodeId, nodeId, .0f );
 
     Octile<Cell::value_type> h{};
     float const f0 = Priority( h, currNode, inQuery.m_Goal, 0.0f, inGrid.MinCost() );
@@ -159,7 +161,7 @@ asge::spatial::navgrid::EAStarSearchResult asge::spatial::navgrid::FindPath(
             if ( inWorkspace.m_Stamp[nodeId] == inWorkspace.m_Generation 
                 && g >= inWorkspace.m_G[nodeId] ) continue;
 
-            UpdateBuffer( inWorkspace, nodeId, g );
+            UpdateBuffer( inWorkspace, nodeId, e.m_Node, g );
 
             float const f = Priority( h, next, inQuery.m_Goal, g, inGrid.MinCost() );
             PushHeap( inWorkspace.m_Open, HeapEntry{ f, g, nodeId } );
