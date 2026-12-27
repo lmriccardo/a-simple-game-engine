@@ -7,7 +7,13 @@
 namespace asge::spatial::navgrid
 {
 
-enum class GridDirectionType { Way4, Way8 };
+enum class GridDirectionType : std::uint8_t { Way4 = 1, Way8 };
+
+/** @brief Returns the maximum number of directions given the type */
+inline std::size_t DirectionCount( GridDirectionType inDirection ) noexcept
+{
+    return 2 << ( static_cast<std::uint8_t>( inDirection ) );
+}
 
 /** @brief Specs for a navgrid */
 struct NavGridSpec
