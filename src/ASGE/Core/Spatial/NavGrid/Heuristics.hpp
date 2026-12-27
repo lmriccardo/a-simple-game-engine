@@ -11,12 +11,14 @@ namespace asge::spatial::navgrid
 
 template<traits::Numeric T> using Point = math::Vec2<T>;
 
+/** @brief A callable estimating the cost between two points */
 template<typename H, typename T>
 concept Heuristic = requires( H const& h, Point<T> const& a, Point<T> const& b )
 {
     { h( a, b ) } noexcept -> std::convertible_to<float>;
 };
 
+/** @brief Distance moving in four directions */
 template<traits::Numeric T>
 struct Manhattan
 {
@@ -27,6 +29,7 @@ struct Manhattan
     }
 };
 
+/** @brief Distance when a diagonal step costs one */
 template<traits::Numeric T>
 struct Chebyshev
 {
@@ -37,6 +40,7 @@ struct Chebyshev
     }
 };
 
+/** @brief Straight-line distance */
 template<traits::Numeric T>
 struct Euclidean
 {
@@ -46,6 +50,7 @@ struct Euclidean
     }
 };
 
+/** @brief Distance moving in eight directions */
 template<traits::Numeric T>
 struct Octile
 {

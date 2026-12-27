@@ -12,14 +12,16 @@ around obstacles, then walk it. A route search produces a `Path`, so the existin
 follower does the walking.
 
 ## Current state
-**Navigation data exists, route finding does not.** A scene with a `NavArea` gets a
+**A route can be searched, but no entity asks for one yet.** A scene with a `NavArea` gets a
 `NavGrid` (traversal cost per cell, obstacle layers, a blocked-cell index), baked
 from every entity carrying `NavObstacle`, a `Collider` and a `Transform`.
 `NavBakeSystem` keeps it in step as obstacles are added, moved or removed, and the
-editor previews it live. Following exists too: `Path`, `PathFollow` and
+editor previews it live. `FindPath` runs A\* over the grid for an agent with a
+layer mask and a rectangular footprint, and the preview simulates it between two
+clicked cells. Following exists too: `Path`, `PathFollow` and
 `PathFollowingSystem` move an entity along an authored route.
 
-There is no graph search, path request, steering or avoidance yet. There is also no
+There is no path request, steering or avoidance yet. There is also no
 tilemap component, so a grid cannot be read from tiles.
 
 ## Design notes
@@ -37,8 +39,10 @@ tilemap component, so a grid cannot be read from tiles.
   (painted in the editor), `Collider`s on entities marked `NavObstacle`, and runtime
   blockers. Terrain cost and obstacle layers are stored apart, so removing an
   obstacle leaves the cell's cost as it was. A search picks the layers that block it.
-- **Agent radius is still open.** Cell size and radius decide whether a gap is
-  passable; inflate obstacles by the radius rather than testing a circle per node.
+- **Agent size is checked by the search, not baked in.** An agent is a rectangle
+  of cells around its centre, tested against the blocked-cell index at each node,
+  so one grid serves every size. Blocked terrain stops every agent; obstacles stop
+  only the layers in its mask. The index must be rebuilt before a search.
 - **A\* over the grid** with a binary-heap open set and a generation-stamped closed
   set, so a search never clears or reallocates the whole map. 4-way and 8-way
   movement, with corner cutting forbidden. Octile heuristic for 8-way, Manhattan
@@ -63,17 +67,16 @@ tilemap component, so a grid cannot be read from tiles.
 
 ## Tasks
 Each step ends in something testable; steps 0 to 4 are the usable minimum.
-- [ ] 0. Settle the remaining decisions (the `NavData` seam, the request model) and
-      write down the agent-radius rule; grid over mesh and `NavObstacle` marking are
-      settled
+- [ ] 0. Settle the remaining decisions (the `NavData` seam, the request model);
+      grid over mesh, `NavObstacle` marking and the agent-size rule are settled
 - [x] 1. `NavGrid`: cells, walkability and cost, obstacle layers, world/cell
       conversion, unit tests from ASCII maps, no ECS
-- [ ] 2. A\* on a `NavGrid`: heap open set, generation-stamped closed set, 4/8-way,
+- [x] 2. A\* on a `NavGrid`: heap open set, generation-stamped closed set, 4/8-way,
       no corner cutting; tested on solvable, blocked and weighted maps
 - [ ] 3. Build the grid from the scene
   - [x] `NavArea` component and obstacle `Collider`s, on their collision layers
   - [ ] Authored terrain layer
-  - [ ] Obstacles inflated by the agent radius
+  - [x] Agent footprint checked during the search
 - [ ] 4. `PathRequest` component and `PathfindingSystem`: a per-frame time budget,
       `Found` fills a `Path` that `PathFollow` walks, `Failed` is observable
 - [ ] 5. Smoothing: line-of-sight string pulling over the grid, then optional
@@ -86,6 +89,7 @@ Each step ends in something testable; steps 0 to 4 are the usable minimum.
   - [x] Edit `NavArea` and `NavObstacle`; size the area from the game window, a
         sprite or an image
   - [x] Live grid preview with a filter per layer
+  - [x] Path simulation in the preview: start, goal, mask and agent radius
   - [ ] Paint the nav layer; show a selected agent's route
 - [ ] 9. Debug and profiling: query counts and time per frame, nodes expanded,
       an on-screen route trace
