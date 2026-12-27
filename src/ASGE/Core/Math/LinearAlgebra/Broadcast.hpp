@@ -177,4 +177,13 @@ auto Ceil( VecN<N, T, Derived> const& inVec ) noexcept
     return Broadcast( []( T a ) { return std::ceil( a ); }, inVec );
 }
 
+/**
+ * @brief Absolute value of each component.
+ */
+template<std::size_t N, traits::Numeric T, typename Derived>
+auto Abs( VecN<N, T, Derived> const& inVec ) noexcept
+{
+    return Broadcast( []( T a ) { return std::abs( a ); }, inVec );
+}
+
 }

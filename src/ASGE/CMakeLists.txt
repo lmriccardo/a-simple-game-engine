@@ -86,6 +86,7 @@ add_library(ASGE STATIC
     Core/Spatial/QuadTree.cpp
     Core/Spatial/NavGrid/NavGrid.cpp
     Core/Spatial/NavGrid/NavBake.cpp
+    Core/Spatial/NavGrid/AStarSearch.cpp
 
     # ECS components
     Game/Components/Hierarchy.cpp

@@ -13,9 +13,11 @@
 namespace asge::spatial::navgrid
 {
 
+using AxisType  = std::int64_t;
 using Cell      = math::Int642;
 using Cost      = float;
 using LayerMask = std::uint32_t;
+using NodeId    = std::size_t;
 
 static constexpr LayerMask k_AllLayers = ~LayerMask{0};
 
@@ -94,6 +96,12 @@ public:
 
     /** @brief The traversal cost of inCell, which must be in bounds */
     inline Cost CostAt( Cell inCell ) const noexcept { return m_Cells.At( inCell ); }
+
+    /** @brief Returns the node id of the input cell as the flat index in the grid. */
+    inline NodeId NodeIdOf( Cell inCell ) const noexcept { return m_Cells.Index( inCell ); }
+
+    /** @brief Converts a node Id back to grid coordinate */
+    inline Cell CellOf( NodeId inNodeId ) const noexcept { return m_Cells.ToCell( inNodeId ); }
 
     /** @brief Sets every cell to inValue and removes all obstacles */
     void Reset( Cost inValue ) noexcept;
