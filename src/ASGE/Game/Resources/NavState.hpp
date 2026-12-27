@@ -3,7 +3,7 @@
 #include <memory>
 
 #include <ASGE/Core/Spatial/NavGrid/NavGrid.hpp>
-#include <ASGE/Core/IndexedMap.hpp>
+#include <ASGE/Core/Containers/IndexedMap.hpp>
 
 namespace asge::game::resources
 {
@@ -12,7 +12,7 @@ namespace nav = spatial::navgrid;
 
 struct NavigationState
 {
-    using ObstacleMap = IndexedMap<ecs::Entity, nav::Obstacle>;
+    using ObstacleMap = containers::IndexedMap<ecs::Entity, nav::Obstacle>;
 
     std::unique_ptr<nav::NavGrid>   m_Grid          { nullptr };  // The actual grid
     ObstacleMap                     m_Obstacles     {};           // The obstacles memory for rebaking

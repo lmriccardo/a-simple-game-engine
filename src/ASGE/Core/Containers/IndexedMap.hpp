@@ -7,7 +7,7 @@
 #include <ranges>
 #include <utility>
 
-namespace asge
+namespace asge::containers
 {
 
 template<typename Key, typename Value>
