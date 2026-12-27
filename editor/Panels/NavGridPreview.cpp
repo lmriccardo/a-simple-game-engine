@@ -1,5 +1,6 @@
 #include "Panels/NavGridPreview.hpp"
 
+#include <ASGE/Core/Spatial/NavGrid/AStarSearch.hpp>
 #include <ASGE/Game/Components/NavArea.hpp>
 #include <ASGE/Game/Resources/NavState.hpp>
 #include <ASGE/Game/Systems/NavigationSystem.hpp>
@@ -9,8 +10,41 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <optional>
+#include <vector>
 
 using asge::game::components::NavArea;
+namespace nav = asge::spatial::navgrid;
+
+namespace
+{
+
+// The points and agent of the path simulation
+struct Simulation
+{
+    std::optional<nav::Cell> m_Start;           // First click
+    std::optional<nav::Cell> m_Goal;            // Second click
+    int                      m_Radius[2]{};     // Agent footprint, cells per side of the centre
+    bool                     m_Active{ false }; // Simulation mode is on
+    nav::SearchWorkspace     m_Workspace;       // Search buffers
+    std::vector<nav::Cell>   m_Path;            // Last path found
+};
+
+char const* ResultText( nav::EAStarSearchResult inResult ) noexcept
+{
+    switch ( inResult )
+    {
+        case nav::EAStarSearchResult::Found:        return "Path found";
+        case nav::EAStarSearchResult::NotFound:     return "No path";
+        case nav::EAStarSearchResult::StartBlocked: return "Start is blocked for this agent";
+        case nav::EAStarSearchResult::GoalBlocked:  return "Goal is blocked for this agent";
+        case nav::EAStarSearchResult::OverBudget:   return "Over budget";
+        case nav::EAStarSearchResult::Cancelled:    return "Cancelled";
+    }
+    return "";
+}
+
+}
 
 bool SyncNavLayerCount( asge::ecs::Registry& ioRegistry, CollisionLayerNames const& inNames ) noexcept
 {
@@ -80,6 +114,32 @@ void DrawNavGridPreview(
         ImGui::PopID();
     }
 
+    static Simulation s_Sim;
+    ImGui::Checkbox( "Simulate path", &s_Sim.m_Active );
+    if ( s_Sim.m_Active )
+    {
+        ImGui::SameLine();
+        ImGui::SetNextItemWidth( 120.0f );
+        ImGui::SliderInt2( "Agent radius (cells)", s_Sim.m_Radius, 0, 8, "%d", ImGuiSliderFlags_AlwaysClamp );
+        ImGui::SameLine();
+        if ( ImGui::Button( "Clear" ) ) { s_Sim.m_Start.reset(); s_Sim.m_Goal.reset(); }
+    }
+
+    // ponytail: searches every frame; cache on grid version and inputs if large grids lag
+    std::optional<nav::EAStarSearchResult> result;
+    if ( s_Sim.m_Active && s_Sim.m_Start && s_Sim.m_Goal )
+    {
+        nav::Footprint const agent{ s_Sim.m_Radius[0], s_Sim.m_Radius[1], s_Mask };
+        result = nav::FindPath( grid, { *s_Sim.m_Start, *s_Sim.m_Goal, agent, 0 },
+            s_Sim.m_Workspace, s_Sim.m_Path );
+    }
+
+    if ( s_Sim.m_Active )
+    {
+        ImGui::TextUnformatted( result ? ResultText( *result )
+            : s_Sim.m_Start ? "Click the goal" : "Click the start" );
+    }
+
     auto const shape = grid.Shape();
     int const width = static_cast<int>( shape.x() );
     int const height = static_cast<int>( shape.y() );
@@ -88,6 +148,19 @@ void DrawNavGridPreview(
     float const size = std::max( std::min( avail.x / width, avail.y / height ), 1.0f );
     ImVec2 const origin = ImGui::GetCursorScreenPos();
     auto const corner = [&]( int x, int y ) { return ImVec2{ origin.x + x * size, origin.y + y * size }; };
+
+    // A button, not a dummy, so clicking the grid does not drag the window
+    if ( ImGui::InvisibleButton( "##grid", { width * size, height * size } ) && s_Sim.m_Active )
+    {
+        ImVec2 const mouse = ImGui::GetIO().MousePos;
+        nav::Cell const cell{ static_cast<int>( ( mouse.x - origin.x ) / size ),
+                              static_cast<int>( ( mouse.y - origin.y ) / size ) };
+        if ( grid.InBounds( cell ) )
+        {
+            if ( !s_Sim.m_Start || s_Sim.m_Goal ) { s_Sim.m_Start = cell; s_Sim.m_Goal.reset(); }
+            else s_Sim.m_Goal = cell;
+        }
+    }
 
     ImDrawList* const draw = ImGui::GetWindowDrawList();
     draw->AddRectFilled( origin, corner( width, height ), IM_COL32_WHITE );
@@ -105,6 +178,30 @@ void DrawNavGridPreview(
                 draw->AddRectFilled( corner( start, y ), corner( x, y + 1 ), IM_COL32_BLACK );
                 start = -1;
             }
+        }
+    }
+
+    if ( s_Sim.m_Active )
+    {
+        auto const fill = [&]( nav::Cell const& c, ImU32 inColor )
+        {
+            int const x = static_cast<int>( c.x() ), y = static_cast<int>( c.y() );
+            draw->AddRectFilled( corner( x, y ), corner( x + 1, y + 1 ), inColor );
+        };
+
+        if ( result == nav::EAStarSearchResult::Found )
+            for ( auto const& c : s_Sim.m_Path ) fill( c, IM_COL32( 70, 190, 90, 255 ) );
+
+        // Start and goal in yellow, outlined with the agent's footprint
+        for ( auto const& point : { s_Sim.m_Start, s_Sim.m_Goal } )
+        {
+            if ( !point || !grid.InBounds( *point ) ) continue;
+            fill( *point, IM_COL32( 240, 200, 40, 255 ) );
+            int const x = static_cast<int>( point->x() ), y = static_cast<int>( point->y() );
+            draw->AddRect(
+                corner( x - s_Sim.m_Radius[0], y - s_Sim.m_Radius[1] ),
+                corner( x + s_Sim.m_Radius[0] + 1, y + s_Sim.m_Radius[1] + 1 ),
+                IM_COL32( 240, 200, 40, 255 ), 0.0f, 0, 2.0f );
         }
     }
 
@@ -133,6 +230,5 @@ void DrawNavGridPreview(
         }
     }
 
-    ImGui::Dummy( { width * size, height * size } );
     ImGui::End();
 }
