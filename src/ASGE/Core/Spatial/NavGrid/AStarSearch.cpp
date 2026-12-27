@@ -14,10 +14,9 @@ bool Walkable( nav::Footprint const& inAgent, nav::NavGrid const& inGrid, nav::C
     if ( !inGrid.Walkable( inCell, inAgent.m_Mask ) ) return false;
 
     const nav::Cell lo = inCell - nav::Cell{ inAgent.m_Rx, inAgent.m_Ry };
-    const nav::Cell hi = inCell + nav::Cell{ inAgent.m_Rx, inAgent.m_Ry };
+    const nav::Cell end = inCell + nav::Cell{ inAgent.m_Rx + 1, inAgent.m_Ry + 1 };  // one past
 
-    if ( !inGrid.InBounds( lo ) || !inGrid.InBounds( hi ) ) return false;
-    return !inGrid.AnyBlocked( { lo.x(), lo.y(), hi.x(), hi.y() }, inAgent.m_Mask );
+    return !inGrid.AnyBlocked( { lo.x(), lo.y(), end.x(), end.y() }, inAgent.m_Mask );
 }
 
 void PushHeap( std::vector<nav::HeapEntry>& inHeap, nav::HeapEntry inEntry )

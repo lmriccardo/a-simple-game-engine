@@ -25,9 +25,10 @@ asge::spatial::navgrid::NavGrid::NavGrid(NavGridSpec inSpec, Cost const inDefaul
 
     m_Spec.m_LayerCount = std::clamp<std::size_t>( m_Spec.m_LayerCount, 1u, 32u );
 
-    m_Blocked.reserve( m_Spec.m_LayerCount );
+    m_Blocked.reserve( m_Spec.m_LayerCount + 1 );
     for ( std::size_t ii = 0; ii < m_Spec.m_LayerCount; ++ii )
         m_Blocked.emplace_back( GridSatSource{ this, static_cast<int>(ii) } );
+    m_Blocked.emplace_back( GridSatSource{ this, -1 } );
 }
 
 bool asge::spatial::navgrid::NavGrid::Contains(RectRegion inRegion) const noexcept
@@ -53,7 +54,8 @@ asge::spatial::navgrid::NavGrid::Occupancy(Cell inValue) const noexcept
 
 bool asge::spatial::navgrid::NavGrid::Walkable(Cell inCell, LayerMask inMask) const noexcept
 {
-    return InBounds( inCell ) && CostAt( inCell ) > k_Blocked && ( Occupancy(inCell) & inMask ) == 0;
+    const LayerMask mask = inMask & ValidMask( m_Spec.m_LayerCount );
+    return InBounds( inCell ) && CostAt( inCell ) > k_Blocked && ( Occupancy(inCell) & mask ) == 0;
 }
 
 void asge::spatial::navgrid::NavGrid::FillBlocked(RectRegion inRegion, LayerMask inLayers) noexcept
@@ -113,6 +115,8 @@ bool asge::spatial::navgrid::NavGrid::AnyBlocked(RectRegion inRegion, LayerMask 
     if ( !Contains( inRegion ) ) return true;
     if ( inRegion.x0 >= inRegion.x1 || inRegion.y0 >= inRegion.y1 ) return false;
 
+    if ( m_Blocked.back().Sum( inRegion ) > 0 ) return true;    // Terrain blocks everyone
+
     for ( LayerMask m = inMask & ValidMask( m_Spec.m_LayerCount ); m; m &= m - 1 )
     {
         const int l = std::countr_zero( m );
@@ -126,11 +130,7 @@ void asge::spatial::navgrid::NavGrid::RebuildIndex()
 {
     if ( !IsDirty() ) return;
 
-    for ( LayerMask m = ValidMask( m_Spec.m_LayerCount ); m; m &= m - 1 )
-    {
-        const int l = std::countr_zero( m );
-        m_Blocked[l].Rebuild( m_DirtyFrom );
-    }
+    for ( BlockedSum& sum : m_Blocked ) sum.Rebuild( m_DirtyFrom );
 
     m_DirtyFrom = Shape();
 }

@@ -46,7 +46,8 @@ class NavGrid
      * @brief Source container for the Prefix Sum 2D Grid
      * 
      * It holds a const pointer to the NavGrid and provides data
-     * as 1/0 depending if (x,y) is blocked for the source's layer.
+     * as 1/0 depending if (x,y) has an obstacle on the source's layer, or,
+     * for a negative layer, is blocked terrain.
      */
     struct GridSatSource
     {
@@ -57,9 +58,8 @@ class NavGrid
         int operator()( std::int64_t x, std::int64_t y ) const
         {
             const Cell c{ x, y };
-            const bool terrainBlocked = m_Grid->CostAt( c ) <= NavGrid::k_Blocked;
-            const bool onLayer = ( ( m_Grid->Occupancy(c) >> m_Layer ) & 1u ) != 0;
-            return ( terrainBlocked || onLayer ) ? 1 : 0;
+            if ( m_Layer < 0 ) return m_Grid->CostAt( c ) <= NavGrid::k_Blocked ? 1 : 0;
+            return static_cast<int>( ( m_Grid->Occupancy(c) >> m_Layer ) & 1u );
         }
     };
 
@@ -69,7 +69,7 @@ class NavGrid
     Grid2D<Cost>        m_Cells;             // Traversal cost of each cell
     Grid2D<LayerMask>   m_Occupancy;         // Obstacle layers on each cell
     NavGridSpec         m_Spec;              // The spec this grid is constructed on
-    LayerBlockSums      m_Blocked;           // Blocked-cell sums, one table per layer
+    LayerBlockSums      m_Blocked;           // One table per layer, then the terrain's
     Cell                m_DirtyFrom{ 0, 0 }; // First cell the index is stale from
 
     Cost m_MinCost{ std::numeric_limits<Cost>::max() }; // The minimum cost so far

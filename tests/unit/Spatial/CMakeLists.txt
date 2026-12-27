@@ -1,6 +1,7 @@
 add_executable(ASGE_SpatialTests
     QuadTreeTests.cpp
     NavGridTests.cpp
+    AStarSearchTests.cpp
 )
 
 target_link_libraries(ASGE_SpatialTests
