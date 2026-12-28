@@ -1,6 +1,7 @@
 #include "Panels/NavGridPreview.hpp"
 
-#include <ASGE/Core/Spatial/NavGrid/AStarSearch.hpp>
+#include <ASGE/Core/Search/AStarGraph.hpp>
+#include <ASGE/Core/Spatial/NavGrid/NavGridGraph.hpp>
 #include <ASGE/Game/Components/NavArea.hpp>
 #include <ASGE/Game/Resources/NavState.hpp>
 #include <ASGE/Game/Systems/NavigationSystem.hpp>
@@ -15,6 +16,7 @@
 
 using asge::game::components::NavArea;
 namespace nav = asge::spatial::navgrid;
+using asge::search::EAStarSearchResult;
 
 namespace
 {
@@ -26,20 +28,20 @@ struct Simulation
     std::optional<nav::Cell> m_Goal;            // Second click
     int                      m_Radius[2]{};     // Agent footprint, cells per side of the centre
     bool                     m_Active{ false }; // Simulation mode is on
-    nav::SearchWorkspace     m_Workspace;       // Search buffers
-    std::vector<nav::Cell>   m_Path;            // Last path found
+    int                      m_Heuristic{ 0 };  // Index into the heuristic combo
+    std::vector<nav::NodeId> m_Path;            // Last path found
 };
 
-char const* ResultText( nav::EAStarSearchResult inResult ) noexcept
+char const* ResultText( EAStarSearchResult inResult ) noexcept
 {
     switch ( inResult )
     {
-        case nav::EAStarSearchResult::Found:        return "Path found";
-        case nav::EAStarSearchResult::NotFound:     return "No path";
-        case nav::EAStarSearchResult::StartBlocked: return "Start is blocked for this agent";
-        case nav::EAStarSearchResult::GoalBlocked:  return "Goal is blocked for this agent";
-        case nav::EAStarSearchResult::OverBudget:   return "Over budget";
-        case nav::EAStarSearchResult::Cancelled:    return "Cancelled";
+        case EAStarSearchResult::Found:        return "Path found";
+        case EAStarSearchResult::NotFound:     return "No path";
+        case EAStarSearchResult::StartBlocked: return "Start is blocked for this agent";
+        case EAStarSearchResult::GoalBlocked:  return "Goal is blocked for this agent";
+        case EAStarSearchResult::OverBudget:   return "Over budget";
+        case EAStarSearchResult::Cancelled:    return "Cancelled";
     }
     return "";
 }
@@ -123,15 +125,30 @@ void DrawNavGridPreview(
         ImGui::SliderInt2( "Agent radius (cells)", s_Sim.m_Radius, 0, 8, "%d", ImGuiSliderFlags_AlwaysClamp );
         ImGui::SameLine();
         if ( ImGui::Button( "Clear" ) ) { s_Sim.m_Start.reset(); s_Sim.m_Goal.reset(); }
+        ImGui::SetNextItemWidth( 120.0f );
+        ImGui::Combo( "Heuristic", &s_Sim.m_Heuristic, "Octile\0Manhattan\0Chebyshev\0Euclidean\0" );
     }
 
     // ponytail: searches every frame; cache on grid version and inputs if large grids lag
-    std::optional<nav::EAStarSearchResult> result;
+    std::optional<EAStarSearchResult> result;
     if ( s_Sim.m_Active && s_Sim.m_Start && s_Sim.m_Goal )
     {
-        nav::Footprint const agent{ s_Sim.m_Radius[0], s_Sim.m_Radius[1], s_Mask };
-        result = nav::FindPath( grid, { *s_Sim.m_Start, *s_Sim.m_Goal, agent, 0 },
-            s_Sim.m_Workspace, s_Sim.m_Path );
+        nav::NavGridGraph const graph( grid );
+        asge::search::AStarGraph<nav::NavGridGraph> search( graph );
+        auto const run = [&]<typename H>( H )
+        {
+            nav::NavGridQueryFilter<H> const filter( grid, { s_Sim.m_Radius[0], s_Sim.m_Radius[1], s_Mask } );
+            return search.FindPath( graph.RefOf( *s_Sim.m_Start ), graph.RefOf( *s_Sim.m_Goal ), 0,
+                filter, s_Sim.m_Path );
+        };
+
+        switch ( s_Sim.m_Heuristic )
+        {
+            case 1:  result = run( nav::Manhattan<nav::AxisType>{} ); break;
+            case 2:  result = run( nav::Chebyshev<nav::AxisType>{} ); break;
+            case 3:  result = run( nav::Euclidean<nav::AxisType>{} ); break;
+            default: result = run( nav::Octile<nav::AxisType>{} ); break;
+        }
     }
 
     if ( s_Sim.m_Active )
@@ -189,8 +206,8 @@ void DrawNavGridPreview(
             draw->AddRectFilled( corner( x, y ), corner( x + 1, y + 1 ), inColor );
         };
 
-        if ( result == nav::EAStarSearchResult::Found )
-            for ( auto const& c : s_Sim.m_Path ) fill( c, IM_COL32( 70, 190, 90, 255 ) );
+        if ( result == EAStarSearchResult::Found )
+            for ( auto const n : s_Sim.m_Path ) fill( grid.CellOf( n ), IM_COL32( 70, 190, 90, 255 ) );
 
         // Start and goal in yellow, outlined with the agent's footprint
         for ( auto const& point : { s_Sim.m_Start, s_Sim.m_Goal } )

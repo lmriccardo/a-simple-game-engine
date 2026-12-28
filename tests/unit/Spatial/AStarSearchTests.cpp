@@ -3,12 +3,15 @@
 
 #include <gtest/gtest.h>
 
-#include <ASGE/Core/Spatial/NavGrid/AStarSearch.hpp>
+#include <ASGE/Core/Search/AStarGraph.hpp>
+#include <ASGE/Core/Spatial/NavGrid/NavGridGraph.hpp>
 
 namespace
 {
 
 using namespace asge::spatial::navgrid;
+using asge::search::AStarGraph;
+using asge::search::EAStarSearchResult;
 
 constexpr float k_Diag = std::numbers::sqrt2_v<float>;
 
@@ -24,14 +27,28 @@ NavGridSpec Spec( std::size_t inW, std::size_t inH, GridDirectionType inConn = G
 class AStarSearchTest : public ::testing::Test
 {
 protected:
-    SearchWorkspace   workspace;
     std::vector<Cell> path;
 
     EAStarSearchResult Find( NavGrid& inGrid, Cell inStart, Cell inGoal,
-        Footprint inAgent = { 0, 0, k_AllLayers }, int inBudget = 10000 )
+        AgentFootprint inAgent = { 0, 0, k_AllLayers }, int inBudget = 10000 )
     {
         inGrid.RebuildIndex();
-        return FindPath( inGrid, { inStart, inGoal, inAgent, inBudget }, workspace, path );
+        NavGridGraph const graph( inGrid );
+        AStarGraph<NavGridGraph> search( graph );
+        return Run( search, graph, inGrid, inStart, inGoal, inAgent, inBudget );
+    }
+
+    EAStarSearchResult Run( AStarGraph<NavGridGraph>& inSearch, NavGridGraph const& inGraph,
+        NavGrid const& inGrid, Cell inStart, Cell inGoal,
+        AgentFootprint inAgent = { 0, 0, k_AllLayers }, int inBudget = 10000 )
+    {
+        std::vector<NodeId> nodes;
+        auto const result = inSearch.FindPath( inGraph.RefOf( inStart ), inGraph.RefOf( inGoal ),
+            inBudget, NavGridQueryFilter<>( inGrid, inAgent ), nodes );
+
+        path.clear();
+        for ( NodeId const n : nodes ) path.push_back( inGrid.CellOf( n ) );
+        return result;
     }
 
     // Checks the path is a chain of walkable neighbours and returns its cost
@@ -211,20 +228,33 @@ TEST_F( AStarSearchTest, FindPath_SmallBudget_ReturnsOverBudget )
         EAStarSearchResult::OverBudget );
 }
 
-// ─── Workspace reuse ─────────────────────────────────
+// ─── Graph ───────────────────────────────────────────
 
-TEST_F( AStarSearchTest, FindPath_ReusedWorkspace_ForgetsThePreviousSearch )
+TEST_F( AStarSearchTest, Neighbour_PastTheGridEdge_IsInvalid )
+{
+    NavGrid grid( Spec( 3, 3, GridDirectionType::Way4 ), 1.0f );
+    NavGridGraph const graph( grid );
+    NodeId const left = graph.RefOf( { 0, 1 } );
+
+    int valid = 0;
+    for ( std::size_t i = 0; i < graph.GetNeighbourCount( left ); ++i )
+        valid += graph.IsValidRef( graph.GetNeighbour( left, i ) ) ? 1 : 0;
+
+    EXPECT_EQ( valid, 3 );
+}
+
+// ─── Buffer reuse ────────────────────────────────────
+
+TEST_F( AStarSearchTest, FindPath_ReusedSearch_ForgetsThePreviousOne )
 {
     NavGrid grid( Spec( 5, 5 ), 1.0f );
-    ASSERT_EQ( Find( grid, { 0, 0 }, { 4, 4 } ), EAStarSearchResult::Found );
+    NavGridGraph const graph( grid );
+    AStarGraph<NavGridGraph> search( graph );
+    ASSERT_EQ( Run( search, graph, grid, { 0, 0 }, { 4, 4 } ), EAStarSearchResult::Found );
 
-    ASSERT_EQ( Find( grid, { 4, 0 }, { 0, 0 } ), EAStarSearchResult::Found );
+    ASSERT_EQ( Run( search, graph, grid, { 4, 0 }, { 0, 0 } ), EAStarSearchResult::Found );
     EXPECT_EQ( path.front(), ( Cell{ 4, 0 } ) );
     EXPECT_NEAR( PathCost( grid ), 4.0f, 1e-4f );
-
-    NavGrid bigger( Spec( 8, 8 ), 1.0f );
-    ASSERT_EQ( Find( bigger, { 0, 0 }, { 7, 7 } ), EAStarSearchResult::Found );
-    EXPECT_EQ( path.size(), 8u );
 }
 
 }

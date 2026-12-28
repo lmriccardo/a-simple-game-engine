@@ -120,7 +120,7 @@ public:
      */
     void Clear() 
     { 
-        std::ranges::fill( m_Ctrl, 0 );
+        std::ranges::fill( m_Ctrl, std::uint8_t{ 0 } );
         m_Size = 0;
     }
 
