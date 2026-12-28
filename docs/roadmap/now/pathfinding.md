@@ -16,9 +16,10 @@ follower does the walking.
 `NavGrid` (traversal cost per cell, obstacle layers, a blocked-cell index), baked
 from every entity carrying `NavObstacle`, a `Collider` and a `Transform`.
 `NavBakeSystem` keeps it in step as obstacles are added, moved or removed, and the
-editor previews it live. `FindPath` runs A\* over the grid for an agent with a
-layer mask and a rectangular footprint, and the preview simulates it between two
-clicked cells. Following exists too: `Path`, `PathFollow` and
+editor previews it live. `search::AStarGraph` in `Core/Search` runs A\* over any
+graph; `NavGridGraph` and `NavGridQueryFilter` adapt the grid to it for an agent
+with a layer mask and a rectangular footprint. The preview simulates it between
+two clicked cells. Following exists too: `Path`, `PathFollow` and
 `PathFollowingSystem` move an entity along an authored route.
 
 There is no path request, steering or avoidance yet. There is also no
@@ -43,10 +44,12 @@ tilemap component, so a grid cannot be read from tiles.
   of cells around its centre, tested against the blocked-cell index at each node,
   so one grid serves every size. Blocked terrain stops every agent; obstacles stop
   only the layers in its mask. The index must be rebuilt before a search.
-- **A\* over the grid** with a binary-heap open set and a generation-stamped closed
-  set, so a search never clears or reallocates the whole map. 4-way and 8-way
-  movement, with corner cutting forbidden. Octile heuristic for 8-way, Manhattan
-  for 4-way; weights per cell give "prefer the road" without a second algorithm.
+- **A\* is generic; the grid is one graph.** The graph lists neighbours and the
+  query filter gives traversability, step cost and heuristic. The open set is a
+  binary heap and visited nodes are generation-stamped, held only for the nodes a
+  search reaches. 4-way and 8-way movement, with corner cutting forbidden. The
+  filter's heuristic is a template parameter, Octile by default; weights per cell
+  give "prefer the road" without a second algorithm.
 - **Requests are asynchronous-looking, synchronous at first.** An entity carries a
   `PathRequest` (goal, status) and gets a `PathFollow` target on `Found` or a
   `Failed` status it can react to. A system drains the queue under a per-frame time
@@ -71,7 +74,7 @@ Each step ends in something testable; steps 0 to 4 are the usable minimum.
       grid over mesh, `NavObstacle` marking and the agent-size rule are settled
 - [x] 1. `NavGrid`: cells, walkability and cost, obstacle layers, world/cell
       conversion, unit tests from ASCII maps, no ECS
-- [x] 2. A\* on a `NavGrid`: heap open set, generation-stamped closed set, 4/8-way,
+- [x] 2. A\* on a `NavGrid`: generic search, heap open set, generation stamps, 4/8-way,
       no corner cutting; tested on solvable, blocked and weighted maps
 - [ ] 3. Build the grid from the scene
   - [x] `NavArea` component and obstacle `Collider`s, on their collision layers
@@ -89,7 +92,8 @@ Each step ends in something testable; steps 0 to 4 are the usable minimum.
   - [x] Edit `NavArea` and `NavObstacle`; size the area from the game window, a
         sprite or an image
   - [x] Live grid preview with a filter per layer
-  - [x] Path simulation in the preview: start, goal, mask and agent radius
+  - [x] Path simulation in the preview: start, goal, mask, agent radius,
+        heuristic and expanded cells
   - [ ] Paint the nav layer; show a selected agent's route
 - [ ] 9. Debug and profiling: query counts and time per frame, nodes expanded,
       an on-screen route trace

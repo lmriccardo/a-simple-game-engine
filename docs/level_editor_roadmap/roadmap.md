@@ -810,6 +810,21 @@ that can be created like every other widget.
       It is undone before every scene save so an override is never written
       out as the widget's own look.
 
+## Phase 26 - Navigation Authoring and Preview
+
+**Goal**: Author a scene's navigation data in the editor and see how an agent
+would move over it, without running the game.
+
+- [x] `NavArea` and `NavObstacle` are edited in the Inspector, and a `NavArea`
+      can be fitted to the game window, a sprite or an image.
+- [x] `View > NavGrid Preview` bakes the scene's grid live, with a checkbox per
+      collision layer choosing what blocks.
+- [x] `Simulate path`: click a start and a goal to draw the A* route for the
+      chosen layer mask and agent radius, or see why there is none.
+- [x] A `Heuristic` combo (Octile, Manhattan, Chebyshev, Euclidean) and an
+      optional shading of the expanded cells, with their count, to compare them.
+      Manhattan overestimates on 8-way grids, so its routes can be longer.
+
 ## Explicitly deferred — do not build until a concrete need forces it
 
 Consistent with "no speculative abstraction, no second consumer, no

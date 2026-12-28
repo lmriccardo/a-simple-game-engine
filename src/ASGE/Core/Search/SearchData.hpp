@@ -65,8 +65,8 @@ private:
     std::size_t m_NodeCount{ 0 }; // Node count the buffers belong to
 
 public:
-    std::vector<float>               m_G;
-    std::vector<NodeRef>             m_Parent;
+    std::vector<float>               m_G;              // Cost so far
+    std::vector<NodeRef>             m_Parent;         // Node reached from
     std::vector<std::uint32_t>       m_Stamp;          // Generation stamp
     std::vector<SearchNode<NodeRef>> m_Open;           // Heap buffer, lazy deletion
     

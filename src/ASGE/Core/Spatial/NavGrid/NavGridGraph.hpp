@@ -9,6 +9,7 @@
 namespace asge::spatial::navgrid
 {
 
+/** @brief A NavGrid seen as a search graph */
 class NavGridGraph
 {
     NavGrid const& m_Grid; // The navgrid as search space
@@ -40,6 +41,7 @@ struct AgentFootprint
     LayerMask m_Mask;     // Layers that block the agent
 };
 
+/** @brief What one agent may cross on a NavGrid, and at what cost */
 template<Heuristic<AxisType> H = Octile<AxisType>>
 class NavGridQueryFilter
 {
