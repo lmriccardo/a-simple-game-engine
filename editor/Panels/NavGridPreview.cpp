@@ -29,6 +29,8 @@ struct Simulation
     int                      m_Radius[2]{};     // Agent footprint, cells per side of the centre
     bool                     m_Active{ false }; // Simulation mode is on
     int                      m_Heuristic{ 0 };  // Index into the heuristic combo
+    bool                     m_ShowExpanded{ false }; // Shade the cells searched
+    std::vector<nav::NodeId> m_Expanded;        // Cells the last search expanded
     std::vector<nav::NodeId> m_Path;            // Last path found
 };
 
@@ -127,6 +129,8 @@ void DrawNavGridPreview(
         if ( ImGui::Button( "Clear" ) ) { s_Sim.m_Start.reset(); s_Sim.m_Goal.reset(); }
         ImGui::SetNextItemWidth( 120.0f );
         ImGui::Combo( "Heuristic", &s_Sim.m_Heuristic, "Octile\0Manhattan\0Chebyshev\0Euclidean\0" );
+        ImGui::SameLine();
+        ImGui::Checkbox( "Show expanded cells", &s_Sim.m_ShowExpanded );
     }
 
     // ponytail: searches every frame; cache on grid version and inputs if large grids lag
@@ -139,7 +143,7 @@ void DrawNavGridPreview(
         {
             nav::NavGridQueryFilter<H> const filter( grid, { s_Sim.m_Radius[0], s_Sim.m_Radius[1], s_Mask } );
             return search.FindPath( graph.RefOf( *s_Sim.m_Start ), graph.RefOf( *s_Sim.m_Goal ), 0,
-                filter, s_Sim.m_Path );
+                filter, s_Sim.m_Path, s_Sim.m_ShowExpanded ? &s_Sim.m_Expanded : nullptr );
         };
 
         switch ( s_Sim.m_Heuristic )
@@ -155,6 +159,11 @@ void DrawNavGridPreview(
     {
         ImGui::TextUnformatted( result ? ResultText( *result )
             : s_Sim.m_Start ? "Click the goal" : "Click the start" );
+        if ( result && s_Sim.m_ShowExpanded )
+        {
+            ImGui::SameLine();
+            ImGui::Text( "(%zu cells expanded)", s_Sim.m_Expanded.size() );
+        }
     }
 
     auto const shape = grid.Shape();
@@ -205,6 +214,10 @@ void DrawNavGridPreview(
             int const x = static_cast<int>( c.x() ), y = static_cast<int>( c.y() );
             draw->AddRectFilled( corner( x, y ), corner( x + 1, y + 1 ), inColor );
         };
+
+        // Under the path, so the path stays visible
+        if ( result && s_Sim.m_ShowExpanded )
+            for ( auto const n : s_Sim.m_Expanded ) fill( grid.CellOf( n ), IM_COL32( 150, 190, 240, 255 ) );
 
         if ( result == EAStarSearchResult::Found )
             for ( auto const n : s_Sim.m_Path ) fill( grid.CellOf( n ), IM_COL32( 70, 190, 90, 255 ) );

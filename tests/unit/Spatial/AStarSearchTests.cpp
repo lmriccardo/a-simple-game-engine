@@ -243,6 +243,19 @@ TEST_F( AStarSearchTest, Neighbour_PastTheGridEdge_IsInvalid )
     EXPECT_EQ( valid, 3 );
 }
 
+TEST_F( AStarSearchTest, FindPath_Expanded_ListsTheNodesSearched )
+{
+    NavGrid grid( Spec( 3, 1 ), 1.0f );
+    grid.RebuildIndex();
+    NavGridGraph const graph( grid );
+    AStarGraph<NavGridGraph> search( graph );
+    std::vector<NodeId> nodes, expanded{ 99 };
+
+    search.FindPath( 0, 2, 0, NavGridQueryFilter<>( grid, { 0, 0, k_AllLayers } ), nodes, &expanded );
+
+    EXPECT_EQ( expanded, ( std::vector<NodeId>{ 0, 1 } ) );
+}
+
 // ─── Buffer reuse ────────────────────────────────────
 
 TEST_F( AStarSearchTest, FindPath_ReusedSearch_ForgetsThePreviousOne )

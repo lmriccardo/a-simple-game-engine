@@ -45,12 +45,16 @@ public:
      * @brief Finds the cheapest path the filter allows
      *
      * A budget of 0 means no limit. A traversal cost of infinity forbids a step.
-     * outPath is meaningful only when the result is Found.
+     * outPath is meaningful only when the result is Found. outExpanded, if
+     * given, receives every expanded node in order.
      */
     template<SearchQueryFilter<NodeRef> Filter>
     EAStarSearchResult FindPath( NodeRef inStart, NodeRef inGoal, int inMaxExpansion, 
-        Filter const& inFilter, std::vector<NodeRef>& outPath 
+        Filter const& inFilter, std::vector<NodeRef>& outPath,
+        std::vector<NodeRef>* outExpanded = nullptr 
     ) {
+        if ( outExpanded ) outExpanded->clear();
+
         m_Workspace.Prepare( m_Graph );
 
         // 1. Check if either start or goal cell are blocked
@@ -87,6 +91,7 @@ public:
             // If we have reached the maximum expansion than we return
             // but keeping all buffers loaded for the next search.
             if ( ++expansion == inMaxExpansion ) return EAStarSearchResult::OverBudget;
+            if ( outExpanded ) outExpanded->push_back( nEntry.m_Node );
 
             // Collect all neighbors of the current popped out node and for each of them
             // we need to check if we can traverse them, comput the traversal cost so far,
